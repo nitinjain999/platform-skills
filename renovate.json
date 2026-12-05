@@ -14,8 +14,10 @@
   "prCreation": "not-pending",
   "rebaseWhen": "conflicted",
   "semanticCommits": "enabled",
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  },
   "osvVulnerabilityAlerts": true,
   "commitMessagePrefix": "chore(deps):",
   "postUpdateOptions": ["gomodTidy", "npmDedupe"],
