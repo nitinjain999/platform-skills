@@ -21,7 +21,7 @@ spec:
   chart:
     spec:
       chart: trust-manager
-      version: "v0.25.0"  # pinned — upgrade is an explicit PR, not automatic
+      version: "v0.26.0"  # pinned — upgrade is an explicit PR, not automatic
       sourceRef:
         kind: HelmRepository
         name: jetstack
