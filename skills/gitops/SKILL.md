@@ -139,8 +139,20 @@ kubectl get helmrelease <name> -n <namespace> \
 # Step 3: Check valuesFrom ConfigMaps / Secrets (names and keys, never values)
 kubectl get helmrelease <name> -n <namespace> -o jsonpath='{.spec.valuesFrom}' | jq
 kubectl get configmap -n <namespace>
-kubectl describe secret <secret-name> -n <namespace>   # key names and sizes only
+```
 
+For each Secret it names, read its type and key names only. Never print values, and do not use describe here: for a `kubernetes.io/service-account-token` Secret it prints the full token.
+
+[//]: # (full-plugin-only)
+
+```bash
+kubectl get secret <secret-name> -n <namespace> \
+  -o go-template='{{.type}}{{"\n"}}{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}'
+```
+
+[//]: # (/full-plugin-only)
+
+```bash
 # Step 4: Check chart source
 flux get sources oci -A
 flux get sources helm -A
@@ -182,8 +194,20 @@ kubectl get kustomization -A \
 
 # Step 4: Check substituteFrom references (names and keys, never values)
 kubectl get configmap -n flux-system -l reconcile.fluxcd.io/watch=Enabled
-kubectl describe secret -n flux-system -l reconcile.fluxcd.io/watch=Enabled
+```
 
+The Secrets it substitutes from: name, type and key names only. Never print values, and do not use describe here: it prints a service-account token in full.
+
+[//]: # (full-plugin-only)
+
+```bash
+kubectl get secret -n flux-system -l reconcile.fluxcd.io/watch=Enabled \
+  -o go-template='{{range .items}}{{.metadata.name}} ({{.type}}):{{range $k, $v := .data}} {{$k}}{{end}}{{"\n"}}{{end}}'
+```
+
+[//]: # (/full-plugin-only)
+
+```bash
 # Step 5: Check source
 flux get sources git -A
 flux get sources oci -A

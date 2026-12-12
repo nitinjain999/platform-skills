@@ -961,8 +961,12 @@ echo "::notice::Image built successfully: $IMAGE_TAG"
 ```yaml
 - name: Compute the cache ID
   shell: bash
+  env:
+    # Inputs reach the script through env:, never as ${{ }} inside run:
+    VERSION: ${{ inputs.version }}
+    LOCK_HASH: ${{ hashFiles('**/package-lock.json') }}
   run: |
-    cache_id="${{ runner.os }}-node-${{ inputs.version }}-${{ hashFiles('**/package-lock.json') }}"
+    cache_id="${RUNNER_OS}-node-${VERSION}-${LOCK_HASH}"
     echo "::debug::Cache ID: $cache_id"
     echo "cache_id=$cache_id" >> "$GITHUB_OUTPUT"
 ```

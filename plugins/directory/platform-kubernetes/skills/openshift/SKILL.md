@@ -204,7 +204,7 @@ oc logs -n openshift-ingress \
   --tail=100
 ```
 
-To test connectivity from inside the cluster, open a shell in a running pod of the namespace that has an HTTP client (`oc rsh <pod-name> -n <namespace>`) and request `http://<service-name>.<namespace>.svc.cluster.local:<port>` from it. This starts no new pod and pulls no image.
+To test connectivity from inside the cluster, open a shell in a running pod of the namespace that has an HTTP client (`oc rsh -n <namespace> <pod-name>`) and request `http://<service-name>.<namespace>.svc.cluster.local:<port>` from it. This starts no new pod and pulls no image.
 
 | Symptom | Cause | Fix |
 |---|---|---|

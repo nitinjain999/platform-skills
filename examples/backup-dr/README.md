@@ -6,7 +6,7 @@ Velero on EKS, managed by Flux: nightly backups of every namespace with EBS snap
 
 | File | What it is |
 |---|---|
-| `velero/helmrelease.yaml` | Velero chart 12.2.1 (Velero 1.18.2) with velero-plugin-for-aws 1.14.3, an S3 backup location and EBS snapshot location in `eu-north-1`, IRSA, and a `nightly` schedule kept 30 days |
+| `velero/helmrelease.yaml` | Velero chart 12.2.5 (Velero 1.18.2) with velero-plugin-for-aws 1.14.5, an S3 backup location and EBS snapshot location in `eu-north-1`, IRSA, and a `nightly` schedule kept 30 days |
 | `iam-policy.json` | The plugin's actions, scoped: S3 to the backup bucket, `Describe*` to one region, and snapshot create, restore and delete to snapshots tagged `velero.io/backup` (Velero 1.18 tags every snapshot it takes), so the role cannot delete snapshots it did not create |
 | `bucket/main.tf` | The backup bucket, protected from deletion: versioning, public access blocked, encryption, noncurrent versions kept 30 days, `prevent_destroy`, and a bucket policy that denies version deletion, versioning suspension, lifecycle and policy changes and bucket deletion to everyone but `admin_role_arns`. Velero still holds `s3:DeleteObject` to expire backups, but on this bucket that only adds a delete marker |
 | `restore-drill.sh` | Restores one namespace from the latest completed scheduled backup into `<ns>-drill`, waits for every pod to be Ready, reports the time taken, and deletes the drill namespace on every exit, success or failure |

@@ -1,6 +1,6 @@
 # cert-manager Reference
 
-> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user to run in their own terminal.
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
 
 Preview in 2.0.0: a first draft, checked against the cert-manager v1.21 documentation on 2026-12-12 but not yet exercised against a live cluster. Report problems as issues.
 

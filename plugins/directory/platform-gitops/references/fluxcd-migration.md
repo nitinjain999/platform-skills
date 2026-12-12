@@ -1,6 +1,6 @@
 # FluxCD API Migration Guide
 
-> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user to run in their own terminal.
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
 
 Flux has removed deprecated API versions in two waves. Running any `v1beta1` or `v1beta2` resource in a post-removal cluster will cause reconciliation failures.
 

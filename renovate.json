@@ -145,6 +145,13 @@
       "allowedVersions": "/^v?1\\.6\\./"
     },
     {
+      "description": "Hold velero-plugin-for-aws on the v1.14 line. Each plugin minor supports one Velero minor (https://github.com/velero-io/velero-plugin-for-aws#compatibility): v1.14.x pairs with Velero 1.18, v1.15.x with Velero 1.19. The velero chart in examples/backup-dr/velero/helmrelease.yaml installs Velero 1.18.2. Patch releases still flow. Raise this cap in the PR that moves the chart to a Velero 1.19 release.",
+      "matchDepNames": [
+        "velero/velero-plugin-for-aws"
+      ],
+      "allowedVersions": "/^v?1\\.14\\./"
+    },
+    {
       "description": "Python packages — minor/patch, merged by renovate-gate",
       "matchManagers": ["pip_requirements", "pip-compile", "pipenv", "poetry"],
       "automerge": false,

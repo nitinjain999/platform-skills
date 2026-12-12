@@ -98,8 +98,16 @@ elif [ -n "$md_files" ]; then
   # shellcheck disable=SC2016  # the perl program is single-quoted on purpose
   misses="$(printf '%s\n' "$md_files" | tr '\n' '\0' | RE="$digest_re" xargs -0 perl -ne '
     BEGIN { $re = qr/$ENV{RE}/ }
-    print "$ARGV:$.: image digest pin is not matched by the Markdown docker manager: $_"
-      if /:[A-Za-z0-9_][A-Za-z0-9_.-]*\@sha256:[0-9a-f]{64}/ && !/$re/;
+    # Each pin must sit inside a match of the manager regex: one matched pin
+    # on a line must not hide an unmatched one next to it.
+    my @spans;
+    while (/$re/g) { push @spans, [$-[0], $+[0]] }
+    while (/:[A-Za-z0-9_][A-Za-z0-9_.-]*\@sha256:[0-9a-f]{64}/g) {
+      my ($s, $e) = ($-[0], $+[0]);
+      next if grep { $_->[0] <= $s && $e <= $_->[1] } @spans;
+      print "$ARGV:$.: image digest pin is not matched by the Markdown docker manager: $_";
+      last;
+    }
     close ARGV if eof
   ')" || { echo "❌ the Markdown digest scan itself failed"; exit 1; }
   [ -n "$misses" ] && findings="${findings:+$findings$'\n'}$misses"
