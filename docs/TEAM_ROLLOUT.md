@@ -101,12 +101,12 @@ jobs:
         repo: ${{ fromJson(inputs.repos) }}
       fail-fast: false
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: nitinjain999/platform-skills
           path: platform-skills
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: ${{ matrix.repo }}
           path: target
@@ -125,7 +125,7 @@ jobs:
           esac
 
       - name: Open PR
-        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676  # v7.0.11
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1  # v8.1.3
         with:
           path: target
           token: ${{ secrets.ROLLOUT_TOKEN }}
