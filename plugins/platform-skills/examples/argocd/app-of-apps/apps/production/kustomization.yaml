@@ -1,0 +1,8 @@
+# Source of the platform-workloads-production child Application (sync wave 1).
+# A placeholder that renders one ConfigMap so the example syncs on any cluster.
+# In your own GitOps repository, point this at your application overlays.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: my-app
+resources:
+  - configmap.yaml

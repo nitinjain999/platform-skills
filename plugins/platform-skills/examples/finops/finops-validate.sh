@@ -59,9 +59,9 @@ else
 fi
 
 if grep -qE '^[[:space:]]+version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$' "$DIR/workflows/infracost.yml"; then
-  pass "infracost.yml pins the scanner version (the action defaults it to latest)"
+  pass "infracost.yml pins the scanner version (the action's default follows a major line)"
 else
-  fail "infracost.yml must pass an exact scanner version: the action's version input defaults to latest"
+  fail "infracost.yml must pass an exact scanner version: the action's version input defaults to a major line, not a fixed release"
 fi
 
 echo ""

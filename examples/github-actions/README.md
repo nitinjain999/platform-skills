@@ -98,14 +98,14 @@ permissions:
 ```yaml
 # ❌ Long-lived access keys
 - name: Configure AWS credentials
-  uses: aws-actions/configure-aws-credentials@e3dd6fc3031e9e84c1c92d0232e2a259f6a2eb8a  # v4.0.2
+  uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
   with:
     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
 # ✅ OIDC with short-lived tokens
 - name: Configure AWS credentials
-  uses: aws-actions/configure-aws-credentials@e3dd6fc3031e9e84c1c92d0232e2a259f6a2eb8a  # v4.0.2
+  uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
   with:
     role-to-assume: arn:aws:iam::123456789012:role/github-actions-role
     aws-region: us-east-1
@@ -166,7 +166,7 @@ jobs:
           terraform_version: 1.7.0
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e3dd6fc3031e9e84c1c92d0232e2a259f6a2eb8a  # v4.0.2
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}

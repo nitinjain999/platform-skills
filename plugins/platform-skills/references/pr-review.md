@@ -329,7 +329,7 @@ aws ec2 describe-security-groups --filters "Name=ip-permission.cidr,Values=0.0.0
 | `networking.k8s.io/v1beta1` Ingress | 1.19 | **1.22** | `networking.k8s.io/v1` |
 | `policy/v1beta1` PodSecurityPolicy | 1.21 | **1.25** | Kyverno / OPA / PSA |
 | `policy/v1beta1` PodDisruptionBudget | 1.21 | **1.25** | `policy/v1` |
-| `autoscaling/v2beta1` HPA | 1.23 | **1.26** | `autoscaling/v2` |
+| `autoscaling/v2beta1` HPA | 1.23 | **1.25** (`v2beta2`: **1.26**) | `autoscaling/v2` |
 | `batch/v1beta1` CronJob | 1.21 | **1.25** | `batch/v1` |
 | `apiextensions.k8s.io/v1beta1` CRD | 1.16 | **1.22** | `apiextensions.k8s.io/v1` |
 | `kyverno.io/v1` ClusterPolicy | 1.17 | **1.20** | `policies.kyverno.io/v1` |
@@ -384,11 +384,11 @@ Current recommended major versions (as of v1.12.0) — use these as the comment 
 | Action | Minimum recommended major | Example SHA-pinned usage |
 |---|---|---|
 | `actions/checkout` | `v4` | `actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1` |
-| `actions/setup-node` | `v4` | `actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2` |
-| `actions/setup-python` | `v5` | `actions/setup-python@0a5c61591373683ec8de3e43c37e6e526f26a9b8 # v5.0.0` |
-| `actions/upload-artifact` | `v4` | `actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3 # v4.3.1` |
-| `aws-actions/configure-aws-credentials` | `v4` | `aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2` |
-| `hashicorp/setup-terraform` | `v3` | `hashicorp/setup-terraform@651471c36a6092792c552e8b1bef71e592b462d8 # v3.1.1` |
+| `actions/setup-node` | `v7` | `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0` |
+| `actions/setup-python` | `v7` | `actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0` |
+| `actions/upload-artifact` | `v7` | `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` |
+| `aws-actions/configure-aws-credentials` | `v6` | `aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2` |
+| `hashicorp/setup-terraform` | `v4` | `hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1` |
 
 Always pin the `uses:` field to the full commit SHA. The major version tag in the comment is for human readability only — the SHA is what actually controls which code runs.
 
@@ -462,7 +462,7 @@ crane digest nginx:1.25.3
 - [ ] Maintenance window scheduled
 - [ ] Stakeholders notified
 
-**For stateful Terraform changes:**
+**For stateful Terraform changes:** the user runs this in their own terminal, from a directory outside the repository: state holds secrets in plain text.
 ```bash
 # Always take a state backup before applying destructive changes
 terraform state pull > terraform.tfstate.backup.$(date +%Y%m%d%H%M%S)
@@ -472,6 +472,8 @@ terraform state list
 ```
 
 ### GitOps rollback patterns
+
+Print these for the user to run in their own terminal, or run one only after the user says yes to that command.
 
 ```bash
 # Flux — force rollback to previous image
@@ -514,6 +516,7 @@ When a PR has open review threads from Copilot, GitHub Actions bots, Dependabot,
    - **Valid** — the issue exists in the current file state → fix it
    - **Stale** — the issue was fixed in a later commit → reply and resolve
    - **Invalid** — the comment is technically incorrect → reply with specific reason and resolve
+4. **Ask before posting** — show the user each reply text and the threads to resolve; post and resolve only after they say yes
 
 ### Resolving threads via CLI
 
@@ -533,13 +536,13 @@ gh api graphql -f query='
   }
 }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, path}'
 
-# Reply to a comment thread (include PR number in path; in_reply_to makes it a reply)
+# Only after the user approves the reply text: reply (PR number in path; in_reply_to makes it a reply)
 gh api repos/<owner>/<repo>/pulls/<PR>/comments \
   -X POST \
   -F body="<reply text>" \
   -F in_reply_to=<comment-id>
 
-# Resolve a thread
+# Resolve only the threads the user approved
 gh api graphql -f query='
 mutation {
   resolveReviewThread(input: {threadId: "<thread-id>"}) {

@@ -11,6 +11,7 @@
 #
 # Run from the repository root: bash tests/website-coverage.sh
 set -euo pipefail
+export LC_ALL=C  # sort and comm must agree on one byte order; a UTF-8 locale makes comm reject sort's output
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -108,9 +109,9 @@ fi
 # statement, then require the count to come from a readdirSync of the skills
 # directory: commandNames is read from skillsDir, and commandCount is its length.
 flat="$(tr '\n' ' ' < website/docusaurus.config.js)"
-if printf '%s' "$flat" | grep -qE "const[[:space:]]+skillsDir[[:space:]]*=[^;]*'skills'[^;]*;" \
-  && printf '%s' "$flat" | grep -qE "const[[:space:]]+commandNames[[:space:]]*=[^;]*readdirSync\(skillsDir\)[^;]*;" \
-  && printf '%s' "$flat" | grep -qE "const[[:space:]]+commandCount[[:space:]]*=[[:space:]]*commandNames\.length;"; then
+if grep -qE "const[[:space:]]+skillsDir[[:space:]]*=[^;]*'skills'[^;]*;" <<< "$flat" \
+  && grep -qE "const[[:space:]]+commandNames[[:space:]]*=[^;]*readdirSync\(skillsDir\)[^;]*;" <<< "$flat" \
+  && grep -qE "const[[:space:]]+commandCount[[:space:]]*=[[:space:]]*commandNames\.length;" <<< "$flat"; then
   pass "commandCount is derived from a readdirSync of skills/"
 else
   fail "commandCount must be commandNames.length, with commandNames read by fs.readdirSync(skillsDir) and skillsDir = path.join(__dirname, '..', 'skills')"
@@ -139,7 +140,7 @@ fi
 # POSIX character classes throughout: \s is a GNU/PCRE extension, not POSIX ERE,
 # so a grep without that extension would silently fail to match an indented
 # literal and the guard would pass while the regression shipped.
-if grep -qE '>v1\.[0-9]+\.[0-9]+|^[[:space:]]*v1\.[0-9]+\.[0-9]+' website/src/pages/index.tsx; then
+if grep -qE '>v[0-9]+\.[0-9]+\.[0-9]+|^[[:space:]]*v[0-9]+\.[0-9]+\.[0-9]+' website/src/pages/index.tsx; then
   fail "website/src/pages/index.tsx hardcodes a version — read siteConfig.customFields.pluginVersion"
 else
   pass "index.tsx does not hardcode a version"

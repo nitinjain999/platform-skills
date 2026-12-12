@@ -159,7 +159,18 @@ $script:EntryScope = $null
 function Get-EntryScope {
     if ($null -eq $script:EntryScope) {
         $top = ''
-        try { $top = (& git -C $Project rev-parse --show-toplevel 2>$null | Select-Object -First 1) } catch { $top = '' }
+        # Start git inside the project instead of handing it the directory as
+        # an option value. Its command line is then a fixed verb and one flag,
+        # with nothing filled in at run time. If the directory cannot be
+        # entered, git must not answer for wherever the hook happens to be:
+        # Push-Location stops on error and the git call is skipped.
+        $entered = $false
+        try {
+            Push-Location -LiteralPath $Project -ErrorAction Stop
+            $entered = $true
+            $top = (& git rev-parse --show-toplevel 2>$null | Select-Object -First 1)
+        } catch { $top = '' }
+        finally { if ($entered) { Pop-Location } }
         if (-not $top) { $top = $Project }
         $name = Split-Path -Leaf ([string]$top).Trim()
         $name = ($name -replace '[^A-Za-z0-9._-]', '-') -replace '-+', '-'

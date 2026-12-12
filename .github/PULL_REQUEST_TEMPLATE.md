@@ -19,6 +19,7 @@
 - [ ] Includes rollback plan for any risky operation
 - [ ] `CHANGELOG.md` updated
 - [ ] `README.md` badge counts updated (if adding domains, commands, or examples)
+- [ ] `bash scripts/build-commands.sh` run (if a skill's `description` or `argument-hint` changed, or a skill was added)
 - [ ] `bash tests/handbook-consistency.sh` passes locally
 
 ## Validation steps

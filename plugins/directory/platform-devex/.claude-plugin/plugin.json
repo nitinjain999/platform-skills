@@ -1,0 +1,27 @@
+{
+  "name": "platform-devex",
+  "version": "2.0.0",
+  "description": "Developer-experience workflows for platform teams: a start command that reads your repository and proposes the handbook commands to run first, developer environment setup (preview), Dockerfile review and image builds (preview), animated and technical documentation, and product RFCs. Every answer includes blast radius, validation steps and a rollback plan.",
+  "author": {
+    "name": "Nitin Jain",
+    "email": "5239798+nitinjain999@users.noreply.github.com",
+    "url": "https://github.com/nitinjain999"
+  },
+  "homepage": "https://github.com/nitinjain999/platform-skills",
+  "repository": "https://github.com/nitinjain999/platform-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "developer-experience",
+    "devex",
+    "getting-started",
+    "documentation",
+    "animated-docs",
+    "rfc",
+    "product",
+    "dockerfile",
+    "container-images",
+    "dev-environment",
+    "devcontainer",
+    "platform-engineering"
+  ]
+}

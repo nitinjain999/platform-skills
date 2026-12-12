@@ -47,12 +47,12 @@ Flux should consume a prepared cluster. Bootstrap the cluster and its cloud prer
 | `ArtifactGenerator` | `source.extensions.fluxcd.io/v1beta1` | source-controller |
 | `Kustomization` | `kustomize.toolkit.fluxcd.io/v1` | kustomize-controller |
 | `HelmRelease` | `helm.toolkit.fluxcd.io/v2` | helm-controller |
-| `Provider` | `notification.toolkit.fluxcd.io/v1beta3` | notification-controller |
-| `Alert` | `notification.toolkit.fluxcd.io/v1beta3` | notification-controller |
+| `Provider` | `notification.toolkit.fluxcd.io/v1` (Flux 2.10+; `v1beta3` on 2.9 and earlier) | notification-controller |
+| `Alert` | `notification.toolkit.fluxcd.io/v1` (Flux 2.10+; `v1beta3` on 2.9 and earlier) | notification-controller |
 | `Receiver` | `notification.toolkit.fluxcd.io/v1` | notification-controller |
-| `ImageRepository` | `image.toolkit.fluxcd.io/v1beta2` | image-reflector-controller |
-| `ImagePolicy` | `image.toolkit.fluxcd.io/v1beta2` | image-reflector-controller |
-| `ImageUpdateAutomation` | `image.toolkit.fluxcd.io/v1beta1` | image-automation-controller |
+| `ImageRepository` | `image.toolkit.fluxcd.io/v1` | image-reflector-controller |
+| `ImagePolicy` | `image.toolkit.fluxcd.io/v1` | image-reflector-controller |
+| `ImageUpdateAutomation` | `image.toolkit.fluxcd.io/v1` | image-automation-controller |
 
 ## Source selection
 
@@ -232,10 +232,13 @@ kubectl get fluxreport flux -n flux-system -o yaml
 
 ### Install Flux Operator
 
+Pin an exact chart version; the [operator install guide](https://fluxoperator.dev/docs/guides/install/) lists the current release.
+
 ```bash
 helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
   --namespace flux-system \
-  --create-namespace
+  --create-namespace \
+  --version 0.65.0
 ```
 
 ## ResourceSet and ResourceSetInputProvider
@@ -416,7 +419,7 @@ Flux image automation watches a container registry and commits updated image tag
 #### Setup
 
 ```yaml
-apiVersion: image.toolkit.fluxcd.io/v1beta2
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository
 metadata:
   name: my-app
@@ -427,7 +430,7 @@ spec:
   secretRef:
     name: registry-credentials
 ---
-apiVersion: image.toolkit.fluxcd.io/v1beta2
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
 metadata:
   name: my-app
@@ -439,7 +442,7 @@ spec:
     semver:
       range: ">=1.0.0 <2.0.0"
 ---
-apiVersion: image.toolkit.fluxcd.io/v1beta1
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
 metadata:
   name: flux-system
@@ -457,7 +460,11 @@ spec:
       author:
         email: fluxcdbot@users.noreply.github.com
         name: fluxcdbot
-      messageTemplate: 'chore: update {{range .Updated.Images}}{{println .}}{{end}}'
+      # .Updated was removed in Flux 2.7; .Changed.Summary lists what changed
+      messageTemplate: |
+        chore: update container images
+
+        {{ .Changed.Summary }}
     push:
       branch: main
   update:
@@ -521,27 +528,43 @@ spec:
 
 ### Registry authentication
 
-Create a `docker-registry` Secret for any private registry:
+**Cloud registries (ECR, ACR, GAR): no Secret.** Set `spec.provider` and give `image-reflector-controller` a cloud identity. The controller then fetches short-lived registry tokens itself, so nobody creates, stores or refreshes a registry Secret.
+
+```yaml
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: my-app
+  namespace: flux-system
+spec:
+  image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/my-app
+  interval: 5m
+  provider: aws   # aws | azure | gcp; no secretRef, the controller's workload identity pulls
+```
+
+`OCIRepository` takes the same `spec.provider`, with the identity on source-controller. For gitless automation, the `ECRArtifactTag`, `ACRArtifactTag` and `GARArtifactTag` input provider types authenticate without a Secret. Identity setup per cloud: [Flux integrations](https://fluxcd.io/flux/integrations/).
+
+**Other private registries (GHCR, Docker Hub):** point `secretRef` at a `kubernetes.io/dockerconfigjson` Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git. To create it by hand on a test cluster (the token ends up in your shell history):
 
 ```bash
 kubectl create secret docker-registry registry-credentials \
   --namespace=flux-system \
   --docker-server=ghcr.io \
-  --docker-username=<username> \
-  --docker-password=<token>
+  --docker-username=YOUR_GHCR_USERNAME \
+  --docker-password=YOUR_GHCR_READ_TOKEN
 ```
 
 **Registry-specific notes:**
 
-| Registry | Token type | Expiry |
+| Registry | Authentication | Token lifetime |
 |---|---|---|
-| GitHub Container Registry (GHCR) | Personal Access Token or GitHub App token | No expiry for PAT; App tokens expire — automate refresh |
-| AWS ECR | Temporary token via `aws ecr get-login-password` | 12 hours — requires automated refresh (CronJob or `aws-ecr-credential-helper`) |
-| Azure Container Registry (ACR) | Service principal secret or Workload Identity | SP secrets expire based on policy; prefer Workload Identity |
-| Google Artifact Registry (GAR) | Service account key or Workload Identity | SA keys don't expire but should be rotated; prefer Workload Identity |
-| Docker Hub | Access token | No expiry; rate limiting applies to anonymous pulls — always authenticate |
+| AWS ECR | `provider: aws`; EKS Pod Identity or IRSA on the controller's service account, with `AmazonEC2ContainerRegistryReadOnly` or a repository-scoped policy | Short-lived; the controller requests new tokens itself |
+| Azure Container Registry (ACR) | `provider: azure`; Workload Identity with the `AcrPull` role | Short-lived; the controller requests new tokens itself |
+| Google Artifact Registry (GAR) | `provider: gcp`; Workload Identity with Artifact Registry Reader | Short-lived; the controller requests new tokens itself |
+| GitHub Container Registry (GHCR) | `secretRef`; PAT with `read:packages` only, or a GitHub App token | PATs follow your expiry policy; App tokens expire, so automate refresh |
+| Docker Hub | `secretRef`; access token | No expiry; rate limiting applies to anonymous pulls, so always authenticate |
 
-For any registry that issues short-lived tokens, automate the Secret refresh before expiry.
+After adding an IRSA or Workload Identity annotation to the controller's service account, restart the controller so it picks up the role.
 
 ### Troubleshooting image automation
 
@@ -564,7 +587,7 @@ kubectl -n flux-system describe imageupdateautomation flux-system
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ImageRepository` not ready, auth error | Registry credentials missing, wrong, or expired | Recreate the `registry-credentials` Secret with a valid token; check registry-specific expiry |
+| `ImageRepository` not ready, auth error | Cloud identity missing, or registry Secret missing, wrong, or expired | ECR/ACR/GAR: check `spec.provider`, the controller service account's identity annotation and its registry role. Other registries: rotate the token in your secret store and let ESO or SOPS update the `registry-credentials` Secret |
 | `ImagePolicy` shows no `latestImage` | No tags match the policy range | Verify pushed tags conform to the semver range; check with `crane ls <image>` |
 | No Git commit despite policy selecting a tag | Marker comment absent or malformed in manifest | Confirm the `# {"$imagepolicy": "..."}` comment is on the same line as `image:` |
 | `ImageUpdateAutomation` failing to push | Deploy key lacks write access to the branch | Rotate the deploy key with write permission; or use a GitHub App token |
@@ -574,4 +597,4 @@ kubectl -n flux-system describe imageupdateautomation flux-system
 - Set `push.branch` to a staging branch for staging clusters. For production, prefer committing to a release branch and merging via PR rather than direct `main` pushes.
 - Restrict the automation's Git credentials to the specific path it manages — do not reuse the bootstrap deploy key.
 - Use `semver` ranges rather than `latest` or `alphabetical` unless the registry enforces a reliable tag convention.
-- For registries with short-lived tokens: automate Secret refresh on a schedule shorter than the token TTL.
+- For cloud registries, use `spec.provider` with workload identity instead of a registry Secret, so no long-lived or hand-refreshed registry token exists.

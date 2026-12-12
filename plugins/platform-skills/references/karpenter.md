@@ -8,7 +8,7 @@ custom_edit_url: null
 Covers Karpenter **v1.x** (`karpenter.sh/v1` API) on Amazon EKS. Resources: `NodePool`, `EC2NodeClass`, `NodeClaim`. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0.
 
 > **Version baseline**
-> This guide targets Karpenter **v1.12.1** (latest stable as of May 2026) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
+> This guide targets Karpenter **v1.12.1** (the version `examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
 
 ---
 
@@ -135,10 +135,9 @@ aws events put-targets --rule KarpenterSpotInterruption \
 ### Helm install (OCI chart — the only supported method)
 
 ```bash
-# Log in to the public ECR registry (no credentials needed for public)
-helm registry login public.ecr.aws --username AWS --password $(
-  aws ecr-public get-login-password --region us-east-1
-)
+# The chart is public: pull it without credentials. Logging out first, as the Karpenter
+# docs do, makes Helm pull anonymously even if an old public.ecr.aws login is stored
+helm registry logout public.ecr.aws
 
 helm upgrade --install karpenter \
   oci://public.ecr.aws/karpenter/karpenter \
@@ -619,7 +618,7 @@ aws ecr batch-get-image \
 
 # Fastest check — pull the manifest and look for multi-arch index
 crane manifest <image>:<tag> | jq '[.manifests[]?.platform.architecture]'
-# crane: go install github.com/google/go-containerregistry/cmd/crane@latest
+# crane: install it from its official installation guide (https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md#installation), then check with `crane version`
 ```
 
 **The failure mode:** if `arm64` is in the NodePool requirements but an image is `amd64`-only, the pod is scheduled onto a Graviton node and immediately fails with:
@@ -1170,10 +1169,10 @@ kubectl describe nodeclaim <name>
 
 For IAM errors:
 ```bash
-# Test from inside the karpenter namespace
+# Test from inside the karpenter namespace (image pinned by digest)
 kubectl run -it --rm iamtest \
-  --image=amazon/aws-cli \
-  --serviceaccount=karpenter \
+  --image=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd \
+  --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"karpenter"}}' \
   --namespace=karpenter \
   -- ec2 describe-instance-types --region eu-north-1 --max-items 1
 ```
@@ -1209,7 +1208,7 @@ Add a PDB for affected workloads and set `disruption.budgets` in the NodePool. T
 
 ```bash
 # Disruption reason
-kubectl get node <name> -o jsonpath='{.annotations.karpenter\.sh/disruption-reason}'
+kubectl get events -A --field-selector reason=DisruptionTerminating --sort-by='.lastTimestamp'   # message: "Disrupting Node: <Reason>"
 
 # Events
 kubectl get events -n <workload-ns> \
@@ -1509,6 +1508,8 @@ Minimum Kubernetes version per Karpenter release (from the official compatibilit
 | 1.33 | >= 1.5 |
 | 1.34 | >= 1.6 |
 | 1.35 | >= 1.9 |
+| 1.36 | >= 1.13 |
+| 1.37 | 1.15.x |
 
 Always check the [Karpenter compatibility matrix](https://karpenter.sh/docs/upgrading/compatibility/) before upgrading EKS or Karpenter independently.
 
@@ -1516,9 +1517,57 @@ Always check the [Karpenter compatibility matrix](https://karpenter.sh/docs/upgr
 
 1. Read release notes for changed defaults or deprecated fields
 2. `helm diff upgrade` to preview changes
-3. `helm upgrade --atomic --timeout 5m` — rolls back automatically on failure
-4. Verify: `kubectl describe nodepool` shows `Ready=True`, no stuck NodeClaims
-5. Rollback: `helm rollback karpenter -n karpenter` — NodePools/EC2NodeClasses preserved in etcd
+3. Upgrade the CRDs with the `karpenter-crd` chart at the target version (see CRD upgrades below)
+4. `helm upgrade --atomic --timeout 5m` — rolls back automatically on failure
+5. Verify: `kubectl describe nodepool` shows `Ready=True`, no stuck NodeClaims
+6. Rollback: `helm rollback karpenter -n karpenter` — NodePools/EC2NodeClasses preserved in etcd
+
+### CRD upgrades (karpenter-crd chart)
+
+**Problem:** the controller was upgraded with `helm upgrade`, but the CRDs are still the ones from the first install, so fields added since then are missing from the served schema.
+
+**Why:** the `karpenter` chart carries its CRDs in `crds/`, and Helm installs that directory only on the first install of a release. Later upgrades do not add, change or remove CRDs ([Helm CRD practices](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/)). Karpenter's CRDs are coupled to its version, so the Karpenter upgrade guide recommends the separate `karpenter-crd` chart, published at the same version as the controller chart.
+
+**Check how the CRDs are managed:**
+
+```bash
+helm list -n karpenter   # a karpenter-crd release means the separate chart owns them
+kubectl get crd nodepools.karpenter.sh \
+  -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-name}{"\n"}'   # prints karpenter-crd once adopted
+```
+
+**Fix:** upgrade the CRD chart first, then the controller, both at the target version. Checked against 1.15.4, where `karpenter-crd` ships five CRDs: `nodepools.karpenter.sh`, `nodeclaims.karpenter.sh`, `nodeoverlays.karpenter.sh`, `ec2nodeclasses.karpenter.k8s.aws` and `capacitybuffers.autoscaling.x-k8s.io`.
+
+```bash
+helm upgrade --install karpenter-crd oci://public.ecr.aws/karpenter/karpenter-crd \
+  --version <target-version> \
+  --namespace karpenter \
+  --create-namespace
+```
+
+**First adoption:** if the CRDs were installed by the controller chart or with `kubectl`, Helm refuses the install with `invalid ownership metadata`. Label and annotate the CRDs the error names so the `karpenter-crd` release can own them, then rerun the install. These commands change cluster objects, so show them and let the user run them. Use the namespace of the Karpenter release if it is not `karpenter`:
+
+```bash
+# label validation error: missing key "app.kubernetes.io/managed-by"
+kubectl label crd ec2nodeclasses.karpenter.k8s.aws nodepools.karpenter.sh nodeclaims.karpenter.sh nodeoverlays.karpenter.sh \
+  app.kubernetes.io/managed-by=Helm --overwrite
+
+# annotation validation error: missing key "meta.helm.sh/release-namespace"
+kubectl annotate crd ec2nodeclasses.karpenter.k8s.aws nodepools.karpenter.sh nodeclaims.karpenter.sh nodeoverlays.karpenter.sh \
+  meta.helm.sh/release-name=karpenter-crd --overwrite
+kubectl annotate crd ec2nodeclasses.karpenter.k8s.aws nodepools.karpenter.sh nodeclaims.karpenter.sh nodeoverlays.karpenter.sh \
+  meta.helm.sh/release-namespace=karpenter --overwrite
+```
+
+**Blast radius:** the CRD schemas only. NodePools, NodeClaims and running nodes are not recreated.
+
+**Verification:** `helm list -n karpenter` shows `karpenter` and `karpenter-crd` at the same version, and `kubectl describe nodepool <name>` still shows `Ready=True`.
+
+**Rollback:** `helm rollback karpenter-crd -n karpenter` together with `helm rollback karpenter -n karpenter`, so the CRDs and the controller return to the same previous version.
+
+**GitOps:** manage `karpenter-crd` as its own release, ordered before the controller release, so one version bump moves both.
+
+Sources: [Karpenter upgrade guide, CRD Upgrades](https://karpenter.sh/docs/upgrading/upgrade-guide/#crd-upgrades) and [Karpenter troubleshooting](https://karpenter.sh/docs/troubleshooting/#helm-error-when-installing-the-karpenter-crd-chart).
 
 ### Webhook timeout tuning for large clusters
 

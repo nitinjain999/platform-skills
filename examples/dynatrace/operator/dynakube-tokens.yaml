@@ -1,0 +1,27 @@
+# External Secrets Operator writes the Secret that dynakube.yaml's spec.tokens names,
+# with the keys the operator reads: apiToken and dataIngestToken. The token values
+# live only in your secrets manager; nothing here or in a shell holds them.
+# Replace the YOUR_ values with your ClusterSecretStore and the secrets-manager entry
+# that holds both tokens as JSON properties.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: dynakube
+  namespace: dynatrace
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: YOUR_CLUSTER_SECRET_STORE
+  target:
+    name: dynakube                 # must match spec.tokens in dynakube.yaml
+    creationPolicy: Owner
+  data:
+    - secretKey: apiToken
+      remoteRef:
+        key: YOUR_SECRETS_MANAGER_ENTRY
+        property: apiToken
+    - secretKey: dataIngestToken
+      remoteRef:
+        key: YOUR_SECRETS_MANAGER_ENTRY
+        property: dataIngestToken

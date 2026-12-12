@@ -41,9 +41,9 @@ jobs:
       security-events: write  # upload SARIF to code scanning
     env:
       # renovate: datasource=github-releases depName=kubescape/kubescape extractVersion=^v(?<version>.*)$
-      KUBESCAPE_VERSION: "4.0.16"   # CLI release; the cosign identity below is derived from it
+      KUBESCAPE_VERSION: "4.0.21"   # CLI release; the cosign identity below is derived from it
       # renovate: datasource=github-releases depName=kubescape/regolibrary
-      CONTROLS_VERSION: "v2.0.38"   # regolibrary release; pin it so results only change when you bump it
+      CONTROLS_VERSION: "v2.0.39"   # regolibrary release; pin it so results only change when you bump it
       FRAMEWORKS: "nsa,mitre"       # kubescape list frameworks; EKS → cis-eks-t1.8.0, AKS → cis-aks-t1.8.0, GKE → cis-gke-v1.9.0
       SCAN_PATH: "k8s"              # directory with manifests, Helm charts or kustomization.yaml
       EXCEPTIONS: ".kubescape/exceptions.json"
@@ -58,7 +58,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
-          cosign-release: v3.1.3
+          cosign-release: v3.1.4
 
       - name: Install Kubescape (signature-verified)
         run: |
@@ -89,7 +89,7 @@ jobs:
           # Convention: every "disable" exception (an accepted risk; it removes
           # the finding from the score and the gate) ends in -until-YYYY-MM-DD.
           # Undated ones would suppress forever, so they fail like expired ones.
-          # Kubescape (opa-utils v0.0.315) suppresses unless an exception is
+          # Kubescape (opa-utils v0.0.318) suppresses unless an exception is
           # explicitly alertOnly: a mixed list, an empty or missing actions field
           # and an unknown value all suppress. Accept only the two singletons.
           today="$(date -u +%F)"
@@ -122,8 +122,9 @@ jobs:
       - name: Build Helm chart dependencies
         run: |
           set -euo pipefail
-          # Kubescape tries `helm dependency build` itself but only logs a warning
-          # when it fails, and the chart is then scanned without its subcharts.
+          # Kubescape does not build chart dependencies (since v4.0.17 it scans
+          # only what is vendored under charts/): when they are missing it logs a
+          # warning and scans the chart without its subcharts.
           # Build them here, from Chart.lock, and fail on any error. On a fresh
           # runner `helm dependency build` with a Chart.lock fails unless each
           # https:// repository is registered, so add them first (oci:// needs no
@@ -192,7 +193,7 @@ jobs:
         if: >-
           always() && hashFiles('kubescape-results.sarif') != '' &&
           (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4.39.0
+        uses: github/codeql-action/upload-sarif@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4.39.2
         with:
           sarif_file: kubescape-results.sarif
           category: kubescape

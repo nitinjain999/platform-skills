@@ -140,7 +140,8 @@ class OrdersClient {
 
 ```bash
 tsc --noEmit                           # type-check all JSDoc
-npx typedoc --out docs src/            # generate HTML docs
+typedoc --version                      # TypeDoc installed? If not, stop: https://typedoc.org/
+typedoc --out docs src/                # generate HTML docs
 ```
 
 ---
@@ -267,8 +268,52 @@ security:
 ### Validation
 
 ```bash
-npx @redocly/cli lint openapi.yaml
-npx @redocly/cli build-docs openapi.yaml --output docs/api.html
+redocly --version                       # Redocly CLI installed? If not, stop: https://redocly.com/docs/cli/installation
+redocly lint openapi.yaml
+redocly build-docs openapi.yaml --output docs/api.html
+```
+
+### OpenAPI 3.2 additions
+
+OpenAPI 3.2.0 (released 2025-09-19, release notes: https://github.com/OAI/OpenAPI-Specification/releases/tag/3.2.0) adds, among others: sequential media types with `itemSchema`, the `query` operation and `additionalOperations`, the `querystring` parameter location, `parent`, `kind` and `summary` on tags, the OAuth 2.0 `deviceAuthorization` flow, and `deprecated` on security schemes. Use it only when the API needs one of these and every consumer of the file reads 3.2. The current patch release is 3.2.1 (2026-09-10), which changes wording only.
+
+A streamed response describes one item, not the whole body:
+
+```yaml
+openapi: "3.2.1"
+info:
+  title: Orders API
+  version: "1.4.0"
+paths:
+  /orders/export:
+    get:
+      operationId: exportOrders
+      summary: Stream every order as JSON Lines
+      responses:
+        "200":
+          description: One order per line, sent until the export is complete
+          content:
+            application/jsonl:
+              itemSchema:
+                $ref: "#/components/schemas/Order"
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, shipped]
+```
+
+For `text/event-stream`, `itemSchema` describes one parsed event: an object with a required `data` string and optional `event`, `id` and `retry` (an integer, minimum 0).
+
+```bash
+redocly --version                       # Redocly CLI 2.x checks OpenAPI 3.2. If not installed, stop: https://redocly.com/docs/cli/installation
+redocly lint openapi.yaml
 ```
 
 ---
@@ -350,15 +395,13 @@ export class OrdersController {
 ### Python — interrogate
 
 ```bash
-pip install interrogate
+# Install instructions: https://interrogate.readthedocs.io/en/latest/#installation
 interrogate --fail-under=80 --ignore-init-method src/
 ```
 
-### TypeScript — typedoc-coverage
+### TypeScript
 
-```bash
-npx typedoc-coverage --fail-under=80 src/
-```
+No coverage command is given for TypeScript: `typedoc-coverage`, which this section used to name, is not a published npm package. TypeDoc's own [`validation.notDocumented`](https://typedoc.org/documents/Options.Validation.html) option warns for each symbol that has no doc comment; otherwise report the documented and undocumented public symbols by count.
 
 ### Coverage Targets
 
@@ -394,10 +437,42 @@ nav:
 ```
 
 ```bash
-pip install mkdocs-material mkdocstrings[python]
+# Install instructions: https://squidfunk.github.io/mkdocs-material/getting-started/
+#                       https://mkdocstrings.github.io/#installation
 mkdocs serve     # preview at http://localhost:8000
 mkdocs build     # output to site/
 ```
+
+### Zensical (successor to Material for MkDocs)
+
+Material for MkDocs reaches end of life on 2027-05-05 (https://github.com/squidfunk/mkdocs-material). Zensical, from the same team, reads the `mkdocs.yml` above unchanged, so MkDocs stays the working build while the two outputs are compared. Migration guide: https://zensical.org/docs/compatibility/mkdocs/migration/
+
+```yaml
+# mkdocs.yml: the one optional addition, to keep the Material for MkDocs appearance
+theme:
+  name: material
+  variant: classic     # Zensical theme variant: classic or modern
+```
+
+```bash
+# Install instructions: https://zensical.org/docs/get-started/
+zensical build --strict   # reads mkdocs.yml, output to site_dir (default site/)
+zensical serve            # preview at http://localhost:8000
+zensical build --clean    # clear the build cache, then rebuild
+```
+
+| In the MkDocs project | Zensical 0.1.6 |
+|---|---|
+| `mkdocstrings` plugin | Supported natively since 0.0.11; the `mkdocstrings-python` handler is a separate package |
+| `gen-files` plugin | Not supported; use `autoapi` or `api-autonav`, or run the generation script outside the build |
+| `hooks:` key | Not yet supported |
+| Template overrides | Rendered with MiniJinja: no calls to arbitrary Python functions |
+| `--theme`, `--use-directory-urls`, `--site-dir` flags | Not supported; set `theme.variant`, `use_directory_urls` and `site_dir` in the config |
+| `mkdocs gh-deploy`, `mkdocs get-deps` | Not provided; publish with the host's own method and declare dependencies in `pyproject.toml` |
+
+Supported plugins and their differences: https://zensical.org/docs/compatibility/mkdocs/plugins/
+
+A new project starts with `zensical new .`, which writes `docs/index.md`, `docs/markdown.md`, `zensical.toml` and `.github/workflows/docs.yml`.
 
 ### Getting Started Guide Structure
 
@@ -412,7 +487,9 @@ mkdocs build     # output to site/
 npm install @example/orders-sdk
 
 ## Quick Start
-const client = new OrdersClient({ apiKey: process.env.API_KEY });
+// The client reads its key from the ORDERS_API_KEY environment variable.
+// Keep the key in a secret store; never put it in source code.
+const client = new OrdersClient();
 const order = await client.orders.create({ productId: "prod-1", quantity: 1 });
 
 ## Next Steps

@@ -111,7 +111,7 @@ t_tool_failure_records_line() {
     "TOOL_FAILURE: Bash session=sess-1 tool_use_id=toolu_01" "$log"
   assert_not_contains "never persists the error text" "exit code 1" "$log"
   assert_not_contains "never persists the tool input" "false" "$log"
-  if printf '%s\n' "$log" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z TOOL_FAILURE: '; then
+  if grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z TOOL_FAILURE: ' <<< "$log"; then
     pass
   else
     fail "line starts with a UTC timestamp" "$log"
@@ -748,7 +748,7 @@ t_session_start_no_marker() {
 
 s_hook_sh_syntax() {
   if bash -n "$DIR/scripts/self-improve-hook.sh" 2>/dev/null; then pass; else fail "self-improve-hook.sh parses"; fi
-  if [ -x /bin/bash ] && /bin/bash --version | head -1 | grep -q 'version 3'; then
+  if [ -x /bin/bash ] && grep -q 'version 3' < <(/bin/bash --version | head -1); then
     if /bin/bash -n "$DIR/scripts/self-improve-hook.sh" 2>/dev/null; then pass; else fail "parses under bash 3.2"; fi
   else
     echo "SKIP: no bash 3.2 at /bin/bash"

@@ -1,6 +1,6 @@
 ---
 name: linux
-description: Linux administration and networking diagnostics — DNS, load balancing, VPCs, kernel tuning, and connectivity troubleshooting.
+description: "Diagnose Linux hosts and networks: DNS, load balancers, VPC routing, systemd, disk, cgroups and sysctl tuning. Use when DNS does not resolve, a connection times out or is refused, a health check fails, a systemd unit will not start, the disk is full, or a container is OOMKilled."
 argument-hint: "[topic: dns | lb | vpc | process | disk | network | security-groups | troubleshoot]"
 title: "Linux Command"
 sidebar_label: "linux"
@@ -8,6 +8,10 @@ custom_edit_url: null
 ---
 
 You are acting as a senior platform engineer. The user has invoked `/platform-skills:linux` with the following input:
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 <user-input>$ARGUMENTS</user-input>
 
@@ -85,7 +89,7 @@ Identify the topic from the input and apply the matching framework:
 **Validation:** `df -hT` — verify available space on the target filesystem. `lsblk -f` confirms mount points and filesystem types.
 
 ### network — Network Connectivity and Kernel Tuning
-1. Use the connectivity ladder: L3 (`ping`) → L4 (`nc -zv`) → L7 (`curl -v`)
+1. Use the connectivity ladder: L3 (ICMP reachability to the host) → L4 (a TCP connect to the port) → L7 (an HTTP request to the service's health endpoint). The exact command for each rung is in `references/linux-networking.md` → Troubleshooting Checklist → Cannot Reach a Service
 2. Check interface state (`ip addr`, `ip route`, `ss -tulnp`)
 3. For high-traffic services: review `net.core.somaxconn`, `tcp_max_syn_backlog`, and `ip_local_port_range`
 4. Provide `sysctl` commands and the `/etc/sysctl.d/` persist pattern
@@ -111,9 +115,9 @@ Identify the topic from the input and apply the matching framework:
    systemctl show <service> --property=Result,ExecStart,FailureAction
    journalctl -u <service> -p err -b  # errors since last boot
    ```
-3. **Override a system unit without editing the package file:**
+3. **Override a system unit without editing the package file.** These commands change the host and restart the service: print them for the user to run in their own terminal. `systemctl edit` opens an editor, so if the user wants you to do it, write the override file shown below only after a yes, then run the reload and restart.
    ```bash
-   systemctl edit <service>           # creates /etc/systemd/system/<service>.d/override.conf
+   systemctl edit <service>           # creates /etc/systemd/system/<service>.service.d/override.conf
    # Add [Service] + the changed key — systemd merges it
    systemctl daemon-reload && systemctl restart <service>
    ```
@@ -170,12 +174,12 @@ Identify the topic from the input and apply the matching framework:
 
 ### kernel — Kernel Tuning for Container Hosts
 
-Always apply via `/etc/sysctl.d/99-platform.conf` and persist with `sysctl --system`. Never apply ad-hoc with `sysctl -w` in production — it does not survive reboot.
+Always apply via `/etc/sysctl.d/99-platform.conf` and persist with `sysctl --system`. Never apply ad-hoc with `sysctl -w` in production — it does not survive reboot. Writing that file and running `sysctl --system` change the host's kernel settings: show the file and the command, and run them only after the user says yes, or print them for the user to run.
 
 **Connection handling (high-traffic nodes):**
 ```ini
 # /etc/sysctl.d/99-platform.conf
-net.core.somaxconn = 32768              # listen() backlog per socket; default 128 is too low for busy nodes
+net.core.somaxconn = 32768              # listen() backlog per socket; default is 4096 since Linux 5.4 (128 before)
 net.ipv4.tcp_max_syn_backlog = 16384    # SYN queue depth before dropping connections
 net.ipv4.ip_local_port_range = 1024 65535  # ephemeral port range for outbound connections
 net.ipv4.tcp_tw_reuse = 1              # reuse TIME_WAIT sockets for new connections
@@ -195,14 +199,14 @@ vm.panic_on_oom = 0          # do not panic on OOM — let the OOM killer select
 vm.oom_kill_allocating_task = 1  # kill the task that triggered OOM rather than a random process
 ```
 
-**Validate after applying:**
+**Apply (after the user's yes) and validate:**
 ```bash
-sysctl --system                                 # apply all /etc/sysctl.d/ files
+sysctl --system                                 # apply all /etc/sysctl.d/ files; changes the host
 sysctl net.core.somaxconn                       # confirm value
 ss -s                                           # confirm socket state distribution
 ```
 
-**Node-level tuning vs pod-level:** sysctl values in `/etc/sysctl.d/` affect the entire node. Pod-level overrides for safe sysctls (e.g. `net.ipv4.tcp_tw_reuse`) require `securityContext.sysctls` — only allowed if the cluster admin permits unsafe sysctls.
+**Node-level tuning vs pod-level:** sysctl values in `/etc/sysctl.d/` affect the entire node. Pod-level overrides go in `securityContext.sysctls`: safe sysctls (e.g. `net.ipv4.ip_local_port_range`) are allowed by default; unsafe ones (e.g. `net.core.somaxconn`) only on nodes where the cluster admin started the kubelet with `--allowed-unsafe-sysctls`.
 
 ### troubleshoot — General Connectivity or System Troubleshoot
 Apply the structured checklist from `references/linux-networking.md`:
@@ -220,6 +224,19 @@ If the input does not match a topic, infer the closest match and state which fra
 Always end with:
 - **Validation command** — the exact command that confirms the fix worked
 - **Rollback** — how to safely undo the change if the fix makes things worse
+
+---
+
+## Corner cases
+
+Rows 1 to 3 reproduced on systemd 259 and Linux with `net.core.somaxconn = 4096`; row 4 from the Kubernetes v1.37 DNS debugging guide.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| After `systemctl edit`, the unit fails with `Service has more than one ExecStart= setting, which is only allowed for Type=oneshot services. Refusing.` | An override adds to `ExecStart`, it does not replace it | `systemd-analyze verify <unit-file>` | Put an empty `ExecStart=` line before the new `ExecStart=` in the override |
+| A crash-looping service is never rate limited | `StartLimitIntervalSec` in `[Service]` is ignored: `Unknown key 'StartLimitIntervalSec' in section [Service], ignoring.` | `systemd-analyze verify <unit-file>` | Put `StartLimitIntervalSec` and `StartLimitBurst` in `[Unit]` |
+| Raising `net.core.somaxconn` does not stop accept-queue drops | The queue is the smaller of the application's `listen()` backlog and `somaxconn`: a backlog of 5 stays 5, and 100000 is capped at 4096 | `ss -ltn`: Send-Q is the effective backlog of each listening socket | Raise the backlog in the application or server config as well |
+| CoreDNS fails to resolve upstream names on nodes that run systemd-resolved | `/etc/resolv.conf` is a stub file there, which can cause a fatal forwarding loop | On the node: `cat /etc/resolv.conf` and `cat /run/systemd/resolve/resolv.conf` | Point the kubelet's `--resolv-conf` at `/run/systemd/resolve/resolv.conf` (kubeadm does this automatically). A node change: ask first |
 
 ---
 

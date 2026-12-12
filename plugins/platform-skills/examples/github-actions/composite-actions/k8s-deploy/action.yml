@@ -65,9 +65,13 @@ inputs:
     required: false
     default: '5m'
   kubectl_version:
-    description: 'kubectl version to install (e.g. v1.30.0).'
+    description: 'kubectl version to install when the runner has none (e.g. v1.30.0).'
     required: false
     default: 'v1.30.0'
+  kubelogin_version:
+    description: 'kubelogin version to install when cloud_provider=azure (e.g. v0.2.22).'
+    required: false
+    default: 'v0.2.22'
   dry_run:
     description: 'Run kubectl apply with --dry-run=server to validate without applying.'
     required: false
@@ -176,14 +180,13 @@ runs:
         subscription-id: ${{ inputs.azure_subscription_id }}
 
     # ── 3b. Azure — install kubelogin (required for AAD-enabled clusters) ─────
+    # A SHA-pinned setup action with a pinned kubelogin release, so no step
+    # downloads whatever is newest at run time and then runs it.
     - name: Install kubelogin
       if: inputs.cloud_provider == 'azure'
-      shell: bash
-      run: |
-        echo "::group::Install kubelogin"
-        az aks install-cli --only-show-errors \
-          --kubelogin-install-location /usr/local/bin/kubelogin
-        echo "::endgroup::"
+      uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29  # v1.3
+      with:
+        kubelogin-version: ${{ inputs.kubelogin_version }}
 
     # ── 3c. Azure — fetch AKS kubeconfig + convert for non-interactive auth ───
     - name: Update kubeconfig for AKS
@@ -198,8 +201,12 @@ runs:
           --resource-group "$RESOURCE_GROUP" \
           --name "$CLUSTER_NAME" \
           --overwrite-existing
-        kubelogin convert-kubeconfig -l workloadidentity
-        echo "kubelogin conversion complete (workloadidentity)"
+        # azurecli reuses the session azure/login opened. workloadidentity would
+        # fail here: it reads AZURE_CLIENT_ID, AZURE_TENANT_ID and
+        # AZURE_FEDERATED_TOKEN_FILE from the environment, and azure/login
+        # exports none of them.
+        kubelogin convert-kubeconfig -l azurecli
+        echo "kubelogin conversion complete (azurecli)"
         echo "::endgroup::"
 
     # ── 4a. GKE — authenticate via Workload Identity Federation ──────────────
@@ -219,27 +226,26 @@ runs:
         location: ${{ inputs.gcp_cluster_location }}
         project_id: ${{ inputs.gcp_project }}
 
-    # ── 5. Install kubectl ────────────────────────────────────────────────────
-    - name: Install kubectl
+    # ── 5. kubectl ────────────────────────────────────────────────────────────
+    # The runner's own kubectl is used when there is one, as before. Only a
+    # runner without kubectl gets the pinned version, through a SHA-pinned setup
+    # action instead of a download this action would have to fetch and run.
+    - name: Check for kubectl
+      id: kubectl
       shell: bash
-      env:
-        KUBECTL_VERSION: ${{ inputs.kubectl_version }}
       run: |
-        echo "::group::Install kubectl $KUBECTL_VERSION"
         if command -v kubectl > /dev/null 2>&1; then
-          echo "kubectl already installed: $(kubectl version --client --short 2>/dev/null || kubectl version --client)"
+          echo "present=true" >> "$GITHUB_OUTPUT"
+          echo "kubectl already installed: $(kubectl version --client 2>/dev/null | head -1)"
         else
-          # Verify against the checksum dl.k8s.io publishes beside the binary
-          # before anything runs it.
-          base="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64"
-          curl -fsSLO --retry 3 "${base}/kubectl"
-          curl -fsSLO --retry 3 "${base}/kubectl.sha256"
-          echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check
-          sudo install -m 0755 kubectl /usr/local/bin/kubectl
-          rm -f kubectl kubectl.sha256
-          echo "Installed kubectl $KUBECTL_VERSION"
+          echo "present=false" >> "$GITHUB_OUTPUT"
         fi
-        echo "::endgroup::"
+
+    - name: Install kubectl
+      if: steps.kubectl.outputs.present != 'true'
+      uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e  # v5.2.0
+      with:
+        version: ${{ inputs.kubectl_version }}
 
     # ── 6. Apply manifest ─────────────────────────────────────────────────────
     - name: Apply manifest

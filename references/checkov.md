@@ -8,7 +8,7 @@ custom_edit_url: null
 ## Contents
 
 - Hard safety rules
-- Bootstrap (install, version check, jq)
+- Bootstrap (tool check, minimum version, jq)
 - Pre-commit generation
 - Multi-root Terraform detection
 - Cloud provider detection
@@ -39,36 +39,35 @@ These rules are non-negotiable. Every implementation path must honour them.
 | Always install `trap cleanup EXIT INT TERM` before generating plan files | Plan files may contain secrets. A trap ensures `tfplan.binary` and `tfplan.json` are deleted even on error, Ctrl+C, or SIGTERM. Only skip deletion when `--keep-plan` is explicitly set. |
 | Never report CLEAN when Checkov exits 2 | Exit 2 means a tool error — bad flag, version mismatch, parse failure. Treating it as CLEAN silently passes a broken gate. Always emit `Result: ERROR` and exit non-zero. |
 | No implicit network calls — local by default | Several Checkov operations hit the network: `--download-external-modules` fetches remote modules, `sca_package`/`sca_image` call a vulnerability DB, `--upload-sarif` posts to GitHub. Locally, default to no upload and no SCA. In CI, all networked operations must be explicit flags. Never enable `--download-external-modules` or SCA frameworks silently. |
-| Never derive, print or log tokens | The skill never creates a token. `GITHUB_PAT` comes from the user's own shell; the script passes it inline to the Checkov and Terraform processes only (`GITHUB_PAT="..." checkov ...`) and never echoes it. |
+| Never derive, read, print or log tokens | Locally the skill handles no token at all. Private module sources are fetched by `git` (run by Terraform and by Checkov), which authenticates with the developer's own git setup: an SSH key or a credential helper. In CI the token comes from the CI secret store through the Checkov action's input, never from a shell. See [Private GitHub module authentication](#private-github-module-authentication). |
 | Use `git rev-parse --show-toplevel` for repo-root operations | Terraform root and git root are not always the same (e.g., `--root terraform/aws`). `.gitignore` updates, SARIF upload `git` calls, and output-path decisions must resolve the repo root independently. |
 
 ---
 
 ## Bootstrap
 
-On every invocation, check `checkov --version` before scanning.
+Bootstrap is a check, not an install. On every invocation, before scanning, verify that the tools are present and report their versions. The command never installs, upgrades or links a tool.
 
-### Install
+### Tool check
 
-| Platform | Detection | Command |
-|---|---|---|
-| macOS | `uname -s` = Darwin | `brew install checkov` |
-| Alpine | `/etc/alpine-release` exists | `pip3 install --upgrade pip setuptools && pip3 install checkov` |
-| Debian 12+ / Ubuntu | `pip3` available, no `brew` | `python3 -m venv ~/.checkov-venv && source ~/.checkov-venv/bin/activate && pip install checkov && sudo ln -s ~/.checkov-venv/bin/checkov /usr/local/bin/checkov` |
-| Other Linux | fallback | `pip3 install checkov` |
+| Tool | Needed for | Check | Its own install page |
+|---|---|---|---|
+| `checkov` | every mode | `checkov --version` | https://www.checkov.io/2.Basics/Installing%20Checkov.html |
+| `terraform` | plan mode, and post-fix validation in fix mode | `terraform version` | https://developer.hashicorp.com/terraform/install |
+| `jq` | plan mode | `jq --version` | https://jqlang.org/download/ |
+
+If a tool the selected mode needs is missing, stop before scanning, name the missing tool and link its install page from the table. Continue once the user has installed it and the check passes.
 
 ### Minimum version
 
-Run `checkov --version` after install. Required minimums:
+Compare the version `checkov --version` reports with these minimums:
 
 | Feature | Minimum version |
 |---|---|
 | `--deep-analysis`, `--repo-root-for-plan-enrichment` | 2.3.0 |
 | `--create-baseline` | 2.2.0 |
 
-If below minimum:
-- macOS: `brew upgrade checkov`
-- Linux: `pip3 install -U checkov`
+If below minimum: stop, say which feature needs the newer version, and link the Checkov install page above, which also covers upgrading. The command does not upgrade Checkov.
 
 > **Version comparison:** `sort -V` is a GNU coreutils flag not available on default macOS `sort`. Use Python for portable version comparison — Python 3 ships on all target platforms:
 > ```bash
@@ -79,14 +78,9 @@ If below minimum:
 
 `jq` is required — without it, `terraform show -json` outputs single-line JSON and all findings report at line 0.
 
-Check: `which jq`
+Check: `jq --version`
 
-Install if missing:
-- macOS: `brew install jq`
-- Debian/Ubuntu: `apt-get install -y jq`
-- Alpine: `apk add jq`
-
-Abort plan mode with a clear message if `jq` cannot be installed.
+If `jq` is missing, abort plan mode with a clear message that names `jq` and links its download page, https://jqlang.org/download/. The command does not install it.
 
 ### Exit code handling
 
@@ -105,9 +99,9 @@ In `--bot` mode, exit code `2` must emit `Result: ERROR` — a silent tool failu
 Runs after bootstrap if `which pre-commit` succeeds. Silent skip if not found.
 
 1. Check `.pre-commit-config.yaml` for existing `bridgecrewio/checkov` entry
-2. If absent, auto-append — do NOT overwrite existing hooks
+2. If absent, show the hook block below and ask before appending it — do NOT overwrite existing hooks
 3. Offer `checkov_diff` variant (scans only staged/changed files) as an alternative
-4. Run `pre-commit install --install-hooks` after writing
+4. After writing, give the user `pre-commit install --install-hooks` as a command to run themselves; the skill does not run it
 
 **Hook block to append:**
 
@@ -119,8 +113,6 @@ Runs after bootstrap if `which pre-commit` succeeds. Silent skip if not found.
         args:
           - --framework
           - terraform
-          - --download-external-modules
-          - "true"
 ```
 
 Use `checkov_diff` instead of `checkov` to scan only changed files.
@@ -178,33 +170,60 @@ source = "github.com/my-org/terraform-modules//eks/cluster"
 source = "git::https://github.com/my-org/infra-modules.git//vpc"
 ```
 
-### Auth
+### Auth (local)
 
-1. `GITHUB_PAT` set in the user's shell (a token with read access to the module repositories) → the script passes it inline to Terraform and Checkov
-2. Not set → stop with: `Private GitHub modules detected. Export GITHUB_PAT ... and re-run`
+The skill never reads, exports, prompts for or passes a token. Terraform (`terraform init`) and Checkov (`--download-external-modules true`) both fetch these sources by running `git clone`, so they authenticate exactly as the developer's own `git clone` of the module repositories does: an SSH key, or a git credential helper such as Git Credential Manager.
 
-The skill and the script never derive a token from the gh CLI or anywhere else on the machine.
+1. Check access before scanning. This prints refs, never a credential:
+   ```bash
+   git ls-remote https://github.com/my-org/terraform-modules.git HEAD
+   ```
+   Use the `git@github.com:my-org/terraform-modules.git` form when the module sources use SSH.
+2. If that fails, stop with: `Private GitHub modules detected and git cannot read <repo>. Set up git access to github.com (an SSH key, or a credential helper such as Git Credential Manager), check that 'git ls-remote <repo>' works, then re-run.`
+
+The skill never derives a token from the gh CLI, a credential file, or anywhere else on the machine.
+
+### Auth (CI)
+
+In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and hands it to Checkov in Checkov's own variable, so no `run:` step handles it. Prefer a short-lived GitHub App installation token limited to `contents: read` on the module repositories over a long-lived personal token:
+
+```yaml
+- uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+  id: modules-token
+  with:
+    client-id: ${{ vars.MODULES_READER_CLIENT_ID }}
+    private-key: ${{ secrets.MODULES_READER_PRIVATE_KEY }}
+    owner: my-org
+    repositories: terraform-modules,infra-modules
+    permission-contents: read
+
+- uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+  with:
+    directory: terraform/aws
+    framework: terraform
+    download_external_modules: true
+    github_pat: ${{ steps.modules-token.outputs.token }}
+```
 
 ### Other private sources
 
-| Source pattern | Env var |
-|---|---|
-| `app.terraform.io` | `TF_REGISTRY_TOKEN` |
-| `tfe.example.com` | `TF_REGISTRY_TOKEN` + `TF_HOST_NAME` |
-| Self-hosted VCS | `VCS_BASE_URL`, `VCS_USERNAME`, `VCS_TOKEN` |
-| Bitbucket | `BITBUCKET_USERNAME`, `BITBUCKET_APP_PASSWORD` |
+| Source pattern | Local | CI (`checkov-action` input, from the CI secret store) |
+|---|---|---|
+| `app.terraform.io` or Terraform Enterprise | Plan mode: `terraform login <host>` once, then Terraform resolves the modules with its own login and Checkov scans the resolved plan, downloading nothing | `tf_registry_token`; for Terraform Enterprise also set `TF_HOST_NAME` in the step's `env:` |
+| Self-hosted VCS | Plan mode, or static mode where `git` can already reach the host | `vcs_base_url`, `vcs_username`, `vcs_token` |
+| Bitbucket | Plan mode, or static mode where `git` can already reach Bitbucket | `bitbucket_token`, or `bitbucket_username` with `bitbucket_app_password` |
 
-Detect which is needed from the `source` URL pattern and check/prompt only for the relevant var.
+Detect which applies from the `source` URL pattern and name only that option. Never ask the user to paste a token into the session.
 
 ---
 
 ## Non-interactive flags (CI/automation)
 
-All interactive prompts are skipped when the corresponding flag is provided. This makes the command scriptable in CI without modification.
+Each flag skips its matching prompt, so the command runs in CI. The init, remote-module and `.gitignore` asks are never skipped: with nobody to answer, the answer is no. Scan without remote modules, stop plan mode if `.terraform/` is missing, and leave `.gitignore` alone.
 
 | Flag | Effect |
 |---|---|
-| `--yes` | Skip all confirmation prompts (workspace, file write, apply fixes). Does not skip warnings — they are printed but execution continues. |
+| `--yes` | Skip all confirmation prompts (workspace, file write, apply fixes). Does not skip warnings — they are printed but execution continues. Never skips the init, remote-module or `.gitignore` asks. |
 | `--no-precommit` | Skip pre-commit hook detection and generation entirely. |
 | `--keep-plan` | Do not delete `tfplan.binary` / `tfplan.json` after scan. |
 | `--output <format>` | `cli` (default), `json`, `sarif`, `junitxml`, `all`. Skips the output format prompt. |
@@ -236,7 +255,7 @@ When `--yes` is set and the workspace confirmation would have blocked, execution
 
 ### Pre-flight: gitignore output files
 
-Run before any scan (static or plan):
+Before any scan, show these lines; append only after a yes:
 
 ```bash
 for entry in "tfplan.json" "*.tfplan" "tfplan.binary" "checkov-results.sarif" "checkov-results.json" "checkov-results.xml"; do
@@ -249,12 +268,13 @@ done
 ```bash
 checkov -d <root> \
   --framework terraform \
-  --download-external-modules true \
   --compact \
   --quiet \
   $([ -d "custom-checks" ] && echo "--external-checks-dir custom-checks") \
   -o cli -o <format> --output-file-path console,<file>
 ```
+
+If module sources are remote (`git::`, registry, `https://`), ask once: "Remote modules found: fetch them with your git credentials? (y/N)". Only on a yes add `--download-external-modules true`; else scan without them and name the skipped modules.
 
 With `.checkov.yaml` present, flags are read from config automatically — only `-d` and `-o` are needed.
 
@@ -264,13 +284,19 @@ With `.checkov.yaml` present, flags are read from config automatically — only 
 # 1. Cloud credential preflight
 #    AWS:   aws sts get-caller-identity
 #    Azure: az account show              (if azurerm provider detected)
-#    GCP:   gcloud auth application-default print-access-token  (if google provider detected)
-#    On failure: surface exact login command and abort
+#    GCP:   gcloud auth list --filter=status:ACTIVE --format="value(account)"  (if google provider detected)
+#           The Google provider uses Application Default Credentials; if plan reports
+#           none, the fix is: gcloud auth application-default login
+#    On failure: surface exact login command and abort (AWS, Azure). For GCP an
+#    empty list is a warning only: a root that authenticates through workload
+#    identity or a key file has no active gcloud account
 
 # 2. .terraform/ guard — check under <root>, not CWD
 # Use plain terraform init (not --upgrade) — a security scan must not mutate
 # .terraform.lock.hcl or upgrade providers behind the developer's back.
 # Pass --upgrade only when the user explicitly invokes plan --upgrade.
+# If missing, run only after a yes (it fetches providers and modules with the
+# user's credentials); on no, stop: <root> is not initialized.
 if [ ! -d "<root>/.terraform" ]; then
   terraform -chdir=<root> init
 fi
@@ -493,11 +519,12 @@ For repos containing more than Terraform — GitHub Actions workflows, Dockerfil
 ```bash
 checkov -d . \
   --framework terraform,github_actions,dockerfile,kubernetes,helm \
-  --download-external-modules true \
   --compact \
   --quiet \
   -o cli -o json --output-file-path console,checkov-results.json
 ```
+
+Remote modules: ask as in static mode.
 
 **Available frameworks (subset most relevant to platform repos):**
 
@@ -560,7 +587,6 @@ Key checks: `USER root`, missing `HEALTHCHECK`, `ADD` instead of `COPY`, no `--n
 # Run terraform (source) + secrets + github_actions + dockerfile in one pass
 checkov -d . \
   --framework terraform,secrets,github_actions,dockerfile \
-  --download-external-modules true \
   --skip-framework sca_package,sca_image \
   --compact --quiet \
   -o cli -o sarif --output-file-path console,checkov-results.sarif
@@ -631,7 +657,7 @@ Generate scoped to detected provider(s) and compliance profile. Profiles: `soc2`
 ```yaml
 # .checkov.yaml — generated by /platform-skills:checkov scaffold (profile: soc2, provider: aws)
 compact: true
-download-external-modules: true
+download-external-modules: false  # true only after the user agrees to fetch remote modules
 evaluate-variables: true
 framework:
   - terraform
@@ -664,7 +690,7 @@ skip-check: []
 ```yaml
 # .checkov.yaml — profile: cis-aws
 compact: true
-download-external-modules: true
+download-external-modules: false  # true only after the user agrees to fetch remote modules
 framework:
   - terraform
 
@@ -694,7 +720,7 @@ check:
 ```yaml
 # .checkov.yaml — profile: pci-dss-v4
 compact: true
-download-external-modules: true
+download-external-modules: false  # true only after the user agrees to fetch remote modules
 framework:
   - terraform
 
@@ -723,7 +749,7 @@ check:
 ```yaml
 # .checkov.yaml — profile: hipaa
 compact: true
-download-external-modules: true
+download-external-modules: false  # true only after the user agrees to fetch remote modules
 framework:
   - terraform
 
@@ -823,14 +849,14 @@ Check ID convention: `CKV_<ORG_ABBREVIATION>_<NUMBER>` (e.g. `CKV_MYCO_1`).
 
 | Mistake | Impact | Prevention |
 |---|---|---|
-| Committing `tfplan.json` or `checkov-results.*` | Secrets / resource details leak in git | Command auto-adds all output files to `.gitignore` before scanning |
-| Running plan mode without `jq` | All findings at line 0, useless | Command aborts and installs `jq` first |
+| Committing `tfplan.json` or `checkov-results.*` | Secrets / resource details leak in git | Command offers to add all output files to `.gitignore` before scanning |
+| Running plan mode without `jq` | All findings at line 0, useless | Command checks for `jq` first and aborts plan mode with a link to its download page; it installs nothing |
 | Using `--soft-fail` in CI | Gate never blocks merges | Command warns; `--soft-fail` only offered for local explore mode |
 | Baseline-suppressing HIGH/CRITICAL on first run | Silences real findings permanently | Command shows count and prompts review before committing |
 | Wrong Terraform workspace | Plan scans wrong state | Command shows workspace list and prompts confirmation |
-| Missing cloud credentials | Plan fails with cryptic auth error | Command runs `aws sts get-caller-identity` / `az account show` / `gcloud auth application-default print-access-token` first |
+| Missing cloud credentials | Plan fails with cryptic auth error | Command runs `aws sts get-caller-identity` / `az account show` / `gcloud auth list --filter=status:ACTIVE` first; none of them prints a credential |
 | Checkov exit code 2 treated as CLEAN | Tool error silently passes gate | Command checks exit code; exit 2 → ERROR result |
-| Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and runs `terraform init` if absent (pass `--upgrade` explicitly to also upgrade providers) |
+| Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and asks before running `terraform init` if absent (pass `--upgrade` explicitly to also upgrade providers) |
 | Wrong or missing `-var-file` | Plan uses wrong variable values | Command detects `*.tfvars` and prompts selection before planning |
 | `--check HIGH` as a CLI filter without `--bc-api-key` | Silently runs zero checks; scan exits 0 and reports CLEAN | Use check IDs to filter (`--check CKV_AWS_19,CKV_AWS_21`); severity names as filter args require a Prisma Cloud API key. The `severity` field in JSON output works fine without an API key — most built-in checks have it baked in |
 | `--use-enforcement-rules` without Prisma Cloud API key | Silently no-ops — every check passes | Only valid with `--bc-api-key` pointing to a Prisma Cloud tenant; document this clearly in CI config |
@@ -880,6 +906,8 @@ git checkout -- '*.tf'
 ```
 
 ### Remove Checkov entirely
+
+The command never installs Checkov, so remove it with whatever you installed it with:
 
 ```bash
 # macOS:

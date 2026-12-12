@@ -1,6 +1,6 @@
 ---
 name: finops
-description: Cost visibility and tag governance for platform changes. Estimates the monthly cost of a Terraform pull request with Infracost, sets up in-cluster cost allocation by namespace and label with OpenCost, and enforces required cost tags in four layers (Terraform default_tags and variable validation, a Conftest gate on the plan, AWS Config REQUIRED_TAGS, and a Kyverno namespace-label policy). Use when asked "what will this cost", "add cost estimates to PRs", "who owns this spend", "enforce cost-center tags", or "set up OpenCost". Cost as one dimension of a full PR review → /platform-skills:pr-review.
+description: "Estimate Terraform cost with Infracost, allocate cluster cost with OpenCost and enforce required cost tags. Use when asked what a PR will cost, who owns this spend, to enforce cost-center tags or find untagged resources. Not for a full PR review: use pr-review for that."
 argument-hint: "[estimate|allocate|tags|audit] [path, PR or namespace]"
 title: "FinOps Command"
 sidebar_label: "finops"
@@ -9,15 +9,27 @@ custom_edit_url: null
 
 Make cost visible before a change merges, attributable after it runs, and impossible to leave untagged.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
+
 Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost workflow and CLI, OpenCost configuration, and rollback. The working files are in `examples/finops`.
 
 The required tag keys for this organisation are `${user_config.required_tag_keys}`. If that reads as a literal placeholder or is empty, it is not configured: use `owner, cost-center, environment` and say so.
+
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ## Mode dispatch
 
 | Mode | What it does |
 |---|---|
-| `estimate` | Monthly cost difference of a Terraform change with Infracost; the PR workflow from `examples/finops/workflows/infracost.yml` |
+| `estimate` | Monthly cost difference of a Terraform change with Infracost; the PR workflow from `$PLATFORM_SKILLS_HOME/examples/finops/workflows/infracost.yml` |
 | `allocate` | OpenCost via Flux, pointed at the user's Prometheus, with a per-cluster ID |
 | `tags` | The four-layer tag enforcement for the user's keys: provider `default_tags` and validation, the Conftest policy and its tests, the AWS Config rule, the Kyverno policy (Audit first) |
 | `audit` | Find untagged resources and unowned namespaces now: AWS Config compliance for `REQUIRED_TAGS`, namespaces missing cost labels, OpenCost's idle and unallocated cost |
@@ -27,6 +39,19 @@ The required tag keys for this organisation are `${user_config.required_tag_keys
 - Keep the tag key list identical in every layer, and state it once at the top of the output.
 - Never suggest bypassing the CI gate for a single change; fix the tags or change the rule in Git.
 - Treat Infracost output as a direction: name the usage assumptions it could not know.
+
+## Corner cases
+
+All four concern layer three, the AWS Config rule `REQUIRED_TAGS`.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| An untagged Lambda function or EKS cluster never shows as non-compliant | The rule evaluates a fixed list of resource types (EC2 and VPC resources, load balancers, RDS, Redshift, DynamoDB tables, S3 buckets, Auto Scaling groups, ACM certificates, CloudFormation stacks, CodeBuild projects); other types are not checked | The Resource Types list on the rule's documentation page | Rely on layers one and two for those types, and report untagged spend separately |
+| A tagged resource is flagged, or an untagged one passes | AWS Config does not record tags for every resource type | Whether the resource's configuration item in AWS Config lists its tags, and refreshes when a tag changes | Treat the rule's result for that type as unreliable and cover it in CI |
+| Remediation with `AWS-SetRequiredTags` does nothing | That AWS-managed automation document does not work as a remediation with this rule | The remediation action configured on the rule | Write your own Systems Manager automation document, or fix the tags in Terraform |
+| A seventh required key is not enforced | The rule checks at most six tags, `tag1Key` to `tag6Key` | The rule's input parameters | Add a second rule for the remaining keys |
+
+Source: AWS Config Developer Guide, [required-tags](https://docs.aws.amazon.com/config/latest/developerguide/required-tags.html), read on 2026-12-12.
 
 ## Output format
 

@@ -40,7 +40,6 @@ LLMObs spans nest inside regular APM traces — one `dd-trace` init handles both
 
 ```python
 # requirements: ddtrace>=2.10.0
-import os
 import openai
 from ddtrace.llmobs import LLMObs
 from ddtrace.llmobs.decorators import llm, workflow, task, tool, retrieval
@@ -50,8 +49,8 @@ openai_client = openai.OpenAI()
 LLMObs.enable(
     ml_app="orders-assistant",       # groups all spans in the LLMObs UI
     agentless_enabled=True,          # set False if running the Datadog Agent
-    api_key=os.environ["DD_API_KEY"],
-    site=os.environ.get("DD_SITE", "datadoghq.eu"),
+    # No api_key or site argument: ddtrace reads DD_API_KEY and DD_SITE from the
+    # process environment, which the Deployment fills from a Secret (see below)
 )
 
 # Trace an OpenAI call with the @llm decorator
@@ -134,15 +133,30 @@ async function generateOrderSummary(order) {
 
 ### Environment variables
 
-```bash
-DD_LLMOBS_ML_APP=orders-assistant        # required: groups traces in LLMObs UI
-DD_LLMOBS_AGENTLESS_ENABLED=true         # true if no Agent sidecar; false with Agent
-DD_API_KEY=<your-api-key>
-DD_SITE=datadoghq.eu
-DD_ENV=production
-DD_SERVICE=orders-assistant
-DD_VERSION=1.2.3
+Set them on the container. The API key comes from a Kubernetes Secret through `secretKeyRef`, so it never appears in the manifest or the code. With the Datadog Agent running (`DD_LLMOBS_AGENTLESS_ENABLED=false`), the app needs no API key at all.
+
+```yaml
+env:
+  - name: DD_LLMOBS_ML_APP
+    value: orders-assistant          # required: groups traces in the LLMObs UI
+  - name: DD_LLMOBS_AGENTLESS_ENABLED
+    value: "true"                    # true with no Agent; false when the Agent runs
+  - name: DD_API_KEY                 # agentless only; the Secret is synced by External Secrets
+    valueFrom:
+      secretKeyRef:
+        name: datadog-secret
+        key: api-key
+  - name: DD_SITE
+    value: datadoghq.eu
+  - name: DD_ENV
+    value: production
+  - name: DD_SERVICE
+    value: orders-assistant
+  - name: DD_VERSION
+    value: "1.2.3"
 ```
+
+The `datadog-secret` Secret is the one the Agent setup in `references/datadog.md` creates. In a namespace other than `datadog`, sync a copy there with its own `ExternalSecret`.
 
 ---
 

@@ -5,6 +5,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="$PWD"
+SKILLS_DIR=".agents/skills"
 INSTALL_CLAUDE=0
 INSTALL_CODEX=0
 INSTALL_CURSOR=0
@@ -19,19 +20,25 @@ Install platform-skills integrations from this local clone.
 
 Options:
   --all                 Install Claude, Codex, Cursor, Copilot, and portable skills
-  --claude              Install as a Claude plugin when the claude CLI is available
+  --claude              Install the Claude Code plugin from this project's marketplace
+                        (needs the claude CLI)
   --codex               Link this repo into ${CODEX_HOME:-$HOME/.codex}/skills
   --cursor              Copy Cursor rules into the target project
   --copilot             Copy GitHub Copilot instructions into the target project
-  --skills              Render every skill into the target's .agents/skills/ as
-                        platform-skills-<name> (read by Copilot in VS Code, Cursor, Codex)
-  --target PATH         Project path for Cursor and Copilot files (default: current directory)
+  --skills              Render every skill into the target project as
+                        platform-skills-<name>/SKILL.md. GitHub Copilot (VS Code,
+                        Copilot CLI, cloud agent), Cursor and Codex read them.
+  --skills-dir PATH     Where --skills writes, relative to the target unless absolute
+                        (default: .agents/skills; .github/skills also works for Copilot)
+  --target PATH         Project path for the Cursor, Copilot and skills files
+                        (default: current directory)
   -h, --help            Show this help
 
 Examples:
+  ./install.sh --skills --copilot --target ../your-project
+  ./install.sh --skills --skills-dir .github/skills --target ../your-project
+  ./install.sh --cursor --target ../your-project
   ./install.sh --codex
-  ./install.sh --cursor --copilot --target ../your-project
-  ./install.sh --skills --target ../your-project
   ./install.sh --all --target ../your-project
 EOF
 }
@@ -61,19 +68,22 @@ copy_file() {
 }
 
 install_claude() {
+  # `claude plugin install` takes a plugin from a marketplace, not a folder.
   if command -v claude >/dev/null 2>&1; then
-    log "Installing Claude plugin from $ROOT_DIR"
-    claude plugin install "$ROOT_DIR"
+    log "Installing the Claude Code plugin from the platform-skills marketplace"
+    claude plugin marketplace add nitinjain999/platform-skills \
+      || log "Could not add the marketplace (it may already be added); trying the install"
+    claude plugin install platform-skills@platform-skills
   else
     cat <<EOF
-Claude CLI not found. Install manually after setting up Claude Code:
+Claude CLI not found. After setting up Claude Code, run:
 
-  claude plugin marketplace add https://github.com/nitinjain999/platform-skills
-  claude plugin install platform-skills
+  claude plugin marketplace add nitinjain999/platform-skills
+  claude plugin install platform-skills@platform-skills
 
-Or from this local clone:
+To try this clone for one session without installing it:
 
-  claude plugin install "$ROOT_DIR"
+  claude --plugin-dir "$ROOT_DIR"
 EOF
   fi
 }
@@ -114,8 +124,13 @@ install_copilot() {
 }
 
 install_skills() {
-  bash "$ROOT_DIR/scripts/render-skills.sh" "$TARGET_DIR/.agents/skills"
-  log "Installed skills into .agents/skills/ (platform-skills-<name>)"
+  local dest
+  case "$SKILLS_DIR" in
+    /*) dest="$SKILLS_DIR" ;;
+    *)  dest="$TARGET_DIR/$SKILLS_DIR" ;;
+  esac
+  bash "$ROOT_DIR/scripts/render-skills.sh" "$dest"
+  log "Installed skills into ${dest#$TARGET_DIR/}/ (platform-skills-<name>)"
 }
 
 if [ "$#" -eq 0 ]; then
@@ -146,6 +161,14 @@ while [ "$#" -gt 0 ]; do
       ;;
     --skills)
       INSTALL_SKILLS=1
+      ;;
+    --skills-dir)
+      if [ "${2:-}" = "" ]; then
+        echo "ERROR: --skills-dir requires a path" >&2
+        exit 2
+      fi
+      SKILLS_DIR="$2"
+      shift
       ;;
     --target)
       if [ "${2:-}" = "" ]; then
@@ -183,10 +206,11 @@ fi
 [ "$INSTALL_COPILOT" -eq 1 ] && install_copilot
 [ "$INSTALL_SKILLS" -eq 1 ] && install_skills
 
-cat <<EOF
-
-Done.
-
-Try:
-  Use \$platform-skills to review this Terraform change for ownership, blast radius, validation, and rollback.
-EOF
+echo
+echo "Done. Try:"
+[ "$INSTALL_CLAUDE" -eq 1 ] && echo "  Claude Code:   /platform-skills:preflight ."
+[ "$INSTALL_SKILLS" -eq 1 ] && echo "  Copilot:       /platform-skills-preflight .   (commit the skills folder so the cloud agent and your team get it)"
+[ "$INSTALL_SKILLS" -eq 1 ] && echo "  Codex:         \$platform-skills-preflight"
+[ "$INSTALL_CODEX" -eq 1 ] && echo "  Codex:         Use \$platform-skills to review this Terraform change for blast radius and rollback."
+[ "$INSTALL_COPILOT" -eq 1 ] || [ "$INSTALL_CURSOR" -eq 1 ] && echo "  Chat:          Review this Deployment for production readiness."
+exit 0

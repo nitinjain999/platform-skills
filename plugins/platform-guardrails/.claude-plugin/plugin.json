@@ -1,10 +1,10 @@
 {
   "name": "platform-guardrails",
-  "version": "1.45.10",
+  "version": "2.0.0",
   "description": "Enforcing hooks for platform-skills, separate from the guidance plugin because hooks run for everyone who enables them: self-improve lifecycle capture (SessionStart, SessionEnd, PostToolUseFailure, PreCompact) and the ai-governance policy gate (PreToolUse/PostToolUse, active only in projects that commit a .ai-governance.yaml). Ships learnings.sh on PATH.",
   "author": {
     "name": "Nitin Jain",
-    "email": "nitin.solna@gmail.com",
+    "email": "5239798+nitinjain999@users.noreply.github.com",
     "url": "https://github.com/nitinjain999"
   },
   "homepage": "https://github.com/nitinjain999/platform-skills",

@@ -11,7 +11,7 @@ Covers the new CEL-based policy types (`ValidatingPolicy`, `MutatingPolicy`, `Ge
 > `ValidatingPolicy` + `ImageValidatingPolicy` → Kyverno v1.14 (April 2025)
 > `MutatingPolicy`, `GeneratingPolicy`, `DeletingPolicy` → Kyverno v1.15 (July 2025)
 > All types use `apiVersion: policies.kyverno.io/v1`
-> Legacy `ClusterPolicy` (`kyverno.io/v1`) still works but is deprecated as of v1.17 and planned for removal in v1.20.
+> Legacy `ClusterPolicy` (`kyverno.io/v1`) was deprecated in v1.17, and Kyverno v1.20 no longer executes it: the objects stay readable but nothing acts on them, so migrate before upgrading to v1.20.
 
 ---
 
@@ -535,6 +535,8 @@ kubectl get policyreport -A -o json \
 
 ### Promote to Deny
 
+Run only after the user confirms.
+
 ```bash
 kubectl patch validatingpolicy require-team-labels \
   --type merge \
@@ -581,9 +583,7 @@ Test policies locally without a running cluster.
 
 ### Install
 
-```bash
-brew install kyverno                          # macOS
-```
+Install the Kyverno CLI by following Kyverno's own instructions, https://kyverno.io/docs/subprojects/kyverno-cli/, then confirm it with `kyverno version`.
 
 ### Apply a policy to a manifest
 
@@ -661,12 +661,11 @@ jobs:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Install kyverno CLI
-        run: |
-          VERSION=$(curl -s https://api.github.com/repos/kyverno/kyverno/releases/latest \
-            | jq -r .tag_name)
-          curl -LO "https://github.com/kyverno/kyverno/releases/download/${VERSION}/kyverno-cli_${VERSION}_linux_x86_64.tar.gz"
-          tar xzf kyverno-cli_*.tar.gz
-          sudo mv kyverno /usr/local/bin/
+        uses: kyverno/action-install-cli@fcee92fca5c883169ef9927acf543e0b5fc58289  # v0.2.0
+        with:
+          # Pin the CLI release. The action's own default (v1.10.3) predates
+          # the policies.kyverno.io/v1 policy types this guide uses.
+          release: v1.20.0
 
       - name: Apply policies to manifests
         run: |
@@ -792,6 +791,51 @@ spec:
 
 ---
 
+## Legacy policies on Kyverno 1.20
+
+Kyverno 1.20 removed the execution of the legacy `kyverno.io` policy kinds. Their CRDs stay served, so existing objects can be read, listed, exported and deleted, but nothing acts on them and new writes are rejected at admission.
+
+| Legacy kind | CRD |
+|---|---|
+| `ClusterPolicy` | `clusterpolicies.kyverno.io` |
+| `Policy` | `policies.kyverno.io` |
+| `CleanupPolicy` | `cleanuppolicies.kyverno.io` |
+| `ClusterCleanupPolicy` | `clustercleanuppolicies.kyverno.io` |
+| `PolicyException` | `policyexceptions.kyverno.io` |
+
+### What stops an upgrade while legacy objects exist
+
+The Helm chart has two checks: one when the chart is rendered against the cluster, one as a pre-install and pre-upgrade hook Job. Setting `upgrade.acknowledgeLegacyPoliciesNotEnforced: true` switches both off. It acknowledges that legacy policies are not enforced. It does not restore enforcement.
+
+| Install method | Render-time check | Hook Job |
+|---|---|---|
+| `helm install` / `helm upgrade` | Runs | Runs |
+| Flux `HelmRelease` | Runs | Runs |
+| Argo CD Helm source | Does not run | Runs, unless hooks are skipped for the application |
+| `helm template --dry-run=server` | Runs | Does not run |
+| Plain `helm template`, or a pipeline that renders once and applies the YAML | Does not run | Does not run |
+| Release `install.yaml` | Does not run | Does not run |
+
+The hook Job also does not run when hooks are disabled for the release, or with the chart values `upgrade.legacyPolicyCheck.enabled: false` or `global.templating.enabled: true`. Where neither check runs, run it by hand before the upgrade. It only reads:
+
+```bash
+kyverno check-legacy-policies --kubeconfig <kubeconfig-path> --context <context-name>
+```
+
+The command is hidden from `--help` and still runs by name. A non-zero exit is not proof of a finding: a kubeconfig problem, an RBAC denial or an API timeout exit the same way, and a missing CRD counts as zero objects of that kind. Only the message `found <n> legacy policy resource(s)` means legacy objects exist.
+
+### Reports after the upgrade
+
+When legacy `ClusterPolicy` or `Policy` objects still exist as the 1.20 reports controller starts, it re-queues every report it manages once and drops the results that came from legacy policies. A report left with no results is deleted. If the legacy objects were deleted before the restart into 1.20, that sweep does not run: namespaced reports are usually cleaned up by the next policy change, while cluster-scoped reports can keep stale results until someone deletes them.
+
+### Rollback
+
+Upstream verifies one rollback path: `helm rollback <release> <pre-1.20 revision>`. It brings back enforcement for validating `ClusterPolicy` and `Policy` objects. Enforcement of the other three kinds after a rollback is not re-tested upstream, and CRDs managed outside the chart stay at their 1.20 shape. A rollback changes the cluster: show the command and let the user run it.
+
+Source: [legacy policy upgrade notes, v1.20.0](https://github.com/kyverno/kyverno/blob/v1.20.0/docs/dev/api/legacy-policy-upgrade-notes.md) and `charts/kyverno/values.yaml` at the same tag.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
@@ -805,4 +849,4 @@ spec:
 | `verifyImageSignatures()` returns 0 | Attestor subject/issuer mismatch, or no signature in transparency log | Run `cosign verify` manually; check `subjectRegExp`/`issuerRegExp` against the actual certificate |
 | PolicyException not taking effect | PolicyException still uses `kyverno.io/v2` — check the rule name matches | Verify `spec.exceptions[].ruleNames` matches the rule name in the policy's `validations` |
 | `resource.Get()` in GeneratingPolicy returns empty | Source resource does not exist or RBAC missing for background controller | Confirm source resource exists; check Kyverno RBAC for `get` on that resource type |
-| Legacy `ClusterPolicy` coexists with new types | Both APIs work in parallel — no conflict | Migration is optional until v1.20; convert incrementally |
+| Legacy `ClusterPolicy` coexists with new types | Both APIs work in parallel up to Kyverno v1.19 | Convert incrementally, and finish before upgrading to v1.20, which no longer executes `ClusterPolicy` |

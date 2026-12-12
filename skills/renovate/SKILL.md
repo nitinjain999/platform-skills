@@ -1,11 +1,15 @@
 ---
 name: renovate
-description: Generate renovate.json covering all dependency file types used in a repo, emit a GitHub Actions workflow that validates renovate.json on every PR, or generate a pre-commit hook for local validation.
+description: "Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, choosing automerge and schedule, or adding private registry hostRules."
 argument-hint: "[generate|workflow|precommit|all]"
 title: "Renovate Command"
 sidebar_label: "renovate"
 custom_edit_url: null
 ---
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Interactive Wizard (fires when $ARGUMENTS is empty)
 
@@ -197,9 +201,11 @@ Generate a `renovate.json` containing only the managers detected in Step 1.
     ":semanticCommits",
     ":separateMajorReleases"
   ],
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
-  "timezone": "<ask the user for their timezone, or detect from TZ env var / timedatectl>",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  },
+  "timezone": "<ask the user for their IANA timezone, for example Europe/Stockholm>",
   "labels": ["dependencies", "renovate"],
   "prConcurrentLimit": 5,
   "prCreation": "not-pending",
@@ -219,6 +225,8 @@ Generate a `renovate.json` containing only the managers detected in Step 1.
   ]
 }
 ```
+
+`dependencyDashboard` is an object in Renovate 45 and in late 44 releases (renovatebot/renovate#47732). Renovate 43 only knows the flat form, `"dependencyDashboard": true` with `"dependencyDashboardTitle"`; write that form only for a self-hosted Renovate that old. Renovate 45 migrates the flat form when it meets it.
 
 **Per-detected-manager `packageRules` (include only detected managers):**
 
@@ -393,6 +401,13 @@ Apply `pinDigests` based on Q2:
 
 Emit the following sections only for the options chosen in Q5–Q7. Omit any section for which the user answered "no" or skipped.
 
+**Credentials in `hostRules`.** `renovate.json` is committed, so it never holds a credential. It holds a reference, `{{ secrets.NAME }}`, which Renovate replaces at run time and masks in its logs. Tell the user where each value lives:
+
+- **Mend-hosted Renovate App:** an org admin adds it in the *Credentials* section of the organization or repository settings at developer.mend.io.
+- **Self-hosted Renovate:** the bot's `secrets` admin option, filled from the CI secret store. With `renovatebot/github-action`, store a JSON object of name/value pairs as one CI secret and map it onto the step: `env: RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}`. The action passes every `RENOVATE_*` variable to Renovate.
+
+A reference to a secret that isn't defined fails the run with a config validation error, so add the secret before merging the config.
+
 ---
 
 #### Q5 — Internal Terraform module sources
@@ -422,11 +437,11 @@ Add to `hostRules`:
 ```json
 {
   "matchHost": "<hostname>",
-  "token": "{{ env.TF_REGISTRY_TOKEN }}"
+  "token": "{{ secrets.TF_REGISTRY_TOKEN }}"
 }
 ```
 
-> Set `TF_REGISTRY_TOKEN` in your Renovate bot's environment (GitHub Actions secret or Renovate App config).
+> Store `TF_REGISTRY_TOKEN` as a Renovate secret (see "Credentials in `hostRules`" above): a registry token with read access only.
 
 ---
 
@@ -439,8 +454,8 @@ Add to `hostRules`:
 {
   "matchHost": "<host>",
   "hostType": "docker",
-  "username": "{{ env.HELM_REGISTRY_USERNAME }}",
-  "password": "{{ env.HELM_REGISTRY_PASSWORD }}"
+  "username": "{{ secrets.HELM_REGISTRY_USERNAME }}",
+  "password": "{{ secrets.HELM_REGISTRY_PASSWORD }}"
 }
 ```
 
@@ -461,8 +476,8 @@ Add to `hostRules`:
 ```json
 {
   "matchHost": "<host>",
-  "username": "{{ env.HELM_REGISTRY_USERNAME }}",
-  "password": "{{ env.HELM_REGISTRY_PASSWORD }}"
+  "username": "{{ secrets.HELM_REGISTRY_USERNAME }}",
+  "password": "{{ secrets.HELM_REGISTRY_PASSWORD }}"
 }
 ```
 
@@ -477,7 +492,7 @@ Add to `packageRules`:
 }
 ```
 
-> Set `HELM_REGISTRY_USERNAME` and `HELM_REGISTRY_PASSWORD` in your Renovate bot's environment.
+> Store `HELM_REGISTRY_USERNAME` and `HELM_REGISTRY_PASSWORD` as Renovate secrets: an account that can pull charts and nothing more.
 
 ---
 
@@ -486,23 +501,30 @@ Add to `packageRules`:
 For each registry type selected, add the corresponding `hostRules` entry. Collect all entries into a single `"hostRules": [...]` array in the final `renovate.json`.
 
 **AWS ECR (`ecr`, host = `<account>.dkr.ecr.<region>.amazonaws.com`):**
+
+> Recommended for self-hosted Renovate: run it under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and emit no `hostRules` entry for ECR. With no username and password, Renovate requests the ECR token itself through the AWS SDK default credential chain, so there is no key to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports to the action's `env-regex` so the role's short-lived credentials reach the Renovate container.
+
+The Mend-hosted app runs outside your AWS account, so it has no role to use. For it, use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it:
 ```json
 {
   "matchHost": "<account>.dkr.ecr.<region>.amazonaws.com",
   "hostType": "docker",
-  "username": "AWS",
-  "password": "{{ env.AWS_ECR_TOKEN }}"
+  "username": "{{ secrets.ECR_ACCESS_KEY_ID }}",
+  "password": "{{ secrets.ECR_SECRET_ACCESS_KEY }}"
 }
 ```
-> Recommended: use the Renovate App with an IAM role instead of a static token. For self-hosted Renovate, pre-authenticate with `aws ecr get-login-password` and expose as `AWS_ECR_TOKEN`.
 
 **Google GCR / Artifact Registry (`gcr`, host = `gcr.io` or `<region>-docker.pkg.dev`):**
+
+> Recommended for self-hosted Renovate: Workload Identity or Application Default Credentials, with no `hostRules` credentials. When a Google registry's rule has no username, password or token, Renovate gets a token through ADC. The service account needs `artifactregistry.repositories.downloadArtifacts`.
+
+Otherwise, a service account key stored as a Renovate secret:
 ```json
 {
   "matchHost": "gcr.io",
   "hostType": "docker",
   "username": "_json_key",
-  "password": "{{ env.GCR_SERVICE_ACCOUNT_KEY }}"
+  "password": "{{ secrets.GCR_SERVICE_ACCOUNT_KEY }}"
 }
 ```
 For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
@@ -512,21 +534,22 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
 {
   "matchHost": "<registry>.azurecr.io",
   "hostType": "docker",
-  "username": "{{ env.ACR_CLIENT_ID }}",
-  "password": "{{ env.ACR_CLIENT_SECRET }}"
+  "username": "{{ secrets.ACR_CLIENT_ID }}",
+  "password": "{{ secrets.ACR_CLIENT_SECRET }}"
 }
 ```
-> Recommended: use a service principal with `AcrPull` role. Set `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` in Renovate's environment.
+> Recommended: a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` as Renovate secrets.
 
 **Harbor / self-hosted (`harbor`, host = `<registry-host>`):**
 ```json
 {
   "matchHost": "<registry-host>",
   "hostType": "docker",
-  "username": "{{ env.REGISTRY_USERNAME }}",
-  "password": "{{ env.REGISTRY_PASSWORD }}"
+  "username": "{{ secrets.REGISTRY_USERNAME }}",
+  "password": "{{ secrets.REGISTRY_PASSWORD }}"
 }
 ```
+> Store both as Renovate secrets. On Harbor, use a robot account that can only pull.
 
 After collecting all private registry `hostRules`, also add a `packageRules` entry to group image updates per registry:
 ```json
@@ -585,20 +608,20 @@ If `.pre-commit-config.yaml` already exists, append the renovate repo block if n
 ```yaml
 repos:
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 43.150.0
+    rev: 45.30.3
     hooks:
       - id: renovate-config-validator
 ```
 
-**Semver note:** `rev` tracks the Renovate release version (currently `43.150.0`). Renovate itself will keep this pinned version up to date automatically once Renovate is running on the repo — it treats pre-commit hook revs as a managed dependency.
+**Semver note:** `rev` tracks the Renovate release version (currently `45.30.3`). Renovate keeps this pinned version up to date only once its `pre-commit` manager is enabled for the repo: that manager is disabled by default, so add `:enablePreCommit` to `extends` in `renovate.json`.
 
 After writing, print:
 ```
 ✅ .pre-commit-config.yaml written (or updated).
 
-To activate the hook:
-  pip install pre-commit        # or: brew install pre-commit
-  pre-commit install
+Run these in your own terminal if you want the hook; the agent does not run them.
+  # Run in your own terminal.
+  pre-commit install            # needs pre-commit: https://pre-commit.com/#install
   pre-commit run renovate-config-validator --all-files
 
 The hook runs renovate-config-validator before every commit that touches renovate.json.
@@ -631,7 +654,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Validate JSON syntax
         run: |
@@ -646,16 +669,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Setup Node
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e  # v6.4.0
-        with:
-          node-version: '24'
-
+      # Every Renovate distribution ships renovate-config-validator; the image
+      # is pinned by digest, so the validator that runs is the one reviewed.
       - name: Run renovate-config-validator
         run: |
-          npx --package=renovate --yes renovate-config-validator renovate.json
+          docker run --rm -v "$PWD:/usr/src/app" -w /usr/src/app \
+            ghcr.io/renovatebot/renovate:45.30.3@sha256:5dacf9cbea381b9861468c9f23198b7067ceef6d15e74c1667f7120b7ec5751f \
+            renovate-config-validator renovate.json
           echo "✅ Config validation passed"
 
   validate-coverage:
@@ -667,7 +689,7 @@ jobs:
       uncovered_count: ${{ steps.coverage.outputs.uncovered_count }}
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Check manager coverage
         id: coverage
@@ -769,7 +791,7 @@ jobs:
           echo "✅ All required checks passed"
 ```
 
-After writing: check if `.github/workflows/validate-renovate.yml` already exists — if so, show diff and ask to overwrite. Then print:
+Before writing: check if `.github/workflows/validate-renovate.yml` already exists — if so, show diff and ask to overwrite. After writing, print:
 
 ```
 ✅ Workflow written to .github/workflows/validate-renovate.yml
@@ -802,11 +824,27 @@ Files written:
   .pre-commit-config.yaml
   .github/workflows/validate-renovate.yml
 
-Activate the pre-commit hook:
-  pip install pre-commit && pre-commit install
+Run these in your own terminal if you want the hook; the agent does not run them.
+  # Run in your own terminal.
+  pre-commit install            # needs pre-commit: https://pre-commit.com/#install
 
 Commit everything:
   git add renovate.json .pre-commit-config.yaml .github/workflows/validate-renovate.yml
   git commit -m "feat: add Renovate dependency automation"
   git push
 ```
+
+---
+
+## Corner cases
+
+From the Renovate 45.30.3 documentation.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Branches exist but no PR is opened | `prCreation: not-pending` waits for status checks; a branch with none stays pending. The `prNotPendingHours` fallback (25 hours) is disabled when `minimumReleaseAge` is set, as in this base config | `git ls-remote --heads origin 'renovate/*'` and the Dependency Dashboard | Add a CI check that runs on Renovate branches, or set `prCreation` to `immediate` |
+| An update from a private registry never appears | `minimumReleaseAge` needs a release timestamp from the registry; without one, `minimumReleaseAgeBehaviour` holds the update (`timestamp-required`) or raises it with a warning (`timestamp-optional`) | Dependency Dashboard warnings | Set `minimumReleaseAgeBehaviour` on purpose, knowing which registries send no timestamp |
+| A green automerge PR stays open | Renovate never merges in the run that created the PR, and the branch must be up to date with its base | The PR is merged on a later run, about two hours | Wait, or set `platformAutomerge` |
+| A cron `schedule` with a minute value does not work | Minutes must be `*`; Renovate has no minute granularity | The first field of the cron expression | Write `* 0-4 * * *` for before 5am, and keep a window of 3 to 4 hours |
+| No security PRs | `vulnerabilityAlerts` reads GitHub's alerts | Repository settings: Dependency graph and Dependabot alerts on; the app has `read` on Dependabot alerts | Enable both |
+| A chart under `charts/` gets no updates | The base config ignores `**/charts/**` | `jq .ignorePaths renovate.json` | Remove that entry when the repository keeps its own charts there |

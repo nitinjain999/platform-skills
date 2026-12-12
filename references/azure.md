@@ -149,9 +149,9 @@ Monitor the task until it completes — large subscriptions may take hours.
 
 ### AKS managed resource group
 
-AKS creates a managed resource group (`MC_*`) automatically. Tags set on the `azurerm_kubernetes_cluster` resource do not apply to this group unless you explicitly target it.
+AKS creates a managed resource group (`MC_*`) automatically. Tags set on the cluster are applied by AKS to this node resource group and to the cluster's related resources (route table, public IP, load balancer, network security group, virtual network), but not to node pools ([Use Azure tags in AKS](https://learn.microsoft.com/en-us/azure/aks/use-tags)).
 
-Use `node_resource_group` to control the name, then tag it via a separate resource or the `node_resource_group_tags` argument (requires `azurerm` >= 3.87.0):
+Use `node_resource_group` to control the name, and tag the node pools as well: their scale sets and instances take only node pool tags.
 
 ```hcl
 resource "azurerm_kubernetes_cluster" "this" {
@@ -164,20 +164,28 @@ resource "azurerm_kubernetes_cluster" "this" {
   tags = merge(local.common_tags, {
     component = "aks-control-plane"
   })
+
+  default_node_pool {
+    name       = "system"
+    vm_size    = "Standard_D4s_v5"
+    node_count = 3
+
+    tags = merge(local.common_tags, {
+      component = "aks-system-nodes"
+    })
+  }
+
+  identity {
+    type = "SystemAssigned"
+  }
 }
 ```
 
-Tag the `mc-*` resource group explicitly if your policy covers resource groups:
+`az aks update --tags` replaces the whole tag set instead of merging, so pass every tag each time. Check what landed on the cluster and on each node pool:
 
-```hcl
-resource "azurerm_resource_group_tag" "mc_tags" {
-  for_each            = local.common_tags
-  resource_group_name = azurerm_kubernetes_cluster.this.node_resource_group
-  tag_key             = each.key
-  tag_value           = each.value
-
-  depends_on = [azurerm_kubernetes_cluster.this]
-}
+```bash
+az aks show --resource-group platform-rg --name platform-aks --query '[tags]'
+az aks show --resource-group platform-rg --name platform-aks --query 'agentPoolProfiles[].{nodepoolName:name,tags:tags}'
 ```
 
 ### Cost analysis using tags

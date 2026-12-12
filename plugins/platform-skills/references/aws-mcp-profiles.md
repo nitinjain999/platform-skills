@@ -79,7 +79,25 @@ Each MCP server registers all its tools at session start. Approximate tool count
 
 ## 3. AWS MCP Server Catalog
 
+The skill installs no server and starts none. A config entry names a server program you installed yourself, following AWS's own instructions ([installation guide](https://awslabs.github.io/mcp/installation)): `command` is the name or path of that program.
+
+```json
+{
+  "command": "YOUR_INSTALLED_SERVER_COMMAND",
+  "env": {
+    "AWS_PROFILE": "prod-platform-eu",
+    "AWS_REGION": "eu-west-1"
+  }
+}
+```
+
+[//]: # (full-plugin-only)
+
+The other form, used by the examples in this repository, starts the server through `uvx`.
+
 All servers use `uvx` (Python). Pin versions in production configs — `uvx awslabs.eks-mcp-server` pulls latest on every invocation.
+
+The `uvx` entries in the JSON examples below are what the MCP client (VS Code or Claude Code) starts when it loads the config, pinned by version. The skill writes the config; it does not run `uvx` itself.
 
 ```bash
 # Look up current version before pinning
@@ -91,9 +109,11 @@ pip index versions awslabs.eks-mcp-server 2>/dev/null | head -1
 ```json
 {
   "command": "uvx",
-  "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "eu-west-1"]
+  "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "eu-west-1"]
 }
 ```
+
+[//]: # (/full-plugin-only)
 
 **Transport:** Use `stdio` for all local servers. SSE transport was removed from awslabs servers in May 2025. Streamable HTTP is available for remote deployments only.
 
@@ -101,7 +121,7 @@ pip index versions awslabs.eks-mcp-server 2>/dev/null | head -1
 
 ## 4. Profile Type Detection
 
-List profiles with `aws configure list-profiles`, then read individual non-secret settings with `aws configure get <key> --profile <profile>`. Use only the metadata allowlist in `skills/aws-profile/SKILL.md` → Credential boundary. Do not dump the config or retrieve access keys to determine the type.
+The profile type decides the auth flow in section 5. Ask the user for it. The aws-profile command in the full platform-skills plugin (from the project's marketplace) detects it from an allowlist of non-secret profile settings (`skills/aws-profile/SKILL.md` → Credential boundary). Never open the AWS config or credentials files, or retrieve an access key, to determine the type.
 
 | Type | Detection signal | Example |
 |------|-----------------|---------|
@@ -117,6 +137,10 @@ which assume 2>/dev/null && echo "Granted installed" || echo "Granted not found"
 # Granted profiles also show: granted_sso_account_id, granted_sso_role_name
 ```
 
+**Environment labels:** ask the user which environment (prod, staging, dev) each profile belongs to; do not look it up in a file.
+
+[//]: # (full-plugin-only)
+
 **Environment tag file:** `~/.aws-profile-tags.yaml` maps profile names to environment labels:
 ```yaml
 prod-platform-eu: prod
@@ -126,14 +150,19 @@ dev-sandbox: dev
 security: shared-services
 ```
 
-If this file does not exist, run `/platform-skills:aws-profile discover` (see `skills/aws-profile/SKILL.md`) and it will generate a starter file from profile name heuristics for you to review.
+If this file does not exist, the aws-profile command's `discover` mode (in the full platform-skills plugin from the project's marketplace) generates a starter file from profile-name heuristics for you to review. Without it, write the file by hand: it holds labels only, never credentials.
+
+[//]: # (/full-plugin-only)
 
 ---
 
 ## 5. Auth Flows
 
+`aws sso login` and `assume` open a browser sign-in and change the user's credentials cache: print them for the user to run in their own terminal, and never run them yourself. The `aws sts get-caller-identity` checks only read, and can run once the user has signed in.
+
 ### SSO Login
 ```bash
+# The user runs this in their own terminal:
 aws sso login --profile prod-platform-eu
 # Verify:
 aws sts get-caller-identity --profile prod-platform-eu
@@ -141,6 +170,7 @@ aws sts get-caller-identity --profile prod-platform-eu
 
 ### Granted Assume
 ```bash
+# The user runs these in their own terminal:
 assume prod-platform-eu
 # Or with a duration override:
 assume prod-platform-eu --duration 4h  # Granted v0.1.18+; older versions use seconds
@@ -158,9 +188,7 @@ aws sts get-caller-identity --profile dev-sso
 # 2. Then validate the target profile
 aws sts get-caller-identity --profile staging-assume
 
-# 3. Inspect only the chain metadata; repeat for each source profile
-aws configure get source_profile --profile staging-assume
-aws configure get role_arn --profile staging-assume
+# 3. For a multi-hop chain, repeat step 1 for each source profile, bottom-up
 ```
 
 **Multi-hop chain example:**
@@ -174,7 +202,7 @@ If step 1 fails, fix the source profile before debugging the target.
 
 ### Static profile (warn and migrate)
 ```
-⚠ Static credentials in ~/.aws/credentials are long-lived and do not expire cleanly.
+⚠ Static access keys are long-lived and do not expire cleanly.
   Rotate to SSO: configure IAM Identity Center and update ~/.aws/config.
   A configured session duration does not expire a long-lived access key.
 ```
@@ -183,22 +211,22 @@ If step 1 fails, fix the source profile before debugging the target.
 
 ## 6. Credential Lifecycle
 
-Two cache locations with different TTLs:
+Two caches with different TTLs:
 
-| Cache | Location | TTL | What expires |
-|-------|----------|-----|-------------|
-| SSO token | `~/.aws/sso/cache/*.json` | 8–12h (org-configured) | All profiles using this SSO session |
-| Assumed role | `~/.aws/cli/cache/*.json` | 1h default | Specific role assumption |
-| Granted | Same as SSO: `~/.aws/sso/cache/*.json` | Org-configured | No separate cache — delegates to SSO or role cache |
+| Cache | Kept by | TTL | What expires |
+|-------|---------|-----|-------------|
+| SSO token | AWS CLI SSO token cache | 8–12h (org-configured) | All profiles using this SSO session |
+| Assumed role | AWS CLI role credential cache | 1h default | Specific role assumption |
+| Granted | Same as SSO | Org-configured | No separate cache — delegates to SSO or role cache |
 
 **Check authentication without exporting credentials:**
 ```bash
 aws sts get-caller-identity --profile prod-platform-eu
 ```
 
-The cache locations above explain the AWS CLI's storage; they are not files for the agent to read. They contain bearer tokens and role credentials. Do not read, concatenate or print them, or export credentials to calculate TTL. A successful STS call establishes authentication now, not how long it will remain valid. Calculate TTL only from a profile-specific expiration timestamp the user shares without credentials; otherwise report `unknown`. SSO session expiry and role credential expiry are different timestamps and must be labelled separately.
+These caches are the AWS CLI's own storage, not files for the agent to read. They contain bearer tokens and role credentials. Do not read, concatenate or print them, or export credentials to calculate TTL. A successful STS call establishes authentication now, not how long it will remain valid. Calculate TTL only from a profile-specific expiration timestamp the user shares without credentials; otherwise report `unknown`. SSO session expiry and role credential expiry are different timestamps and must be labelled separately.
 
-The CLI lookup and identity commands are documented in [list-profiles](https://docs.aws.amazon.com/cli/latest/reference/configure/list-profiles.html), [configure get](https://docs.aws.amazon.com/cli/latest/reference/configure/get.html) and [GetCallerIdentity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html).
+The identity check is documented in [GetCallerIdentity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html); a user who needs their profile names can run [list-profiles](https://docs.aws.amazon.com/cli/latest/reference/configure/list-profiles.html), which prints names only.
 
 **Traffic-light thresholds:**
 - ✓ Green: TTL > 30 minutes
@@ -226,17 +254,7 @@ region = eu-west-1
 credential_process = granted credential-process --profile prod-platform-eu
 ```
 
-**Option B — SSO via aws-vault:**
-```ini
-[profile prod-platform-eu]
-credential_process = aws-vault export --format=json prod-platform-eu
-```
-
-**Option C — Assumed role chain (aws-vault handles the full chain):**
-```ini
-[profile staging-assume]
-credential_process = aws-vault export --format=json staging-assume
-```
+**Option B — aws-vault** (also handles assumed-role chains): its usage guide shows the `credential_process` line for a profile, under [Invoking aws-vault via credential_process](https://github.com/99designs/aws-vault/blob/master/USAGE.md#invoking-aws-vault-via-credential_process).
 
 (These are mutually exclusive — pick the one that matches your toolchain.)
 
@@ -246,13 +264,16 @@ aws sts get-caller-identity --profile prod-platform-eu
 # Should return without any cached token — fetches live via credential_process
 ```
 
-**MCP config with credential_process profile:**
+**MCP config with credential_process profile:** the server entry from section 3, with `AWS_PROFILE` set to the profile that has `credential_process`.
+
+[//]: # (full-plugin-only)
+
 ```json
 {
   "mcpServers": {
     "eks-prod-eu": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "eu-west-1"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "eu-west-1"],
       "env": {
         "AWS_PROFILE": "prod-platform-eu",
         "AWS_REGION": "eu-west-1"
@@ -262,6 +283,8 @@ aws sts get-caller-identity --profile prod-platform-eu
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 When `prod-platform-eu` has `credential_process` configured, `AWS_PROFILE` in the MCP env block is safe — the credential provider refreshes credentials when they expire, so long-running MCP servers re-auth without restart.
 
 ---
@@ -270,30 +293,48 @@ When `prod-platform-eu` has `credential_process` configured, `AWS_PROFILE` in th
 
 | Host | Scope | Path |
 |------|-------|------|
-| VS Code / Copilot | Global (all workspaces) | `~/.vscode/mcp.json` |
-| VS Code / Copilot | Workspace (current repo) | `.vscode/mcp.json` |
-| Claude Code | Global | `~/.claude/settings.json` → `mcpServers` key |
+| VS Code / Copilot | Workspace (current repo) | `.vscode/mcp.json` → `servers` key |
+| Claude Code | Project (current repo) | `.mcp.json` in the project root → `mcpServers` key |
+
+The skill prints the JSON and the user places it in one of these files; the skill does not write them. Put task-specific servers in the workspace or project file.
+
+**Claude Code:** prefer the project scope. Print the `mcpServers` JSON for the user to place in `.mcp.json`, review and commit; Claude Code asks them to approve a project-scoped server before using it. Do not edit a user-level file: a server for all projects is the user's own `claude mcp add --scope user` step in their terminal.
+
+[//]: # (full-plugin-only)
+
+Scopes outside the repository:
+
+| Host | Scope | Path |
+|------|-------|------|
+| VS Code / Copilot | User profile (all workspaces) | User-profile `mcp.json` → `servers` key; open it with **MCP: Open User Configuration**, or add a server with `code --add-mcp` |
+| Claude Code | User (all projects) | `~/.claude.json`, written by `claude mcp add --scope user` |
 
 **Rule:** Put 0–1 servers in global config (docs lookup only). Put task-specific servers in workspace `.vscode/mcp.json`. Never put prod-credential-backed servers in global config.
 
-**Always-on global example (`~/.vscode/mcp.json`):**
+Claude Code keeps local- and user-scoped servers in `~/.claude.json`; do not edit it.
+
+**Always-on global example (VS Code user-profile `mcp.json`):**
 ```json
 {
-  "mcpServers": {
+  "servers": {
     "aws-docs": {
       "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server==0.1.3"],
+      "args": ["awslabs.aws-documentation-mcp-server==1.1.24"],
       "env": {}
     }
   }
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 ---
 
 ## 9. VS Code Input Variables
 
-VS Code supports interactive profile selection via `${input:variableId}` in `mcp.json`. This avoids hardcoding profile names:
+VS Code supports interactive profile selection via `${input:variableId}` in `mcp.json`. This avoids hardcoding profile names: declare one `inputs` entry for the profile and one for the region, and use `${input:awsProfile}` and `${input:awsRegion}` in the server's `env` block.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -301,7 +342,7 @@ VS Code supports interactive profile selection via `${input:variableId}` in `mcp
     {
       "id": "awsProfile",
       "type": "promptString",
-      "description": "AWS profile name — run 'aws-profile discover' to list available profiles",
+      "description": "AWS profile name, for example dev-sandbox",
       "default": "dev-sandbox"
     },
     {
@@ -311,10 +352,10 @@ VS Code supports interactive profile selection via `${input:variableId}` in `mcp
       "default": "eu-west-1"
     }
   ],
-  "mcpServers": {
+  "servers": {
     "eks": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "${input:awsRegion}"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "${input:awsRegion}"],
       "env": {
         "AWS_PROFILE": "${input:awsProfile}",
         "AWS_REGION": "${input:awsRegion}"
@@ -324,11 +365,13 @@ VS Code supports interactive profile selection via `${input:variableId}` in `mcp
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 VS Code prompts the engineer for profile and region when the server starts.
 
-**When to use input variables vs `switch` command:**
+**When to use input variables vs the aws-profile `switch` mode:**
 - Input variables: VS Code only, interactive per-session, good for teams who change accounts frequently
-- `switch` command: patches hardcoded values, works for both VS Code and Claude Code, good for long-lived workspace configs (see `skills/aws-profile/SKILL.md` → Mode: switch)
+- `switch` mode of the aws-profile command (in the full platform-skills plugin from the project's marketplace): patches hardcoded values, works for both VS Code and Claude Code, good for long-lived workspace configs
 
 These are separate patterns — not interchangeable.
 
@@ -336,16 +379,18 @@ These are separate patterns — not interchangeable.
 
 ## 10. Team Sharing Pattern
 
-Never commit `mcp.json` with real profile names to git — profile names leak account structure. Use a template:
+Never commit `mcp.json` with real profile names to git — profile names leak account structure. Use a template: commit `.vscode/mcp.json.template` with `${AWS_PROFILE}` and `${AWS_REGION}` placeholders in each server's `env` block, and keep the filled `.vscode/mcp.json` out of git.
+
+[//]: # (full-plugin-only)
 
 **`.vscode/mcp.json.template`** (commit this):
 ```json
 {
   "_setup": "Copy to .vscode/mcp.json and replace AWS_PROFILE and AWS_REGION placeholders",
-  "mcpServers": {
+  "servers": {
     "eks": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "${AWS_REGION}"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "${AWS_REGION}"],
       "env": {
         "AWS_PROFILE": "${AWS_PROFILE}",
         "AWS_REGION": "${AWS_REGION}"
@@ -362,6 +407,8 @@ Never commit `mcp.json` with real profile names to git — profile names leak ac
   }
 }
 ```
+
+[//]: # (/full-plugin-only)
 
 **`.gitignore`** entries:
 ```
@@ -380,7 +427,7 @@ AWS_PROFILE=dev-sandbox AWS_REGION=eu-west-1 \
 
 ## 11. Multi-Region Handling
 
-AWS MCP servers that interact with regional services need both `AWS_PROFILE` and `AWS_REGION`. Do not rely on the default region in `~/.aws/config` — make it explicit in every server entry.
+AWS MCP servers that interact with regional services need both `AWS_PROFILE` and `AWS_REGION`. Do not rely on the profile's default region — make it explicit in every server entry.
 
 **Always set both:**
 ```json
@@ -392,11 +439,14 @@ AWS MCP servers that interact with regional services need both `AWS_PROFILE` and
 }
 ```
 
-**EKS specifically:** Pass `--region` in args AND set `AWS_REGION` in env — some EKS MCP server operations use the CLI flag, others read the env var:
+**EKS specifically:** Pass `--region` in args AND set `AWS_REGION` in env — some EKS MCP server operations use the CLI flag, others read the env var.
+
+[//]: # (full-plugin-only)
+
 ```json
 {
   "command": "uvx",
-  "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "eu-west-1"],
+  "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "eu-west-1"],
   "env": {
     "AWS_PROFILE": "prod-platform-eu",
     "AWS_REGION": "eu-west-1"
@@ -404,30 +454,34 @@ AWS MCP servers that interact with regional services need both `AWS_PROFILE` and
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 ---
 
 ## 12. Multi-Account EKS
 
-One EKS MCP server instance = one AWS profile = one account. For engineers working across multiple accounts, generate named instances:
+One EKS MCP server instance = one AWS profile = one account. For engineers working across multiple accounts, generate named instances: one server entry per profile (`eks-prod-eu`, `eks-prod-us`, `eks-staging`), each with its own `AWS_PROFILE` and `AWS_REGION`.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
   "mcpServers": {
     "eks-prod-eu": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "eu-west-1"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "eu-west-1"],
       "env": { "AWS_PROFILE": "prod-platform-eu", "AWS_REGION": "eu-west-1" },
       "_account": "123456789 | prod | PowerUser"
     },
     "eks-prod-us": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "us-east-1"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "us-east-1"],
       "env": { "AWS_PROFILE": "prod-platform-us", "AWS_REGION": "us-east-1" },
       "_account": "234567890 | prod | PowerUser"
     },
     "eks-staging": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==1.2.3", "--region", "eu-west-1"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "eu-west-1"],
       "env": { "AWS_PROFILE": "staging-assume", "AWS_REGION": "eu-west-1" },
       "_account": "345678901 | staging | Developer"
     }
@@ -435,34 +489,50 @@ One EKS MCP server instance = one AWS profile = one account. For engineers worki
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 **Token cost:** 3 EKS instances = ~6,000 tokens. Use only when cross-account correlation is the explicit goal — for single-account work, use one instance.
 
 ---
 
 ## 13. Health Check Checklist
 
-Run in order — each layer must pass before checking the next:
+These are commands for the user's own terminal: print them for the user and do not run them. Each layer must pass before checking the next:
 
 ```bash
 # 1. Token valid
 aws sts get-caller-identity --profile <profile>
 # Expected: JSON with Account, UserId, Arn
 
-# 2. Server binary available
-uvx awslabs.eks-mcp-server --help 2>&1 | head -5
+# 2. Installed server answers (use the command from your MCP config)
+YOUR_INSTALLED_SERVER_COMMAND --help 2>&1 | head -5
 # Expected: help text, not "command not found"
 
-# 3. Server responds to tools/list
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
-  | AWS_PROFILE=<profile> AWS_REGION=eu-west-1 uvx awslabs.eks-mcp-server 2>/dev/null
-# Expected: JSON with "tools" array
-
-# 4. IAM has minimum permissions
+# 3. IAM has minimum permissions
 aws eks list-clusters --profile <profile> --region eu-west-1
 # Expected: cluster list (empty list is fine, AccessDenied is not)
 ```
 
-If step 1 fails → run `login`. If step 2 fails → `uvx` not installed or package name wrong. If step 3 fails → server startup error, check stderr. If step 4 fails → IAM permissions missing.
+If step 1 fails → ask the user to sign in again in their own terminal (`aws sso login --profile <profile>`, or `assume <profile>` with Granted). If step 2 fails → the server is not installed, or the command in the MCP config is wrong. If step 3 fails → IAM permissions missing.
+
+[//]: # (full-plugin-only)
+
+When the config starts the server through `uvx`, check the pinned package in place of step 2, then the `tools/list` answer:
+
+```bash
+# Server package available (use the version pinned in your MCP config; 0.1.31 is the version the examples in examples/mcp/aws-multiprofile pin)
+uvx awslabs.eks-mcp-server==0.1.31 --help 2>&1 | head -5
+# Expected: help text, not "command not found"
+
+# Server responds to tools/list
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
+  | AWS_PROFILE=<profile> AWS_REGION=eu-west-1 uvx awslabs.eks-mcp-server==0.1.31 2>/dev/null
+# Expected: JSON with "tools" array
+```
+
+If the first fails → `uvx` not installed, or package name or pinned version wrong. If the second fails → server startup error, check stderr.
+
+[//]: # (/full-plugin-only)
 
 ---
 

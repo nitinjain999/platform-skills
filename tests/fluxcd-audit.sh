@@ -248,25 +248,38 @@ class AuditTests(unittest.TestCase):
             documents = [bundle / "SKILL.md"]
         documents += [path for name in ("fluxcd-migration.md", "fluxcd-security.md")
                       if (path := bundle / "references" / name).is_file()]
+        # The documents resolve the helpers through $PLATFORM_SKILLS_HOME, which
+        # their "Where the scripts come from" section sets to the plugin root or
+        # to a rendered skill's own directory: both are `bundle` here.
+        documented = 'audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"'
+        env = dict(self.env, PLATFORM_SKILLS_HOME=str(bundle))
         for document in documents:
             with self.subTest(document=str(document)):
-                blocks = re.findall(r"```bash\n(.*?)```", document.read_text(), re.S)
+                text = document.read_text()
+                self.assertIn("Where the scripts come from", text)
+                blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
                 setup_index = next(i for i, block in enumerate(blocks)
                                    if "audit_dir=" in block)
                 block = blocks[setup_index]
-                setup = "\n".join(line for line in block.splitlines()
-                                  if line.startswith(("audit_dir=", "SCRIPTS=")))
-                setup = setup.replace(
-                    "'<absolute path to bundled examples/fluxcd/repo-audit>'",
-                    shlex.quote(str(audit_dir)),
-                )
+                setup_lines = [line for line in block.splitlines()
+                               if line.startswith(("audit_dir=", "SCRIPTS="))]
+                self.assertEqual(setup_lines[0], documented)
+                setup = "\n".join(setup_lines)
                 command = next(line for candidate in blocks[setup_index:]
                                for line in candidate.splitlines()
                                if line.startswith("bash "))
+                # Run from an unrelated repository: nothing may resolve against cwd.
                 result = subprocess.run([bash, "-c", setup + "\n" + command],
-                                        cwd=self.repo, env=self.env,
+                                        cwd=self.repo, env=env,
                                         text=True, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                # Unset, the path points nowhere: the variable is what resolves it.
+                unset = dict(self.env)
+                unset.pop("PLATFORM_SKILLS_HOME", None)
+                missing = subprocess.run([bash, "-c", setup + "\n" + command],
+                                         cwd=self.repo, env=unset,
+                                         text=True, capture_output=True)
+                self.assertNotEqual(missing.returncode, 0)
 
 
 unittest.main(argv=[sys.argv[0]], verbosity=2)

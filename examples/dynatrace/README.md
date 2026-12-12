@@ -9,18 +9,25 @@ Production-ready Dynatrace OneAgent deployment on Kubernetes via the Dynatrace O
 | Example | Type | Description |
 |---------|------|-------------|
 | [operator/dynakube.yaml](operator/) | Kubernetes | DynaKube CR — cloudNativeFullStack injection with ActiveGate |
+| [operator/dynakube-tokens.yaml](operator/dynakube-tokens.yaml) | Kubernetes | ExternalSecret — syncs the operator's `apiToken` and `dataIngestToken` from your secrets manager |
 
 ## Quick Start
 
 ```bash
-# 1. Install the Dynatrace Operator
-kubectl create namespace dynatrace
-kubectl apply -f https://github.com/Dynatrace/dynatrace-operator/releases/latest/download/kubernetes.yaml
+# 1. Install the Dynatrace Operator from its Helm chart, pinned (an unpinned install
+#    applies whatever operator shipped last). Helm 4: --rollback-on-failure, not --atomic.
+helm upgrade --install dynatrace-operator oci://public.ecr.aws/dynatrace/dynatrace-operator \
+  --version 1.11.0 \
+  --namespace dynatrace --create-namespace \
+  --atomic
 
-# 2. Create the API token secret (never use plain values)
-kubectl -n dynatrace create secret generic dynakube \
-  --from-literal=apiToken="${DT_API_TOKEN}" \
-  --from-literal=dataIngestToken="${DT_DATA_INGEST_TOKEN}"
+# 2. Sync the token Secret from your secrets manager with External Secrets Operator.
+#    Edit operator/dynakube-tokens.yaml first: replace YOUR_CLUSTER_SECRET_STORE and
+#    YOUR_SECRETS_MANAGER_ENTRY. It writes Secret "dynakube" with keys apiToken and
+#    dataIngestToken. No token passes through a shell.
+kubectl apply -f operator/dynakube-tokens.yaml
+kubectl -n dynatrace get externalsecret dynakube \
+  -o jsonpath='{.status.conditions[?(@.type=="Ready")].reason}{"\n"}'   # expect SecretSynced
 
 # 3. Edit operator/dynakube.yaml — replace ENVIRONMENT_ID with your Dynatrace environment ID
 #    apiUrl: "https://ENVIRONMENT_ID.live.dynatrace.com/api"
@@ -58,7 +65,7 @@ These are different URLs — the Operator uses the classic API URL; the MCP serv
 | `apiToken` | `ReadConfig`, `WriteConfig`, `DataExport`, `LogExport`, `ReadSyntheticData`, `WriteAnomalyDetection` |
 | `dataIngestToken` | `metrics.ingest`, `logs.ingest` |
 
-Store both tokens in a Kubernetes Secret — never in plain Helm values or committed files.
+Keep both tokens in your secrets manager and sync them with External Secrets Operator — never in plain Helm values, committed files or a shell command.
 
 ## Verify Injection
 
@@ -73,7 +80,7 @@ kubectl -n dynatrace get oneagent
 ## Checklist
 
 - [ ] `ENVIRONMENT_ID` replaced with real environment ID in `apiUrl`
-- [ ] API token secret created before applying DynaKube CR
+- [ ] Token Secret synced (ExternalSecret reports `SecretSynced`) before applying DynaKube CR
 - [ ] Both token scopes verified in Dynatrace UI before deployment
 - [ ] `cloudNativeFullStack` chosen over `fullStack` for zero-restart injection
 - [ ] `metadataEnrichment: true` — enriches all signals with k8s metadata

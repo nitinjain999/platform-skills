@@ -1,6 +1,6 @@
 ---
 name: self-improve
-description: Bootstrap and operate a self-improving agent workspace. Scaffolds .learnings/ and memory/ directories, captures errors and learnings during a session, detects recurring patterns, recalls verified lessons, and promotes stable entries to scoped rule files (.claude/rules/ or ~/.claude/rules/). Also implements the Proactive Agent pillars — WAL protocol, working buffer, SESSION-STATE, daily notes, VBR, VFM scoring, ADL decision logic, heartbeat, and reverse prompting. Use when asked to "remember this lesson", "set up agent memory", "log that error", "what did we learn about X", "promote learnings", "revoke that rule", "capture session state", or "enable proactive mode".
+description: "Set up and run a .learnings/ workspace and its capture hook: log errors and lessons, recall them, promote them to rules. Use when asked to set up agent memory or a learnings log, remember this lesson, log that error, what did we learn about X, promote a learning to a rule, or revoke a rule."
 argument-hint: "[init [global|local]|log [LRN|ERR|FEAT]|recall <terms>|promote <ID>|revoke <ID> <reason>|migrate [global|local]|status|resume|review|state]"
 title: "Self-Improve Command"
 sidebar_label: "self-improve"
@@ -8,6 +8,10 @@ custom_edit_url: null
 ---
 
 Bootstrap and operate a self-improving, proactive agent workspace.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Path Resolution (applies to all modes)
 
@@ -18,7 +22,7 @@ Before executing any mode, resolve `LEARNINGS_BASE`:
 3. Else if `~/.claude/.learnings/` exists → use `~/.claude/` as base (global setup)
 4. Else if `.learnings/` exists in the current working directory → use `.` as base (project setup)
 5. Else if mode is `init` (no argument) → ask the user to choose (see init mode below)
-6. Else → default to `~/.claude/`, create the directories, and inform the user that global setup was auto-created
+6. Else → no workspace exists: say so, ask the user whether to run `init global` or `init local`, and create nothing until they answer
 
 `~/.claude/` resolves consistently across all platforms (macOS, Linux, Windows) because Claude Code uses `os.homedir()` for `~`. On Windows this maps to `C:\Users\<you>\.claude\` — no manual path adjustment needed.
 
@@ -44,6 +48,16 @@ Modes below run `bash ~/.claude/scripts/learnings.sh <subcommand>` for anything 
 
 Reference: `references/agent-self-improve.md` → Helper script
 
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
+`init global` copies `learnings.sh`, the hook script and the `CLAUDE.md` template from there into `~/.claude/`; `init local` wires the same hook script, so copy it the same way first if `~/.claude/scripts/` lacks it. Shell variables do not carry over between Bash commands, so start each copy command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`. Every other mode runs the installed copy under `~/.claude/scripts/`.
+
 ## Mode: init global
 
 Scaffold the global workspace under `~/.claude/` — learnings persist across all projects.
@@ -67,14 +81,20 @@ Steps:
    ```
 4. Seed each file with the correct header and an example entry marked `Status: example`
 5. **On Claude Code, offer the plugin first:** `claude plugin install platform-guardrails@platform-skills` wires all four hooks from the plugin and puts `learnings.sh` on `PATH`, and plugin updates deliver fixes to the scripts. If the user takes it, skip the rest of this step, and make sure `~/.claude/settings.json` has no self-improve hooks left (both wirings at once would capture every event twice; from 1.44.1 the plugin's `SessionStart` names any settings file that still wires `self-improve-hook`). Otherwise, detect the user's platform and offer to wire all four hooks (`SessionStart`, `SessionEnd`, `PostToolUseFailure`, `PreCompact`) in `~/.claude/settings.json`:
-   - **macOS / Linux / WSL / Git Bash** → `self-improve-hook.sh` with the `session-start`, `session-end`, `tool-failure` and `precompact` subcommands; point to `settings.json.example`
-   - **Windows native (PowerShell)** → `self-improve-hook.ps1`, same four subcommands; point to `settings-windows.json.example`, and have the user replace the literal `C:\Users\alex` with their own profile path
+   - **macOS / Linux / WSL / Git Bash** → `self-improve-hook.sh` with the `session-start`, `session-end`, `tool-failure` and `precompact` subcommands; point to `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/settings.json.example`
+   - **Windows native (PowerShell)** → `self-improve-hook.ps1`, same four subcommands; point to `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/settings-windows.json.example`, and have the user replace the literal `C:\Users\alex` with their own profile path
    - **Alpine or minimal Linux** → same as macOS/Linux but remind the user to install bash first: `apk add bash`
-   - Also copy `examples/agent-self-improve/scripts/learnings.sh` to `~/.claude/scripts/` and `chmod +x` it. `log`, `recall`, `review`, `status`, `promote` and `revoke` call it
-   - The script is in `examples/agent-self-improve/scripts/`. Keep `"timeout": 10` on `SessionEnd` and on `PreCompact`, and `"async": true` on `PostToolUseFailure`
+   - Copy `learnings.sh` and the platform's hook script into `~/.claude/scripts/`. `log`, `recall`, `review`, `status`, `promote` and `revoke` call `learnings.sh`. On Windows native, copy `learnings.sh` and `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/scripts/self-improve-hook.ps1` to `C:\Users\<you>\.claude\scripts\`. Everywhere else:
+     ```bash
+     mkdir -p ~/.claude/scripts
+     cp "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/scripts/self-improve-hook.sh" \
+        "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/scripts/learnings.sh" ~/.claude/scripts/
+     chmod +x ~/.claude/scripts/self-improve-hook.sh ~/.claude/scripts/learnings.sh
+     ```
+   - Keep `"timeout": 10` on `SessionEnd` and on `PreCompact`, and `"async": true` on `PostToolUseFailure`
    - `PreCompact` takes no `matcher`; it is filtered by its `trigger` field (`manual` or `auto`), not by tool name. Do not wire a `PostCompact` hook: `SessionStart` already fires again with `source=compact`
    - If any settings file still contains `Stop`, `PreToolUse` or `PostToolUse` self-improve entries, point the user at "Migrating from the legacy hooks" in `examples/agent-self-improve/README.md` and do not leave both wirings active
-6. Offer to create `~/.claude/CLAUDE.md` from the template at `examples/agent-self-improve/global-claude.md`
+6. Offer to create `~/.claude/CLAUDE.md` from the template at `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/global-claude.md`
 7. Print bootstrap summary:
    ```
    ✓ ~/.claude/.learnings/LEARNINGS.md        — positive learnings
@@ -321,7 +341,7 @@ Steps:
 3. Update the `Last updated:` timestamp at the top of the file
 4. Confirm: "Captured to `$LEARNINGS_BASE/memory/SESSION-STATE.md`"
 
-**When to invoke proactively (without being asked):**
+**When to propose a capture outside an explicit request (write it once the user confirms):**
 - User corrects an assumption mid-session
 - User states a preference ("I prefer X", "don't do Y here")
 - A decision is reached between two approaches
@@ -406,13 +426,22 @@ Steps:
 
 Reference: `references/agent-self-improve.md` → Global vs project scope
 
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Failures from the session are missing from `ERRORS.md` after exit | `SessionEnd` hooks get 1.5 seconds by default. A `timeout` in a settings file raises that budget (up to 60 seconds); a `timeout` on a plugin-provided hook does not (Claude Code v2.1.346 hooks reference) | `grep -c self-improve-hook ~/.claude/settings.json` prints 0 when only the plugin wires the hook; `.learnings/.pending-errors.log` still has lines | Run `review`, which drains the log. The user may start Claude Code with `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=10000`; that is their choice |
+| Every failure is logged twice | The `platform-guardrails` plugin and a settings file both wire `self-improve-hook` | `grep -n self-improve-hook ~/.claude/settings.json .claude/settings.json` with the plugin enabled | Keep one wiring: show the settings entries and ask before removing them |
+| Nothing is captured at all | `"disableAllHooks": true` in a settings file switches every hook off; a project `false` overrides a user `true` | `grep -n disableAllHooks ~/.claude/settings.json .claude/settings.json .claude/settings.local.json` | Say that this is the cause. Changing it is the user's decision; this skill never sets it |
+| `learnings.sh` exits 3 | Another session holds `.learnings/.drain.lock` | `ls -l "$LEARNINGS_BASE/.learnings/.drain.lock"` shows the lock and its age | Wait a few seconds and retry once. Do not delete the lock: the hook script reclaims a stale one itself |
+
 ---
 
 > Load this section only when the user has run `init` or explicitly enables proactive mode.
 
 ## Proactive Agent Protocols
 
-These protocols run automatically when the proactive agent pattern is active. No explicit mode is required.
+These protocols apply only after the user has run `init` or explicitly asked for proactive mode; that request is what authorises the writes below. Without it, propose the entry and write it once the user confirms. A hook the user installed keeps doing what the user installed it to do.
 
 ### WAL Protocol
 

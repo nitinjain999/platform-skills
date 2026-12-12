@@ -1,6 +1,6 @@
 ---
 name: awesome-docs
-description: Generate, convert, and maintain animated GitHub-safe Markdown documents with animated SVG diagrams. Covers four SVG patterns (architecture flow, lifecycle loop, field carousel, timeline phases), guided interview for any doc type (README, architecture guide, runbook, API reference, tutorial, RFC, post-mortem, how-it-works, or custom), converting existing plain Markdown, diffing for stale diagrams, quality auditing, local preview, and multi-platform export. Use when asked to "create a README for X", "write an architecture doc", "animate this guide", "convert my doc to animated", "check if my diagrams are stale", or "export my doc for Confluence".
+description: "Generate, convert and maintain Markdown documents with animated, GitHub-safe SVG diagrams. Use when asked for a README, architecture guide or runbook with animated diagrams, to animate an existing doc, or to check a doc for stale diagrams. Not for docstrings or OpenAPI: use document for that."
 argument-hint: "[generate|convert|update|diff|audit|preview|export] [doc type or file path]"
 title: "Awesome Docs Command"
 sidebar_label: "awesome-docs"
@@ -8,6 +8,10 @@ custom_edit_url: null
 ---
 
 Generate, convert, and maintain animated Markdown documents with GitHub-safe SVG animations.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -41,7 +45,7 @@ Steps:
    - Only proceed to the next SVG after explicit confirmation
 5. Build the document structure from the **doc type section map** below
 6. Write the file to the output path with all confirmed SVGs embedded using `<img>` tags, each followed by a `>` blockquote caption
-7. Commit: `git add <output-path> assets/ && git commit -m "docs(<scope>): add <doc-type> for <topic>"`
+7. Offer to commit, and run it only when the user agrees: `git add <output-path> assets/ && git commit -m "docs(<scope>): add <doc-type> for <topic>"`
 
 **Doc type section map** — use these as the default structure, adapt to user needs:
 
@@ -69,7 +73,7 @@ Animate an existing plain Markdown document by injecting SVGs in-place.
 
 Steps:
 1. Ask: path to the existing Markdown file, or a directory path for batch mode (e.g. `docs/keda-guide.md` or `docs/`)
-   - If a directory is given, discover all `.md` files recursively (`find <dir> -name "*.md"`) and process each in turn; report a summary table when all files are done
+   - If a directory is given (batch mode), discover all `.md` files recursively (`find <dir> -name "*.md"`), classify each as in steps 2 and 3, then show the full list of files and planned diagrams once and write nothing until the user confirms it; report a summary table when all files are done
 2. For each file: read it, extract all `##` headings, and classify the doc type:
    - `readme` → arch-flow + field-carousel (if config block present)
    - `architecture-guide` → arch-flow + lifecycle-loop or state-machine
@@ -81,12 +85,12 @@ Steps:
    - `post-mortem` → state-machine (failure path, optional — ask user)
    - `unknown` → ask: "What type of doc is this?" and map to the closest type above
 3. Map each major section to the most appropriate SVG pattern based on the classified type
-4. For each SVG to inject (incremental — skip in batch mode, process all automatically):
-   - Check if `assets/<filename>.svg` already exists → if yes, ask: "An SVG with this name exists. Skip / Replace / Update?"
+4. For each SVG to inject (in batch mode, show the full list of files and diagrams once and continue only after the user confirms it):
+   - Check if `assets/<filename>.svg` already exists → if yes, ask: "An SVG with this name exists. Skip / Replace / Update?" (in batch mode, mark these files in the list and ask the question once for all of them, as part of the one confirmation)
    - Generate SVG per blueprint in `references/awesome-docs.md`
-   - Show to user — confirm before inserting (skip confirmation in batch mode)
+   - Show to user and confirm before inserting (in batch mode the one confirmation of the list covers this)
    - Insert `<img src="assets/<filename>.svg" />` + `>` blockquote caption immediately after the matching section heading
-5. Commit: `git add <doc-path> assets/ && git commit -m "feat(awesome-docs): animate <doc-filename>"`
+5. Offer to commit, and run it only when the user agrees: `git add <doc-path> assets/ && git commit -m "feat(awesome-docs): animate <doc-filename>"`
    - In batch mode: single commit after all files: `git commit -m "feat(awesome-docs): animate docs in <dir>"`
 
 ---
@@ -102,7 +106,7 @@ Steps:
 4. Regenerate the SVG using the same blueprint, incorporating the changes
 5. Show the new SVG — confirm before writing
 6. Overwrite `assets/<filename>.svg`
-7. Commit: `git add assets/<filename>.svg && git commit -m "fix(awesome-docs): update <diagram-name> — <what changed>"`
+7. Offer to commit, and run it only when the user agrees: `git add assets/<filename>.svg && git commit -m "fix(awesome-docs): update <diagram-name> — <what changed>"`
 
 ---
 
@@ -157,7 +161,7 @@ Steps:
 1. Ask: path to the doc
 2. Start a minimal local HTTP server:
    ```bash
-   python3 -m http.server 8080 --directory .
+   python3 -m http.server 8080 --bind 127.0.0.1 --directory .
    ```
 3. Tell the user the preview URL and how to open it:
    - macOS: `open http://localhost:8080/<doc-path>`
@@ -183,7 +187,17 @@ Steps:
 3. For `png`:
    - Do not run the export — document the manual step instead:
      ```bash
-     # Requires svgexport (npm install -g svgexport)
+     # Requires svgexport, installed by the user: https://github.com/piqnt/svgexport#installation
      for f in assets/*.svg; do svgexport "$f" "${f%.svg}.png" 2x; done
      ```
-   - Explain: "PNG export requires `svgexport` or Puppeteer. Install with `npm install -g svgexport` then run the command above."
+   - Explain: "PNG export requires `svgexport` or Puppeteer. Install `svgexport` from its own instructions (https://github.com/piqnt/svgexport#installation), then run the command above."
+
+---
+
+## Corner cases
+
+- **Document in a subdirectory.** See: a broken image on GitHub for `docs/guide.md`. Why: GitHub resolves an image path relative to the file that contains it, so `<img src="assets/x.svg">` in `docs/guide.md` points at `docs/assets/x.svg`, not at `assets/` in the repository root. Check: `test -f "$(dirname <doc-path>)/assets/<filename>.svg" && echo found`. Do: write each SVG to an `assets/` directory beside the document, or write `src` relative to the document.
+- **Batch mode picks up files that are not yours.** See: the batch list contains Markdown under `node_modules/`, `vendor/` or a build directory. Why: `find <dir> -name "*.md"` descends into every directory, tracked or not. Check: `git ls-files -- '<dir>/*.md'` lists only tracked files, at any depth. Do: build the list from the tracked files, drop third-party paths, and show that list in the one confirmation.
+- **Preview shows Markdown source.** See: the browser shows raw Markdown, or downloads the file. Why: `python3 -m http.server` sends a `.md` file as `text/markdown` and does not render it. Check: `python3 -c "import mimetypes; print(mimetypes.guess_type('README.md')[0])"` prints `text/markdown`. Do: open `http://localhost:8080/assets/<filename>.svg` to check each animation (it is served as `image/svg+xml`), and use the editor's Markdown preview or the pushed branch for the whole page.
+- **Preview port is taken.** See: `OSError: [Errno 98] Address already in use` (the number differs by operating system). Why: another process listens on port 8080. Do: start the server on another port and keep the loopback bind, `python3 -m http.server 8081 --bind 127.0.0.1 --directory .`, and give the user the new URL.
+- **`diff` finds nothing after a commit.** See: no staleness signals, although the document changed last week. Why: the default base `HEAD` compares only uncommitted changes. Check: `git diff --stat HEAD -- <doc-path>` prints nothing. Do: use the last commit that touched the diagram as the base: `git log -1 --format=%h -- assets/<filename>.svg`, then run `diff --base <that commit> <doc-path>`.

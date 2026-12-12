@@ -7,7 +7,7 @@ custom_edit_url: null
 
 Covers all `/platform-skills:finops` mode logic: cost estimates on pull requests with Infracost, in-cluster cost allocation with OpenCost, and a tag-enforcement pattern that holds across Terraform, CI, the AWS account and Kubernetes.
 
-**Verified against:** Infracost CLI 0.10.x and `infracost/actions/diff` v4.2.0, OpenCost chart 2.5.32 (OpenCost 1.121.3), AWS Config managed rule `REQUIRED_TAGS`, Kyverno `policies.kyverno.io/v1`. Working example: `examples/finops`.
+**Verified against:** Infracost CLI 0.10.x and `infracost/actions/diff` v4.2.0, OpenCost chart 2.5.33 (OpenCost 1.121.3), AWS Config managed rule `REQUIRED_TAGS`, Kyverno `policies.kyverno.io/v1`. Working example: `examples/finops`.
 
 ## Ownership boundary
 
@@ -39,14 +39,15 @@ AWS Organizations tag policies and service control policies can enforce tags at 
 
 `infracost/actions/diff` checks out base and head, estimates both, and posts one PR comment it keeps updated. It needs an `INFRACOST_API_KEY` secret. Pin the action to its commit SHA, give the job only `contents: read` and `pull-requests: write`, and check out with `persist-credentials: false`; `examples/finops/workflows/infracost.yml` does all three.
 
-Locally, or with the CLI in your own pipeline:
+Locally, to see the cost change before you push:
 
 ```bash
+infracost auth login   # once: browser sign-in; the CLI stores its own API key
 infracost breakdown --path=. --format=json --out-file=/tmp/infracost-base.json   # on the base branch
-infracost diff --path=. --format=json --compare-to=/tmp/infracost-base.json --out-file=/tmp/infracost.json
-infracost comment github --path=/tmp/infracost.json --repo=$GITHUB_REPOSITORY \
-  --github-token=$GITHUB_TOKEN --pull-request=<number> --behavior=update
+infracost diff --path=. --compare-to=/tmp/infracost-base.json                     # on your branch
 ```
+
+Leave the PR comment to CI. The action posts it with the job's own `github.token`, so no token passes through a shell. In another CI system, `infracost comment github` takes the token through its `--github-token` flag; fill it from that system's secret store.
 
 Read the estimate as a direction, not an invoice: usage-based costs (data transfer, requests, Lambda invocations) depend on usage you have not described.
 

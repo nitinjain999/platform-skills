@@ -57,7 +57,7 @@ Server-side applied on every Job run:
 | Input | Purpose |
 |---|---|
 | `secrets_yaml` | Multi-document Secret manifest |
-| `runtime_info` | Key-value data published as `flux-runtime-info` ConfigMap |
+| `runtime_info` | `data` map (plus optional `labels`, `annotations`) published as the `flux-runtime-info` ConfigMap |
 
 > Managed resources are tracked in an inventory and garbage-collected when removed from input.
 
@@ -72,9 +72,11 @@ When `managed_resources.runtime_info` is set, the Job:
 ```hcl
 managed_resources = {
   runtime_info = {
-    CLUSTER_REGION = "eu-west-1"
-    ACCOUNT_ID     = "123456789012"
-    ENVIRONMENT    = "staging"
+    data = {
+      CLUSTER_REGION = "eu-west-1"
+      ACCOUNT_ID     = "123456789012"
+      ENVIRONMENT    = "staging"
+    }
   }
 }
 ```
@@ -210,12 +212,13 @@ For bootstrap-specific overrides, use shallow `merge()` — note it **replaces e
 debug_on_failure = true   # relays Job logs on failure
 ```
 
-Requires `bash`, `kubectl`, and the `hashicorp/null` provider in the execution environment.
+Requires `kubectl` in the Terraform execution environment, configured for the target cluster; the relay is a built-in `terraform_data` resource. It only runs when the bootstrap reruns (changed inputs or a `revision` bump).
 
 ```bash
-# Check bootstrap Job status
-kubectl get jobs -n flux-system
-kubectl logs -n flux-system job/flux-bootstrap
+# Check bootstrap Job status. Module v0.11.0 defaults: the Job and its namespace
+# are both flux-operator-bootstrap (namespace set by var.bootstrap_namespace)
+kubectl get jobs -n flux-operator-bootstrap
+kubectl logs -n flux-operator-bootstrap job/flux-operator-bootstrap
 
 # Check FluxInstance after bootstrap
 kubectl get fluxinstance flux -n flux-system
@@ -226,12 +229,14 @@ kubectl get fluxreport flux -n flux-system -o yaml
 
 ## Full example
 
+The module reads no kubeconfig: configure the `helm` and `kubernetes` providers in the calling root module, for example from your cluster module's outputs. Pin the module version; the [module README](https://github.com/controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap) lists the current release and inputs.
+
 ```hcl
 module "flux_bootstrap" {
-  source = "github.com/controlplaneio-fluxcd/terraform-flux-operator//modules/cluster"
+  source  = "controlplaneio-fluxcd/flux-operator-bootstrap/kubernetes"
+  version = "0.11.0"
 
-  kubeconfig_path = "~/.kube/config"
-  kubeconfig_context = "staging"
+  revision = 1   # bump to force a bootstrap rerun
 
   gitops_resources = {
     instance_yaml = file("${path.root}/../clusters/staging/flux-system/flux-instance.yaml")
@@ -239,9 +244,11 @@ module "flux_bootstrap" {
 
   managed_resources = {
     runtime_info = {
-      CLUSTER_NAME   = "staging"
-      CLUSTER_REGION = var.region
-      ENVIRONMENT    = "staging"
+      data = {
+        CLUSTER_NAME   = "staging"
+        CLUSTER_REGION = var.region
+        ENVIRONMENT    = "staging"
+      }
     }
     secrets_yaml = templatefile("${path.root}/templates/registry-secret.yaml", {
       token = var.ghcr_token

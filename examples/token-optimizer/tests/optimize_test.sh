@@ -9,7 +9,7 @@ no(){ FAIL=$((FAIL+1)); printf 'FAIL %s\n     expected=[%s] actual=[%s]\n' "$1" 
 eq(){ [[ "$2" == "$3" ]] && ok "$1" || no "$1" "$2" "$3"; }
 
 W="$(mktemp -d)"; CLEANUP_DIRS="$W"; trap 'rm -rf $CLEANUP_DIRS' EXIT
-cd "$W"
+cd "$W" || exit 1
 mkdir -p .token-optimizer/state
 awk 'BEGIN{for(i=1;i<=40;i++) print "line " i}'     > small.tf
 awk 'BEGIN{for(i=1;i<=1000;i++) print "line " i}'   > large.tf
@@ -149,10 +149,10 @@ eq "future schema version does not deny"     "0" "$(hookrc "$BIG" claude future.
 echo "=== P2 #6: explain output and none-platform state suppression ==="
 ex="$(bash "$OPT" --mode=explain --platform=claude --path="$W/large.tf" --config="$W/redirect.yaml" 2>/dev/null)"
 for field in "requested lines" "requested bytes" "effective mode" "counts as whole file" "decision"; do
-  printf '%s\n' "$ex" | grep -q "$field" && ok "explain prints '$field'" || no "explain prints '$field'" "present" "absent"
+  grep -q "$field" <<< "$ex" && ok "explain prints '$field'" || no "explain prints '$field'" "present" "absent"
 done
 ex2="$(bash "$OPT" --mode=explain --platform=copilot --path="$W/large.tf" --config="$W/redirect.yaml" 2>/dev/null)"
-printf '%s\n' "$ex2" | grep -q "capped to audit" && ok "explain shows the copilot cap reason" || no "explain cap reason" "present" "absent"
+grep -q "capped to audit" <<< "$ex2" && ok "explain shows the copilot cap reason" || no "explain cap reason" "present" "absent"
 before="$(find .token-optimizer/state -type f 2>/dev/null | wc -l | tr -d ' ')"
 printf '%s' "$BIG" | bash "$OPT" --mode=hook --platform=none --config="$W/redirect.yaml" >/dev/null 2>&1
 after="$(find .token-optimizer/state -type f 2>/dev/null | wc -l | tr -d ' ')"
@@ -167,7 +167,7 @@ WRITE="{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$W/large.tf\",\"n
 eq "write not our concern"   "0" "$(hookrc "$WRITE" claude redirect.yaml)"
 eq "missing config never denies" "0" "$(printf '%s' "$BIG" | bash "$OPT" --mode=hook --platform=claude --config=/nope.yaml >/dev/null 2>&1; echo $?)"
 # repo-root pollution
-CLEAN="$(mktemp -d)"; CLEANUP_DIRS="$CLEANUP_DIRS $CLEAN"; ( cd "$CLEAN"; printf '%s' "$BIG" | bash "$OPT" --mode=hook --platform=claude --config=/nope.yaml >/dev/null 2>&1 )
+CLEAN="$(mktemp -d)"; CLEANUP_DIRS="$CLEANUP_DIRS $CLEAN"; ( cd "$CLEAN" || exit 1; printf '%s' "$BIG" | bash "$OPT" --mode=hook --platform=claude --config=/nope.yaml >/dev/null 2>&1 )
 eq "unconfigured dir left untouched" "0" "$(find "$CLEAN" -mindepth 1 | wc -l | tr -d ' ')"
 
 echo "=== classify_size globals survive the call (the subshell bug) ==="

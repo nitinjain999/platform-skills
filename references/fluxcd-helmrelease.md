@@ -264,8 +264,10 @@ flux logs --kind=HelmRelease --name=cert-manager --namespace=cert-manager
 # Force immediate reconciliation
 flux reconcile helmrelease cert-manager -n cert-manager --with-source
 
-# Check rendered values
-kubectl get secret -n cert-manager sh.helm.release.v1.cert-manager.v1 -o jsonpath='{.data.release}' | base64 -d | base64 -d | gunzip | jq '.config'
+# Check which values the release was rendered with: key paths only. Values
+# merged from a valuesFrom Secret can hold credentials, so don't print them;
+# read the values themselves in Git (spec.values and the valuesFrom ConfigMap)
+helm get values cert-manager -n cert-manager -o json | jq -r 'paths(type != "object" and type != "array") | map(tostring) | join(".")'
 ```
 
 ---

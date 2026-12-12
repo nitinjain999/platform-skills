@@ -1,0 +1,27 @@
+{
+  "name": "platform-cicd",
+  "version": "2.0.0",
+  "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage, pre-merge preflight checks and Kingfisher secret scanning. Every answer includes blast radius, validation steps and a rollback plan.",
+  "author": {
+    "name": "Nitin Jain",
+    "email": "5239798+nitinjain999@users.noreply.github.com",
+    "url": "https://github.com/nitinjain999"
+  },
+  "homepage": "https://github.com/nitinjain999/platform-skills",
+  "repository": "https://github.com/nitinjain999/platform-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "ci-cd",
+    "github-actions",
+    "composite-actions",
+    "zizmor",
+    "workflow-security",
+    "sha-pinning",
+    "triage",
+    "pr-comment-triage",
+    "kingfisher",
+    "secret-scanning",
+    "gitlab-ci",
+    "platform-engineering"
+  ]
+}

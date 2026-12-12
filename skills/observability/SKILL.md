@@ -1,6 +1,6 @@
 ---
 name: observability
-description: Instrument services with structured logging, Prometheus metrics, and OpenTelemetry tracing. Build Grafana dashboards, write Prometheus alerting rules, run k6 load tests, and plan infrastructure capacity.
+description: "Add logs, Prometheus metrics and OpenTelemetry traces to a service, plus Grafana dashboards, alerts and SLOs. Use when asked to instrument a service, write or fix a Prometheus alert, set an SLO, run a k6 load test or size an HPA. Not for vendor setup: use datadog or dynatrace for that."
 argument-hint: "[instrument|dashboard|alert|slo|loadtest|capacity] [service description]"
 title: "Observability Command"
 sidebar_label: "observability"
@@ -8,6 +8,10 @@ custom_edit_url: null
 ---
 
 Set up or improve observability for a service or platform component.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -102,10 +106,10 @@ Steps:
 3. Set `thresholds` matching the SLO
 4. Add `check()` assertions on status code and response time
 
-> **Version check:** `k6 --version` — must be ≥ 1.0.0. k6 v0.x and v1.x have incompatible JavaScript API syntax.
-> Upgrade: `brew install k6` (macOS) or see https://grafana.com/docs/k6/latest/set-up/install-k6/ for other platforms.
+> **Version check:** `k6 --version` — must be ≥ 1.0.0; the current line is 2.x (2.4.0 at the time of writing). k6 v0.x and v1.x have incompatible JavaScript API syntax. The script and the run command here use nothing that 2.0.0 removed (see Corner cases).
+> Upgrade: follow the [k6 installation guide](https://grafana.com/docs/k6/latest/set-up/install-k6/) for your platform.
 
-5. Run: `k6 run --out json=results.json load-test.js`
+5. Run, once the user confirms the target environment (production only in an agreed window): `k6 run --out json=results.json load-test.js`
 6. Interpret results: p95/p99 latency, error rate, throughput achieved vs. thresholds
 
 Reference: `references/observability.md` → Load Testing
@@ -144,36 +148,73 @@ Steps:
    Error budget:  0.1% = 43.2 minutes per 30 days
    ```
 
-3. **Generate burn-rate alerts** — multiwindow, multi-burn-rate (Google SRE Book approach):
-   ```yaml
-   # Fast burn — consumes 5% of monthly budget in 1h → page immediately
-   - alert: SLOFastBurn
-     expr: |
-       (
-         rate(http_requests_total{status=~"5.."}[1h])
-         / rate(http_requests_total[1h])
-       ) > (14.4 * 0.001)   # 14.4× burn rate exhausts budget in ~2 days
-     for: 2m
-     labels:
-       severity: critical
-     annotations:
-       summary: "Fast error budget burn on {{ $labels.service }}"
-       runbook: "https://runbooks.internal/slo-fast-burn"
+3. **Generate burn-rate alerts**: multiwindow, multi-burn-rate, with the windows and burn rates the Google SRE Workbook recommends for a 99.9% SLO ([Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/)). Each alert needs both windows: the long one shows the budget is burning, the short one (1/12 of the long one) shows it still is, so the alert clears soon after the errors stop.
 
-   # Slow burn — consumes 10% of monthly budget in 6h → ticket
-   - alert: SLOSlowBurn
-     expr: |
-       (
-         rate(http_requests_total{status=~"5.."}[6h])
-         / rate(http_requests_total[6h])
-       ) > (6 * 0.001)      # 6× burn rate exhausts budget in ~5 days
-     for: 15m
-     labels:
-       severity: warning
-     annotations:
-       summary: "Slow error budget burn on {{ $labels.service }}"
-       runbook: "https://runbooks.internal/slo-slow-burn"
+   | Severity | Long window | Short window | Burn rate | Budget consumed |
+   |---|---|---|---|---|
+   | Page | 1h | 5m | 14.4 | 2% |
+   | Page | 6h | 30m | 6 | 5% |
+   | Ticket | 3d | 6h | 1 | 10% |
+
+   ```yaml
+   # slo-burn-rate.rules.yaml (0.001 is the error budget of a 99.9% SLO)
+   groups:
+     - name: slo-burn-rate
+       rules:
+         # Page: 2% of the 30-day budget in 1h, or 5% in 6h
+         - alert: SLOFastBurn
+           expr: |
+             (
+               (
+                   sum by (job) (rate(http_requests_total{status=~"5.."}[1h]))
+                 / sum by (job) (rate(http_requests_total[1h])) > (14.4 * 0.001)
+               )
+               and
+               (
+                   sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+                 / sum by (job) (rate(http_requests_total[5m])) > (14.4 * 0.001)
+               )
+             )
+             or
+             (
+               (
+                   sum by (job) (rate(http_requests_total{status=~"5.."}[6h]))
+                 / sum by (job) (rate(http_requests_total[6h])) > (6 * 0.001)
+               )
+               and
+               (
+                   sum by (job) (rate(http_requests_total{status=~"5.."}[30m]))
+                 / sum by (job) (rate(http_requests_total[30m])) > (6 * 0.001)
+               )
+             )
+           for: 2m
+           labels:
+             severity: critical
+           annotations:
+             summary: "Fast error budget burn on {{ $labels.job }}"
+             runbook: "https://runbooks.internal/slo-fast-burn"
+
+         # Ticket: 10% of the 30-day budget in 3 days
+         - alert: SLOSlowBurn
+           expr: |
+             (
+                 sum by (job) (rate(http_requests_total{status=~"5.."}[3d]))
+               / sum by (job) (rate(http_requests_total[3d])) > (1 * 0.001)
+             )
+             and
+             (
+                 sum by (job) (rate(http_requests_total{status=~"5.."}[6h]))
+               / sum by (job) (rate(http_requests_total[6h])) > (1 * 0.001)
+             )
+           for: 15m
+           labels:
+             severity: warning
+           annotations:
+             summary: "Slow error budget burn on {{ $labels.job }}"
+             runbook: "https://runbooks.internal/slo-slow-burn"
    ```
+
+   Both sides of each ratio are summed by `job` first. Dividing the raw series instead matches every 5xx series with itself and returns 1. For another SLO target, replace `0.001` with `1 - target`. Validate the file before it is loaded: `promtool check rules slo-burn-rate.rules.yaml`.
 
 4. **Track remaining error budget** — add to the Grafana dashboard:
    ```promql
@@ -197,6 +238,19 @@ Key rules:
 → **Next:** Run `/platform-skills:observability alert` to add symptom-based alerts alongside SLO burn-rate alerts.
 
 ---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| An alert stays Inactive through a real outage | The selector names a label or value the metric does not expose, so the expression returns nothing and the comparison is never true | Run the numerator alone in the expression browser: an empty result is the cause. The service's `/metrics` page shows the real label names | Fix the selector, and add a rule on `absent(http_requests_total{job="orders-service"})`: `absent()` returns 1 when the selector matches no series |
+| A latency panel shows `NaN`, or a quantile sits flat at one value | `histogram_quantile()` returns `NaN` when the window holds 0 observations. When the quantile falls in the highest bucket it returns the upper bound of the second highest bucket | `sum by (le) (rate(http_request_duration_seconds_bucket[5m]))`: compare the `+Inf` bucket with the largest finite one | Add buckets above the real maximum and keep `le` in every `by (...)` clause. With no traffic a latency alert is silent, so pair it with an availability alert |
+| A rate spikes or dips each time a pod restarts | The series were aggregated before `rate()`, so counter resets are not detected | Look for a sum taken before the rate: a subquery such as `rate(sum(...)[5m:])`, or `rate()` over a recording rule that already sums | Take `rate()` first, then aggregate: `sum by (job) (rate(http_requests_total[5m]))` |
+| The HPA never scales on CPU | If any container in the Pod has no CPU request, CPU utilization is not defined for the Pod and the autoscaler takes no action for that metric. An injected sidecar is a container too | `kubectl describe hpa orders-service` and `kubectl get deployment orders-service -o jsonpath='{.spec.template.spec.containers[*].resources.requests.cpu}'` | Set a CPU request on every container |
+| The replica count snaps back after each deploy while an HPA is active | `spec.replicas` is still in the manifest, so every apply scales the workload to that value | Search the Deployment manifest for `replicas:` | Remove `spec.replicas` once the HPA owns scaling. The key defaults to 1, so the removal can cause a one-time drop in Pods |
+| A k6 script or CI job that ran on 1.x fails on 2.x | k6 2.0.0 removed `--no-summary`, `options.ext.loadimpact` and the `externally-controlled` executor | `k6 --version`, then search the script and the CI job for those three | Use `--summary-mode=disabled`, move cloud settings to `options.cloud`, and pick another executor such as `ramping-vus` or `constant-arrival-rate` |
+
+Sources: Prometheus [query functions](https://prometheus.io/docs/prometheus/latest/querying/functions/), Kubernetes [Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), k6 [v2.0.0 release notes](https://github.com/grafana/k6/releases/tag/v2.0.0).
 
 ## Common mistakes
 

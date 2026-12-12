@@ -173,12 +173,63 @@ customRules:
       priority: WARNING
 ```
 
+### Tuning a noisy default rule
+
+Do not copy a default rule to change it. State only the difference in the custom rules file, in an `override` section. The custom file must load after the default file `/etc/falco/falco_rules.yaml`; the order is set by `rules_files` in `falco.yaml` (chart value `falco.rules_files`).
+
+Add a condition to a default rule:
+
+```yaml
+# custom-rules.yaml
+- rule: Terminal shell in container
+  condition: and not container.image.repository in (ghcr.io/acme/debug-toolbox)
+  override:
+    condition: append
+```
+
+For a rule, `condition`, `output`, `desc`, `tags` and `exceptions` can be appended. `priority`, `enabled`, `warn_evttypes` and `skip-if-unknown-filter` can only be replaced, for example `enabled: true` with `override: {enabled: replace}`. The older `append: true` key is deprecated and is to be removed in Falco 1.0.0.
+
+In your own rule, keep the allowed cases out of the condition with `exceptions` (Falco 0.28.0 and later). Each exception has a name, the fields it compares, the operators and the allowed value tuples:
+
+```yaml
+- rule: Shell spawned in container
+  desc: A shell was spawned inside a container
+  condition: spawned_process and container and shell_procs
+  output: Shell spawned in container (container=%container.name image=%container.image.repository shell=%proc.name)
+  priority: WARNING
+  exceptions:
+    - name: known_shell_images
+      fields: [container.image.repository, proc.name]
+      comps: [=, =]
+      values:
+        - [ghcr.io/acme/debug-toolbox, bash]
+```
+
+More values are added later, from another file, with the same rule name, the exception name, its `values` and `override: {exceptions: append}`.
+
+To switch a rule off on one cluster without touching the rules files, use the `rules` section of `falco.yaml` (Falco 0.38.0 and later). Entries are applied in order and win over `enabled` in the files and over any override:
+
+```yaml
+rules:
+  - disable:
+      rule: Terminal shell in container
+```
+
+Validate after every change, then confirm the rule still fires for the cases you kept:
+
+```bash
+kubectl exec -n falco daemonset/falco -- falco --validate /etc/falco/rules.d/custom-rules.yaml
+```
+
+Sources: Falco documentation, [overriding rules](https://github.com/falcosecurity/falco-website/blob/master/content/en/docs/concepts/rules/overriding.md), [exceptions](https://github.com/falcosecurity/falco-website/blob/master/content/en/docs/concepts/rules/exceptions.md) and [controlling rules](https://github.com/falcosecurity/falco-website/blob/master/content/en/docs/concepts/rules/controlling-rules.md).
+
 ### Testing rules
 
 ```bash
-# Deploy the official event-generator to trigger known-bad syscall patterns
+# Starts a pod that triggers Falco alerts on purpose (known-bad syscalls):
+# tell whoever watches alerts first, and run only after the user says yes
 kubectl run event-generator \
-  --image=falcosecurity/event-generator \
+  --image=falcosecurity/event-generator:0.13.0 \
   --restart=Never \
   --rm -it -- run syscall
 
@@ -190,16 +241,19 @@ kubectl logs -n falco -l app.kubernetes.io/name=falco | grep WARNING
 
 ## Falcosidekick: Alert Routing
 
-Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco:
+Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco. This installs a privileged DaemonSet: show the command and run it only after the user says yes, or print it for their terminal.
 
 ```bash
 helm upgrade --install falco falcosecurity/falco \
   --namespace falco \
   --create-namespace \
+  --version 8.0.5 \
   --set falcosidekick.enabled=true \
   --set falcosidekick.webui.enabled=true \
   -f falco-values.yaml
 ```
+
+Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
 
 ### Slack configuration
 
@@ -282,11 +336,11 @@ See `examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy wi
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Rule not firing | Wrong condition field or event type | Test with `falco-event-generator`; check Falco startup logs for rule load errors |
-| Rule loaded but no alert | Event not reaching rule condition | Run event-generator; check `falco.priority` threshold |
+| Rule not firing | Wrong condition field or event type | Test with `falco-event-generator` (ask first, see Testing rules); check Falco startup logs for rule load errors |
+| Rule loaded but no alert | Event not reaching rule condition | Run event-generator (ask first); check `falco.priority` threshold |
 | High CPU on Falco pod | Too many low-priority events | Add conditions to narrow scope; raise `falco.priority` to `warning` |
 | Missed events | CPU throttling | Remove `limits.cpu` from Falco DaemonSet |
-| Falcosidekick not receiving | Falco gRPC not enabled | Set `falco.grpc.enabled: true` and `falco.grpc_output.enabled: true` |
+| Falcosidekick not receiving | `falcosidekick.enabled` is not set on the Falco release, so the chart never turned on Falco's HTTP output | Set `falcosidekick.enabled: true`: the chart then sets `falco.json_output` and `falco.http_output` and points the URL at the Falcosidekick service. gRPC is not involved |
 | DaemonSet not on tainted node | Missing toleration | Add `tolerations: [{effect: NoSchedule, operator: Exists}]` |
 | No events on GKE | Wrong driver for COS | Set `driver.kind: modern_ebpf` |
 | `failed to load module` | Using kmod driver on managed K8s | Switch to `driver.kind: modern_ebpf` |

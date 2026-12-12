@@ -250,6 +250,21 @@ resource "aws_iam_role" "github_actions_deploy" {
 }
 ```
 
+**AWS Config rule — console users must have MFA:**
+```hcl
+resource "aws_config_config_rule" "mfa_console_access" {
+  name        = "mfa-enabled-for-iam-console-access"
+  description = "Flag IAM users with a console password and no MFA (SOC 2 CC6.2)"
+
+  source {
+    owner             = "AWS"
+    source_identifier = "MFA_ENABLED_FOR_IAM_CONSOLE_ACCESS"   # periodic rule
+  }
+
+  depends_on = [aws_config_configuration_recorder.main]
+}
+```
+
 **Checkov rules:**
 ```
 CKV_AWS_44  — Ensure IAM password policy requires MFA
@@ -259,18 +274,20 @@ CKV_AWS_9   — Ensure IAM password policy expires passwords
 
 **Evidence:**
 ```bash
-# Generate credential report and check for users without MFA
-aws iam generate-credential-report
-sleep 5
-aws iam get-credential-report --query 'Content' --output text | base64 -d | \
-  awk -F',' 'NR>1 && $4=="true" && $8=="false" {print "NO MFA: "$1}'
+# AWS Config: console users without MFA (ResourceId is the IAM user ID)
+aws configservice get-compliance-details-by-config-rule \
+  --config-rule-name mfa-enabled-for-iam-console-access \
+  --compliance-types NON_COMPLIANT \
+  --query 'EvaluationResults[*].EvaluationResultIdentifier.EvaluationResultQualifier.ResourceId' \
+  --output table
 
-# List access keys older than 90 days (CC6.3: timely access removal)
+# Without AWS Config: users with a console password and no MFA device.
+# get-login-profile returns metadata only (NoSuchEntity when there is no password)
 aws iam list-users --query 'Users[].UserName' --output text | \
-  tr '\t' '\n' | while read user; do
-    aws iam list-access-keys --user-name "$user" \
-      --query "AccessKeyMetadata[?Status=='Active'].{User:$user,Key:AccessKeyId,Created:CreateDate}" \
-      --output table
+  tr '\t' '\n' | while read -r user; do
+    aws iam get-login-profile --user-name "$user" >/dev/null 2>&1 || continue
+    [ "$(aws iam list-mfa-devices --user-name "$user" --query 'length(MFADevices)' --output text)" = "0" ] \
+      && echo "NO MFA: $user"
   done
 ```
 
@@ -356,11 +373,14 @@ aws configservice get-compliance-details-by-config-rule \
   --query 'EvaluationResults[*].{Resource:EvaluationResultIdentifier.EvaluationResultQualifier.ResourceId,Reason:Annotation}' \
   --output table
 
-# Credential report: list access keys older than 90 days
-aws iam generate-credential-report && sleep 5
-aws iam get-credential-report --query 'Content' --output text | base64 -d | \
-  awk -F',' 'NR>1 && ($9!="N/A" || $14!="N/A") {print $1, $9, $14}' | \
-  awk '{if ($2!="N/A" && $2 < strftime("%Y-%m-%dT%H:%M:%S", systime()-90*86400)) print "STALE KEY1: "$1; if ($3!="N/A" && $3 < strftime("%Y-%m-%dT%H:%M:%S", systime()-90*86400)) print "STALE KEY2: "$1}'
+# Without AWS Config: active access keys per user and when each was created
+# (key metadata only; flag any CreateDate older than 90 days)
+aws iam list-users --query 'Users[].UserName' --output text | \
+  tr '\t' '\n' | while read -r user; do
+    aws iam list-access-keys --user-name "$user" \
+      --query "AccessKeyMetadata[?Status=='Active'].[UserName,CreateDate]" \
+      --output text
+  done
 
 # IAM Access Analyzer: active findings (unintended external access)
 aws accessanalyzer list-findings \
@@ -1381,11 +1401,12 @@ CKV_AWS_26   — Ensure SNS topic is encrypted at rest using KMS
 
 **Evidence:**
 ```bash
-# SNS topics and their subscriptions
+# SNS topics and their subscriptions. Endpoint is left out: an HTTPS endpoint URL
+# (PagerDuty, Opsgenie) can carry an integration key
 aws sns list-topics --query 'Topics[].TopicArn' --output text | \
   tr '\t' '\n' | while read arn; do
     subs=$(aws sns list-subscriptions-by-topic --topic-arn "$arn" \
-      --query 'Subscriptions[*].{Protocol:Protocol,Endpoint:Endpoint}' --output table)
+      --query 'Subscriptions[*].{Protocol:Protocol,Subscription:SubscriptionArn}' --output table)
     echo "=== $arn ==="; echo "$subs"
   done
 
@@ -1589,7 +1610,7 @@ jobs:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/github-actions-plan
           aws-region: eu-central-1

@@ -57,7 +57,7 @@ else
 fi
 
 # Must have YAML frontmatter
-if head -1 skills/platform-skills/SKILL.md | grep -q "^---"; then
+if grep -q "^---" < <(head -1 skills/platform-skills/SKILL.md); then
   pass "SKILL.md has frontmatter"
 else
   fail "SKILL.md missing frontmatter"
@@ -65,7 +65,7 @@ fi
 
 # Must have name and description fields
 for field in "^name:" "^description:"; do
-  if sed -n '/^---$/,/^---$/p' skills/platform-skills/SKILL.md | grep -qE "$field"; then
+  if grep -qE "$field" < <(sed -n '/^---$/,/^---$/p' skills/platform-skills/SKILL.md); then
     pass "SKILL.md frontmatter has '${field}' field"
   else
     fail "SKILL.md frontmatter missing '${field}' field"
@@ -181,6 +181,12 @@ REQUIRED_REFERENCES=(
   references/finops.md
   references/kubescape.md
   references/kubescape-operator.md
+  references/gcp.md
+  references/incident-response.md
+  references/dev-setup.md
+  references/dockerfile.md
+  references/gitlab-ci.md
+  references/cert-manager.md
 )
 
 for ref in "${REQUIRED_REFERENCES[@]}"; do
@@ -226,6 +232,7 @@ EXAMPLE_DOMAINS=(
   examples/awesome-docs
   examples/kubescape
   examples/kubescape-operator
+  examples/incident-response
 )
 
 for domain in "${EXAMPLE_DOMAINS[@]}"; do
@@ -269,21 +276,91 @@ if [ -z "$DOMAIN_SKILLS" ]; then
 fi
 
 echo ""
+echo "=== Skill descriptions trigger without the typed command ==="
+
+# A skill loads by itself only when its description is in the agent's skill
+# listing and says when to use it. Claude Code gives that listing 1% of the
+# context window and, when it overflows, drops whole descriptions, least-used
+# skills first (https://code.claude.com/docs/en/skills). So every description
+# is short, says what the skill does in its first sentence (COMMANDS.md prints
+# that sentence) and then when to use it, in words a developer would type.
+DESC_MAX=300
+DESC_TOTAL_MAX=18000
+desc_total=0
+for skill_file in skills/*/SKILL.md; do
+  desc_line="$(sed -n '2,/^---$/{/^description:/p;}' "$skill_file" | head -n 1)"
+  desc="${desc_line#description: }"
+  if [[ "$desc" == \"*\" ]]; then
+    desc="${desc#\"}"; desc="${desc%\"}"
+  else
+    fail "$skill_file: description must be one double-quoted line"
+    continue
+  fi
+  desc_total=$((desc_total + ${#desc}))
+  if [ "${#desc}" -le "$DESC_MAX" ]; then
+    pass "$skill_file description is ${#desc} characters"
+  else
+    fail "$skill_file description is ${#desc} characters; at most $DESC_MAX, so it survives a crowded skill listing"
+  fi
+  if grep -q 'Use when ' <<< "$desc"; then
+    pass "$skill_file description says when to use it"
+  else
+    fail "$skill_file description has no 'Use when ' sentence, so the skill only runs when its command is typed"
+  fi
+  frontmatter="$(sed -n '2,/^---$/p' "$skill_file")"
+  if grep -qE '^(when_to_use|disable-model-invocation|user-invocable):' <<< "$frontmatter"; then
+    fail "$skill_file: fold when_to_use into description (other agents read only description), and do not disable model invocation"
+  fi
+done
+for skill_file in skills/*/SKILL.md; do
+  skill_name="$(basename "$(dirname "$skill_file")")"
+  case "$skill_name" in
+    platform-skills|start) ;;
+    *)
+      if grep -q '^When this skill loads from a plain-language request' "$skill_file"; then
+        pass "$skill_file says what to do when it loads from a plain request"
+      else
+        fail "$skill_file has no 'When this skill loads from a plain-language request' paragraph (copy it from another skill)"
+      fi
+      ;;
+  esac
+  if grep -q '^If a step in this skill proves wrong or out of date' "$skill_file" \
+    && grep -q 'only after the user says yes' "$skill_file"; then
+    pass "$skill_file offers to report a wrong step, and asks first"
+  else
+    fail "$skill_file has no 'If a step in this skill proves wrong or out of date' paragraph (copy it from another skill)"
+  fi
+done
+if [ "$desc_total" -le "$DESC_TOTAL_MAX" ]; then
+  pass "all descriptions together are $desc_total characters (budget $DESC_TOTAL_MAX)"
+else
+  fail "all descriptions together are $desc_total characters; over $DESC_TOTAL_MAX, some will be dropped from the listing"
+fi
+
+echo ""
 echo "=== All commands: frontmatter fields and doc presence ==="
 
-# Docs that must carry the full /platform-skills:<name> slash command form
+# COMMANDS.md is generated from the skills' frontmatter. A skill whose
+# description or argument-hint changed without rerunning the script, or a skill
+# not yet placed in scripts/directory-plugins.json, makes it stale.
+if build_out="$(bash scripts/build-commands.sh --check 2>&1)"; then
+  pass "COMMANDS.md is up to date with skills/*/SKILL.md"
+else
+  fail "COMMANDS.md is stale or cannot be generated — run: bash scripts/build-commands.sh"
+  printf '%s\n' "$build_out" | sed 's/^/    /'
+fi
+
+# Docs that must carry the full /platform-skills:<name> slash command form.
 SLASH_CMD_DOCS=(
   SKILL.md
   skills/platform-skills/SKILL.md
   COMMANDS.md
-  HOW_IT_WORKS.md
 )
 
-# Docs where the command name alone is sufficient (short-name tables)
-# README.md has a domain table (not commands) — not included here
-# QUICKSTART.md is intentionally minimal — links to COMMANDS.md rather than listing all commands
+# Docs where the command name alone is sufficient (short-name tables).
+# README.md lists every command by name under "What it covers".
 NAME_ONLY_DOCS=(
-  GETTING_STARTED.md
+  README.md
 )
 
 for cmd_file in $DOMAIN_SKILLS; do

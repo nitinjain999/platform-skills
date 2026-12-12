@@ -10,6 +10,15 @@ const sidebars = {
   // ── References sidebar ────────────────────────────────────────────
   referencesSidebar: [
     {
+      // How to use the handbook comes before the reference guides. This is a
+      // link, not a doc of this plugin: the page is the standalone Markdown page
+      // src/pages/using-the-handbook.md. A link item carries no doc id, so the
+      // coverage test neither requires nor rejects it.
+      type: 'link',
+      label: 'Using the handbook',
+      href: '/using-the-handbook',
+    },
+    {
       // Featured first, matching the commands sidebar: these two govern what an
       // AI agent may do and what it costs to let it work.
       type: 'category',
@@ -27,6 +36,7 @@ const sidebars = {
         { type: 'doc', id: 'helm' },
         { type: 'doc', id: 'keda' },
         { type: 'doc', id: 'gateway-api' },
+        { type: 'doc', id: 'cert-manager' },
         { type: 'doc', id: 'karpenter' },
         { type: 'doc', id: 'cluster-upgrade' },
         { type: 'doc', id: 'backup-dr' },
@@ -62,13 +72,14 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'AWS & Azure',
+      label: 'AWS, Azure & Google Cloud',
       items: [
         { type: 'doc', id: 'aws' },
         { type: 'doc', id: 'aws-cloudfront' },
         { type: 'doc', id: 'aws-mcp-profiles' },
         { type: 'doc', id: 'aws-waf' },
         { type: 'doc', id: 'azure' },
+        { type: 'doc', id: 'gcp' },
       ],
     },
     {
@@ -76,6 +87,8 @@ const sidebars = {
       label: 'GitHub Actions & CI',
       items: [
         { type: 'doc', id: 'github-actions' },
+        { type: 'doc', id: 'gitlab-ci' },
+        { type: 'doc', id: 'dockerfile' },
         { type: 'doc', id: 'composite-actions' },
         { type: 'doc', id: 'renovate' },
         { type: 'doc', id: 'conventional-commits' },
@@ -120,12 +133,14 @@ const sidebars = {
       items: [
         { type: 'doc', id: 'platform-operating-model' },
         { type: 'doc', id: 'platform-mindset' },
+        { type: 'doc', id: 'incident-response' },
         { type: 'doc', id: 'dora' },
         { type: 'doc', id: 'chaos' },
         { type: 'doc', id: 'compliance' },
         { type: 'doc', id: 'pr-review' },
         { type: 'doc', id: 'triage' },
         { type: 'doc', id: 'documentation' },
+        { type: 'doc', id: 'dev-setup' },
         { type: 'doc', id: 'awesome-docs' },
         { type: 'doc', id: 'mcp' },
         { type: 'doc', id: 'finops' },

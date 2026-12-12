@@ -123,7 +123,7 @@ Always set on automerge rules to prevent typosquatting and freshly-published mal
 
 ## 4. Dependency Dashboard
 
-Renovate creates a GitHub Issue titled "Renovate Dependency Dashboard" when `dependencyDashboard: true`.
+Renovate creates a GitHub Issue titled "Renovate Dependency Dashboard" when `dependencyDashboard.enabled` is `true`.
 
 **What it shows:**
 - All pending updates grouped by status (Awaiting Schedule / Open PRs / Rate-limited / Ignored)
@@ -145,8 +145,10 @@ Close and reopen the issue — Renovate recreates it on the next run.
 **Enable explicitly** (already in `config:recommended` but good to be explicit):
 ```json
 {
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard"
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  }
 }
 ```
 
@@ -189,7 +191,7 @@ Or scope the `kubernetes` manager to only non-Flux paths:
 ```json
 {
   "matchManagers": ["kubernetes"],
-  "matchPaths": ["apps/**", "workloads/**"],
+  "matchFileNames": ["apps/**", "workloads/**"],
   "automerge": false
 }
 ```
@@ -207,7 +209,7 @@ Or scope the `kubernetes` manager to only non-Flux paths:
 }
 ```
 
-This converts `uses: actions/checkout@v4` → `uses: actions/checkout@<sha>  # v4.x.x`, making the action tamper-proof.
+This converts `uses: actions/checkout@v7` → `uses: actions/checkout@<sha>  # v7.x.x`, making the action tamper-proof.
 
 ### OSV vulnerability alerts
 
@@ -263,7 +265,7 @@ Use `"bump"` instead if the project publishes a library (ranges in `peerDependen
 }
 ```
 
-Store secrets in Renovate's encrypted secrets (Mend Renovate App) or as env vars when self-hosted.
+Mend no longer accepts encrypted secrets in the repository config. Store the values in the *Credentials* settings of the Mend Renovate App, or in the self-hosted bot's `secrets` admin option. Section 9, Private Registries, shows both.
 
 ---
 
@@ -367,7 +369,7 @@ Set `prHourlyLimit: 0` to disable hourly cap entirely (use with caution on large
 
 ### Dependency Dashboard not appearing
 
-1. Confirm `"dependencyDashboard": true` is in `renovate.json`
+1. Confirm `"dependencyDashboard": { "enabled": true }` is in `renovate.json`
 2. Check that the Renovate App has Issues write permission on the repo
 3. Trigger a manual run via the App settings or by pushing a trivial change
 
@@ -375,9 +377,32 @@ Set `prHourlyLimit: 0` to disable hourly cap entirely (use with caution on large
 
 ## 9. Private Registries
 
-Renovate uses `hostRules` to authenticate with private registries. Credentials are injected at runtime via env-var templating — they never appear in `renovate.json` in plaintext.
+Renovate uses `hostRules` to authenticate with private registries. `renovate.json` is committed, so it holds a reference, `{{ secrets.NAME }}`, never the value. Renovate replaces the reference at run time and masks the value in its logs.
+
+Where the values live:
+
+| Renovate runs as | Store the value in | Notes |
+|---|---|---|
+| Mend-hosted Renovate App | *Credentials* section of the organization or repository settings at developer.mend.io | Admin rights needed. Org secrets apply to every repository in the org |
+| Self-hosted | The `secrets` admin option (`config.js`, or the `RENOVATE_SECRETS` environment variable as a JSON object) | Fill it from the CI secret store, as below |
+
+Self-hosted with `renovatebot/github-action`: keep the JSON object of name/value pairs in one CI secret and map it onto the step. The action passes every `RENOVATE_*` variable to Renovate:
+
+```yaml
+- uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+  with:
+    token: ${{ secrets.RENOVATE_TOKEN }}
+  env:
+    RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}   # {"TF_REGISTRY_TOKEN": "...", ...}
+```
+
+A `{{ secrets.NAME }}` with no matching secret fails the run with a config validation error. Add the secret before merging the config that references it.
 
 ### AWS ECR
+
+**Recommended (self-hosted Renovate):** run Renovate under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and add no `hostRules` entry for ECR. When no host rule gives a username and password, Renovate calls ECR `GetAuthorizationToken` through the AWS SDK default credential chain, so no key exists to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`) to the action's `env-regex` input so the role's short-lived credentials reach the Renovate container.
+
+**Mend-hosted app:** it runs outside your AWS account, so it has no role to use. Use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it:
 
 ```json
 {
@@ -385,21 +410,20 @@ Renovate uses `hostRules` to authenticate with private registries. Credentials a
     {
       "matchHost": "123456789012.dkr.ecr.us-east-1.amazonaws.com",
       "hostType": "docker",
-      "username": "AWS",
-      "password": "{{ env.AWS_ECR_TOKEN }}"
+      "username": "{{ secrets.ECR_ACCESS_KEY_ID }}",
+      "password": "{{ secrets.ECR_SECRET_ACCESS_KEY }}"
     }
   ]
 }
 ```
 
-Pre-authenticate on self-hosted Renovate:
-```bash
-export AWS_ECR_TOKEN=$(aws ecr get-login-password --region us-east-1)
-```
-
-**Recommended for Renovate App:** attach an IAM role to the Renovate App installation and use the built-in ECR credential helper — no static token needed.
+Renovate treats a username and password on an ECR host as an access key pair and exchanges it for a registry token itself.
 
 ### Google GCR / Artifact Registry
+
+**Recommended (self-hosted Renovate):** Workload Identity or Application Default Credentials, with no username, password or token in the host rule. Renovate then gets a token through ADC. Give the service account `artifactregistry.repositories.downloadArtifacts`.
+
+Otherwise, a service account key stored as a Renovate secret:
 
 ```json
 {
@@ -408,7 +432,7 @@ export AWS_ECR_TOKEN=$(aws ecr get-login-password --region us-east-1)
       "matchHost": "gcr.io",
       "hostType": "docker",
       "username": "_json_key",
-      "password": "{{ env.GCR_SERVICE_ACCOUNT_KEY }}"
+      "password": "{{ secrets.GCR_SERVICE_ACCOUNT_KEY }}"
     }
   ]
 }
@@ -424,14 +448,14 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
     {
       "matchHost": "myregistry.azurecr.io",
       "hostType": "docker",
-      "username": "{{ env.ACR_CLIENT_ID }}",
-      "password": "{{ env.ACR_CLIENT_SECRET }}"
+      "username": "{{ secrets.ACR_CLIENT_ID }}",
+      "password": "{{ secrets.ACR_CLIENT_SECRET }}"
     }
   ]
 }
 ```
 
-Use a service principal with the `AcrPull` role. Set `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` in the Renovate App environment or self-hosted runner secrets.
+Use a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` as Renovate secrets.
 
 ### Harbor / self-hosted
 
@@ -441,12 +465,14 @@ Use a service principal with the `AcrPull` role. Set `ACR_CLIENT_ID` and `ACR_CL
     {
       "matchHost": "registry.example.com",
       "hostType": "docker",
-      "username": "{{ env.REGISTRY_USERNAME }}",
-      "password": "{{ env.REGISTRY_PASSWORD }}"
+      "username": "{{ secrets.REGISTRY_USERNAME }}",
+      "password": "{{ secrets.REGISTRY_PASSWORD }}"
     }
   ]
 }
 ```
+
+On Harbor, use a robot account that can only pull.
 
 ### Private Helm — OCI registry
 
@@ -456,8 +482,8 @@ Use a service principal with the `AcrPull` role. Set `ACR_CLIENT_ID` and `ACR_CL
     {
       "matchHost": "registry.example.com",
       "hostType": "docker",
-      "username": "{{ env.HELM_REGISTRY_USERNAME }}",
-      "password": "{{ env.HELM_REGISTRY_PASSWORD }}"
+      "username": "{{ secrets.HELM_REGISTRY_USERNAME }}",
+      "password": "{{ secrets.HELM_REGISTRY_PASSWORD }}"
     }
   ],
   "packageRules": [
@@ -477,8 +503,8 @@ Use a service principal with the `AcrPull` role. Set `ACR_CLIENT_ID` and `ACR_CL
   "hostRules": [
     {
       "matchHost": "charts.example.com",
-      "username": "{{ env.HELM_REGISTRY_USERNAME }}",
-      "password": "{{ env.HELM_REGISTRY_PASSWORD }}"
+      "username": "{{ secrets.HELM_REGISTRY_USERNAME }}",
+      "password": "{{ secrets.HELM_REGISTRY_PASSWORD }}"
     }
   ],
   "packageRules": [
@@ -500,13 +526,13 @@ Module sources of the form `<hostname>/<namespace>/<module>/<provider>` with a `
   "hostRules": [
     {
       "matchHost": "app.terraform.io",
-      "token": "{{ env.TF_REGISTRY_TOKEN }}"
+      "token": "{{ secrets.TF_REGISTRY_TOKEN }}"
     }
   ]
 }
 ```
 
-Set `TF_REGISTRY_TOKEN` to a Terraform Cloud team token with read access.
+Store `TF_REGISTRY_TOKEN` as a Renovate secret: a Terraform Cloud team token with read access.
 
 ### Internal GitHub org Terraform modules
 
@@ -597,8 +623,7 @@ Use `customManagers` (`customType: "regex"`) when a dependency version appears i
 Test your `matchStrings` pattern against actual file content:
 
 ```bash
-# Install renovate locally
-npm install -g renovate
+# Needs the Renovate CLI already installed: https://docs.renovatebot.com/getting-started/running/
 
 # Dry-run against a single file — prints what Renovate would extract
 LOG_LEVEL=debug renovate --dry-run --print-config 2>&1 | grep -A5 "customManagers"
@@ -622,7 +647,7 @@ Add to `.pre-commit-config.yaml` (create the file if it does not exist):
 ```yaml
 repos:
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 43.150.0
+    rev: 45.30.3
     hooks:
       - id: renovate-config-validator
 ```
@@ -630,8 +655,7 @@ repos:
 Install and activate:
 
 ```bash
-pip install pre-commit    # or: brew install pre-commit
-pre-commit install
+pre-commit install    # needs pre-commit: https://pre-commit.com/#install
 pre-commit run renovate-config-validator --all-files
 ```
 
@@ -647,11 +671,6 @@ pre-commit autoupdate --freeze
 
 This replaces the semver tag with the commit SHA:
 ```yaml
-rev: 43.150.0  # frozen: sha256:<digest>
+rev: 45.30.3  # frozen: sha256:<digest>
 ```
 
-### Skipping the hook for a single commit
-
-```bash
-SKIP=renovate-config-validator git commit -m "wip: draft config"
-```

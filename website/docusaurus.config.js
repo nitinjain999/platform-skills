@@ -34,7 +34,7 @@ const commandCount = commandNames.length;
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'Platform Skills',
-  tagline: 'A production-grade field handbook for platform engineers',
+  tagline: 'Say what you need. The matching platform engineering skill loads in Claude Code and GitHub Copilot.',
   favicon: 'img/favicon.ico',
 
   customFields: {
@@ -124,11 +124,13 @@ const config = {
         },
         items: [
           {
-            type: 'docSidebar',
-            sidebarId: 'referencesSidebar',
-            docsPluginId: 'references',
+            // First on purpose: how a developer uses the handbook comes before
+            // the lists of what it contains. The page is a standalone Markdown
+            // page, src/pages/using-the-handbook.md, so its route is the file
+            // name and it belongs to neither docs plugin below.
+            to: '/using-the-handbook',
+            label: 'Using the handbook',
             position: 'left',
-            label: 'References',
           },
           {
             type: 'docSidebar',
@@ -136,6 +138,13 @@ const config = {
             docsPluginId: 'commands',
             position: 'left',
             label: 'Commands',
+          },
+          {
+            type: 'docSidebar',
+            sidebarId: 'referencesSidebar',
+            docsPluginId: 'references',
+            position: 'left',
+            label: 'References',
           },
           {
             href: 'https://github.com/nitinjain999/platform-skills',
@@ -150,6 +159,8 @@ const config = {
           {
             title: 'Docs',
             items: [
+              { label: 'Using the handbook', to: '/using-the-handbook' },
+              { label: 'Commands', to: '/commands/start' },
               { label: 'Kubernetes', to: '/docs/kubernetes' },
               { label: 'GitOps', to: '/docs/fluxcd' },
               { label: 'Terraform', to: '/docs/terraform' },

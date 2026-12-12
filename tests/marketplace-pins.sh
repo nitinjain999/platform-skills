@@ -65,7 +65,7 @@ entries="$(jq -r '
   | @tsv' "$FILE")" || { echo "❌ could not read the plugin entries in $FILE"; exit 1; }
 
 while IFS=$'\t' read -r name sha; do
-  if ! printf '%s' "$sha" | grep -qE '^[0-9a-f]{40}$'; then
+  if ! grep -qE '^[0-9a-f]{40}$' <<< "$sha"; then
     fail "plugin \"$name\" has no 40-character source.sha (got \"$sha\"); an unpinned source ships whatever its branch holds"
     continue
   fi

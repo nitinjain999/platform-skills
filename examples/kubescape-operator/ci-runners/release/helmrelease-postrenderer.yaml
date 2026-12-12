@@ -1,7 +1,9 @@
 # Appends ci-runners to the NotIn list of the chart's default binding, so the
 # anomaly rules stop there and only ../runtime-rule-binding.yaml applies. The
 # default binding uses NotIn <excludeNamespaces> when includeNamespaces is empty;
-# with includeNamespaces set it uses In, and this patch would be wrong.
+# with includeNamespaces set it uses In, and this patch would be wrong. With
+# namespaceFilters.enabled (chart 1.42.0, off by default) the binding's selector
+# is empty and this patch has no list to append to: Helm's post-render fails.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

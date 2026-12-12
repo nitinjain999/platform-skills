@@ -1,6 +1,6 @@
 ---
 name: secrets
-description: Secrets strategy, External Secrets Operator scaffolding, Sealed Secrets seal/rotate/backup, rotation runbooks, and Kubernetes-side secrets audit.
+description: "Set up, debug, rotate and audit Kubernetes secrets with External Secrets or Sealed Secrets. Use when an ExternalSecret shows SecretSyncError, a SecretStore is NotReady, kubeseal says no key could decrypt secret, or a password needs rotating. Not for leaked secrets: use kingfisher for that."
 argument-hint: "[design|eso|sealed|rotate|audit] [namespace or manifest path]"
 title: "Secrets Command"
 sidebar_label: "secrets"
@@ -10,6 +10,10 @@ custom_edit_url: null
 # Secrets Command
 
 Structured guidance for secrets strategy, External Secrets Operator, Sealed Secrets, rotation, and Kubernetes-side secrets audit.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -75,6 +79,7 @@ Read `references/secrets.md` before responding.
 - For filesystem or Git history scanning for leaked secrets → `/platform-skills:trivy` (`--scanners secret`)
 - For Azure Key Vault identity setup → `/platform-skills:azure identity`
 - For AWS IRSA setup → `/platform-skills:aws`
+- For GKE Workload Identity setup → `/platform-skills:gcp identity`
 
 ---
 
@@ -93,8 +98,10 @@ Read `references/secrets.md` → External Secrets Operator section before respon
 
 ### ExternalSecret scaffold (provider-agnostic)
 
+All ESO manifests here use `external-secrets.io/v1`, which needs ESO v0.16.0 or later. Current ESO releases (checked at chart 2.15.0) no longer serve `v1beta1`, so move older manifests to `v1`. The fields used below have the same names in both versions.
+
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: database-credentials
@@ -119,7 +126,7 @@ spec:
 **AWS Secrets Manager (IRSA):**
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -148,7 +155,7 @@ Required IAM (least privilege):
 **Azure Key Vault (Workload Identity):**
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -167,7 +174,7 @@ The managed identity needs `Key Vault Secrets User` on the Key Vault.
 **HashiCorp Vault (Kubernetes auth):**
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -208,7 +215,7 @@ kubectl describe secretstore -n app-team my-secret-store
 |---|---|---|
 | `SecretSyncError: unauthorized` / `AccessDenied` | Identity missing the required permission | Check provider access policy; verify IRSA/Workload Identity annotation |
 | `SecretSyncError: not found` | Secret path wrong or deleted in provider | Verify `remoteRef.key` matches the exact name in the backend |
-| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync: `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) -n app-team` |
+| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync: `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) --overwrite -n app-team` |
 | `SecretStore` shows `NotReady` | Provider unreachable or auth misconfigured | Check network connectivity to the provider; re-validate identity setup |
 | Pod can't read the Secret | Pod references wrong Secret name or key | Verify `envFrom`/`secretKeyRef` in pod spec matches `target.name` and `secretKey` |
 
@@ -263,7 +270,7 @@ kubeseal --fetch-cert \
 # Create a plain Secret and immediately seal it — never commit the plain Secret
 kubectl create secret generic <secret-name> \
   --namespace=<secret-namespace> \
-  --from-literal=KEY=value \
+  --from-literal=KEY=YOUR_SECRET_VALUE \
   --dry-run=client -o yaml \
   | kubeseal --cert pub-cert.pem --format yaml \
   > <secret-name>-sealed.yaml
@@ -272,12 +279,14 @@ git add <secret-name>-sealed.yaml
 git commit -m "chore: seal <secret-name> for <secret-namespace>"
 ```
 
+`YOUR_SECRET_VALUE` stands for the real credential, which the user takes from wherever it was issued (the database, the vendor console, their password manager). It exists in plain text only inside this pipe: only the sealed file is written and committed.
+
 ### Rotate an existing sealed secret
 
 ```bash
 kubectl create secret generic <secret-name> \
   --namespace=<secret-namespace> \
-  --from-literal=KEY=newvalue \
+  --from-literal=KEY=YOUR_NEW_SECRET_VALUE \
   --dry-run=client -o yaml \
   | kubeseal --cert pub-cert.pem --format yaml \
   > <secret-name>-sealed.yaml
@@ -292,18 +301,28 @@ After GitOps applies the updated SealedSecret:
 
 ### Back up the master key
 
+The controller's private keys are the Secrets labelled `sealedsecrets.bitnami.com/sealed-secrets-key` in `<controller-namespace>`. Without them, sealed secrets cannot be decrypted after cluster recreation. Back them up from the cluster straight to backup storage, so the private keys never land on a workstation. With Velero:
+
 ```bash
-kubectl get secret -n <controller-namespace> \
-  -l sealedsecrets.bitnami.com/sealed-secrets-key \
-  -o yaml > sealed-secrets-master-key-backup.yaml
+# A schedule, not a one-off: the controller adds a new sealing key every 30 days,
+# and a backup taken before that cannot decrypt secrets sealed after it
+velero schedule create sealed-secrets-keys \
+  --schedule="0 3 * * *" \
+  --include-namespaces <controller-namespace> \
+  --include-resources secrets \
+  --selector sealedsecrets.bitnami.com/sealed-secrets-key
 ```
 
-Store this file outside the cluster (password manager, vault, encrypted object store). Without it, sealed secrets cannot be decrypted after cluster recreation.
+Whoever can read this backup can decrypt every SealedSecret in Git: keep the backup bucket encrypted and readable only by the backup and break-glass roles. For installing Velero → `/platform-skills:backup-dr`. Without a cluster backup tool, use the manual export in the [Sealed Secrets backup FAQ](https://github.com/bitnami-labs/sealed-secrets#how-can-i-do-a-backup-of-my-sealedsecrets). That file holds the private keys, so it goes straight into a vault or an encrypted store, never into Git or a shared drive.
 
 ### Restore the master key
 
+Restore the key Secrets before the controller starts, or restart the controller afterwards so it loads them:
+
 ```bash
-kubectl apply -f sealed-secrets-master-key-backup.yaml
+velero backup get     # backups from the schedule are named sealed-secrets-keys-<timestamp>
+velero restore create --from-backup <backup-name> \
+  --selector sealedsecrets.bitnami.com/sealed-secrets-key
 kubectl rollout restart deploy/<controller-name> -n <controller-namespace>
 ```
 
@@ -332,45 +351,67 @@ kubectl logs -n <controller-namespace> deploy/<controller-name> | tail -50
 
 **Triggers:** rotate, rotation runbook, change password, new token, expired credential, update secret
 
-Apply this runbook for any secret rotation:
+Apply this runbook for any secret rotation. Steps 1, 2 and 4 change the provider, the cluster and running pods: show each command and run it only after the user confirms.
 
 ### Step 1 — Update the value in the provider
 
-**AWS Secrets Manager:**
+Prefer the provider's own rotation: it generates the new value and applies it to the backend, so nobody handles the credential.
+
+**AWS Secrets Manager** (rotation already configured, managed or with a rotation function):
 ```bash
-aws secretsmanager put-secret-value \
+aws secretsmanager rotate-secret \
   --secret-id prod/app-team/db \
-  --secret-string '{"password":"new-password"}' \
+  --profile <aws-profile>
+
+# Rotation is asynchronous; this returns metadata only, never the value
+aws secretsmanager describe-secret \
+  --secret-id prod/app-team/db \
+  --query '{LastRotated:LastRotatedDate,Stages:VersionIdsToStages}' \
   --profile <aws-profile>
 ```
+
+Without rotation configured, set the new value in the Secrets Manager console, or follow AWS's [guidance for keeping a secret out of shell history](https://docs.aws.amazon.com/secretsmanager/latest/userguide/security_cli-exposure-risks.html).
 
 **Azure Key Vault:**
 ```bash
 az keyvault secret set \
   --vault-name my-keyvault \
   --name db-password \
-  --value "new-password"
+  --value "YOUR_NEW_DB_PASSWORD"
 ```
+
+`YOUR_NEW_DB_PASSWORD` is the new credential from the backend that issued it. A value typed on the command line stays in shell history; setting it in the Azure portal avoids that.
 
 **Sealed Secrets:** Re-seal with the new value (see `sealed` mode).
 
 ### Step 2 — Force sync (ESO)
 
 ```bash
+# Note the Secret's current data hash first, to compare in Step 3
+kubectl get secret database-credentials -n app-team \
+  -o jsonpath='{.metadata.annotations.reconcile\.external-secrets\.io/data-hash}{"\n"}'
+
 kubectl annotate externalsecret database-credentials \
-  force-sync=$(date +%s) \
+  force-sync=$(date +%s) --overwrite \
   -n app-team
 ```
 
 ### Step 3 — Verify the Kubernetes Secret was updated
 
-```bash
-# Check the last sync time
-kubectl get externalsecret database-credentials -n app-team
+Check sync status and metadata only. Never decode the Secret's data to compare values.
 
-# Confirm the Secret data changed (check hash, not the value)
+```bash
+# Ready=True, reason SecretSynced, and a refreshTime after the force-sync
+kubectl get externalsecret database-credentials -n app-team \
+  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status} {.status.conditions[?(@.type=="Ready")].reason} {.status.refreshTime}{"\n"}'
+
+# ESO stamps every Secret it manages with a hash of its data: a hash that differs
+# from the one noted in Step 2 means the new value landed
 kubectl get secret database-credentials -n app-team \
-  -o jsonpath='{.data.DB_PASSWORD}' | base64 -d | sha256sum
+  -o jsonpath='{.metadata.annotations.reconcile\.external-secrets\.io/data-hash}{"\n"}'
+
+# Key names and sizes, without values
+kubectl describe secret database-credentials -n app-team
 ```
 
 ### Step 4 — Reload pods if needed
@@ -454,11 +495,26 @@ kubectl get secretstores -A -o json \
 
 ### Operational rules to validate
 
-- [ ] No plain `Secret` manifests committed to Git — verify with `git log --all -- '*.yaml' | xargs grep -l 'kind: Secret'`
+- [ ] No plain `Secret` manifests committed to Git — verify the current tree with `git grep -l -E '^kind: Secret$' -- '*.yaml' '*.yml'` and the history with `git log --all --oneline -G'^kind: Secret$' -- '*.yaml' '*.yml'`
 - [ ] All workloads use dedicated service accounts, not `default`
 - [ ] No `kubernetes.io/service-account-token` type secrets for application API auth
 - [ ] `ClusterSecretStore` used only for platform-wide secrets; namespace-scoped `SecretStore` for everything else
 - [ ] Provider permissions scoped to minimum required paths — not `Resource: "*"` or all secrets in the vault
+
+---
+
+## Corner cases
+
+Sources: External Secrets Operator v2.15.0 lifecycle guide, Sealed Secrets v0.41.2 README, Kubernetes Secrets documentation.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The value changed in the provider but the Secret never updates | `spec.refreshInterval: 0` behaves like `refreshPolicy: CreatedOnce`: ESO syncs once and never again | `kubectl get externalsecret <name> -n <namespace> -o jsonpath='{.spec.refreshInterval} {.spec.refreshPolicy}'` | Set a non-zero `refreshInterval` |
+| The Secret disappears when its ExternalSecret is deleted, renamed or pruned by GitOps | `creationPolicy: Owner` is the default: the Secret carries an `ownerReference` and is garbage collected with its ExternalSecret | `kubectl get secret <name> -n <namespace> -o jsonpath='{.metadata.ownerReferences[*].kind}'` | Use `creationPolicy: Orphan` where the Secret must outlive the ExternalSecret |
+| A SealedSecret stops decrypting after it was renamed or moved to another namespace | The default scope is `strict`: name and namespace are part of the encrypted data | Compare `metadata.name` and `metadata.namespace` with the values used at sealing time | Re-seal for the new name or namespace, or seal with `kubeseal --scope namespace-wide` or `--scope cluster-wide` |
+| A SealedSecret is applied, but a Secret of that name already exists and keeps its old content | The controller manages an existing Secret only when the Secret is annotated `sealedsecrets.bitnami.com/managed: "true"`. It then overwrites the Secret and takes ownership of it | `kubectl get secret <name> -n <namespace> -o jsonpath='{.metadata.annotations}'` | Propose the annotation and let the user add it. `sealedsecrets.bitnami.com/patch: "true"` (v0.23.0 and later) keeps keys the SealedSecret does not carry |
+| A sealing key or a SealedSecret file leaked, and the team waits for the 30-day key renewal | Renewal adds a key and keeps the old ones, so old SealedSecret files stay decryptable. `kubeseal --re-encrypt` does not update the object in the cluster and cannot protect copies already taken | List the sealing keys, names only: `kubectl get secret -n <controller-namespace> -l sealedsecrets.bitnami.com/sealed-secrets-key` | Rotate the real values at their source, and renew the sealing key early (README: Early key renewal) |
+| After a rotation a pod still reads the old value from a mounted file | A container that mounts the Secret through `subPath` receives no updates. A Secret with `immutable: true` cannot be changed at all, only deleted and recreated | `kubectl get deploy <name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[*].volumeMounts[*].subPath}'` and `kubectl get secret <name> -n <namespace> -o jsonpath='{.immutable}'` | Restart the workload after rotation. For an immutable Secret, recreate it and the pods that mount it |
 
 ---
 

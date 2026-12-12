@@ -11,6 +11,25 @@ const sidebars = {
   // ── Commands sidebar ───────────────────────────────────────────────
   commandsSidebar: [
     {
+      // How to use the handbook comes before the list of commands. This is a
+      // link, not a doc of this plugin: the page is the standalone Markdown page
+      // src/pages/using-the-handbook.md. A link item carries no doc id, so the
+      // coverage test neither requires nor rejects it.
+      type: 'link',
+      label: 'Using the handbook',
+      href: '/using-the-handbook',
+    },
+    {
+      // First for a reason: it is the one command a new reader can run without
+      // knowing any of the others.
+      type: 'category',
+      label: 'Start Here',
+      items: [
+        { type: 'doc', id: 'start' },
+        { type: 'doc', id: 'dev-setup' },
+      ],
+    },
+    {
       // Featured first: these two govern what an AI agent may do and what it
       // costs to let it work. They are the newest capabilities and the reason
       // most people arrive at this handbook.
@@ -33,6 +52,7 @@ const sidebars = {
         { type: 'doc', id: 'karpenter' },
         { type: 'doc', id: 'cluster-upgrade' },
         { type: 'doc', id: 'backup-dr' },
+        { type: 'doc', id: 'cert-manager' },
       ],
     },
     {
@@ -41,6 +61,7 @@ const sidebars = {
       items: [
         { type: 'doc', id: 'fluxcd' },
         { type: 'doc', id: 'gitops' },
+        { type: 'doc', id: 'argocd' },
         { type: 'doc', id: 'progressive-delivery' },
       ],
     },
@@ -53,11 +74,12 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'AWS & Azure',
+      label: 'AWS, Azure & Google Cloud',
       items: [
         { type: 'doc', id: 'aws' },
         { type: 'doc', id: 'aws-profile' },
         { type: 'doc', id: 'azure' },
+        { type: 'doc', id: 'gcp' },
       ],
     },
     {
@@ -68,6 +90,8 @@ const sidebars = {
         { type: 'doc', id: 'composite-actions' },
         { type: 'doc', id: 'commit' },
         { type: 'doc', id: 'renovate' },
+        { type: 'doc', id: 'gitlab-ci' },
+        { type: 'doc', id: 'dockerfile' },
       ],
     },
     {
@@ -107,6 +131,7 @@ const sidebars = {
       label: 'Platform Engineering',
       items: [
         { type: 'doc', id: 'debug' },
+        { type: 'doc', id: 'incident-response' },
         { type: 'doc', id: 'preflight' },
         { type: 'doc', id: 'product' },
         { type: 'doc', id: 'dora' },

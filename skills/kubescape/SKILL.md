@@ -1,6 +1,6 @@
 ---
 name: kubescape
-description: Check Kubernetes manifests, Helm charts, Kustomize overlays and live clusters against NSA-CISA, MITRE ATT&CK, CIS (EKS, AKS, GKE, vanilla) and SOC2 with the Kubescape CLI. Covers framework choice, score and severity gates, PR gates that fail only on new findings (--baseline), exceptions that actually suppress, controls configuration, auto-fix, Kubescape's CEL admission policy library, and one-off image scans. Interactive when run without arguments. Use when asked to "scan my manifests", "how secure is my cluster", "run a CIS benchmark", "NSA hardening check", "add a Kubernetes security gate to CI", "accept this finding", "fix what Kubescape found", or "run kubescape". Continuous in-cluster scanning, runtime alerts, NetworkPolicies from traffic → /platform-skills:kubescape-operator. Image CVE gates → /platform-skills:trivy. Admission with Kyverno → /platform-skills:kyverno. Terraform → /platform-skills:checkov.
+description: "Scan Kubernetes manifests, Helm charts or a cluster against NSA, MITRE or CIS with the Kubescape CLI. Use when asked how secure a cluster is, to run a CIS benchmark, or to fail pull requests that add Kubernetes misconfigurations. Not for continuous scanning: use kubescape-operator for that."
 argument-hint: "[scan|cluster|ci|exceptions|fix|vap|image] [path, chart, framework or control]"
 title: "Kubescape Command"
 sidebar_label: "kubescape"
@@ -9,7 +9,11 @@ custom_edit_url: null
 
 Find out how a Kubernetes change or cluster measures up against a security framework, in plain language, and stop new problems at the pull request.
 
-Read `references/kubescape.md` before responding. It holds the verified install, the framework table, gate exit codes, the baseline recipe, how the two exception actions really behave, fix limits, the VAP rollout, and troubleshooting. The working files are in `examples/kubescape`.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
+
+Read `references/kubescape.md` before responding. It holds where to install the CLI from, the framework table, gate exit codes, the baseline recipe, how the two exception actions really behave, fix limits, the VAP rollout, and troubleshooting. The working files are in `examples/kubescape`.
 
 The primary cloud for this organisation is `${user_config.primary_cloud}`. If that reads as a literal placeholder or is empty, it is not configured: detect the provider from the cluster, or ask.
 
@@ -44,6 +48,18 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, or
 
 ---
 
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
+Two modes need it: `ci` copies the workflow `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml`, and `exceptions` can start from the template `$PLATFORM_SKILLS_HOME/examples/kubescape/exceptions.json`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
+
+---
+
 ## Step 0 — detect before asking (silent)
 
 Run these quietly and use the answers to skip questions. Never ask what the repository or cluster already tells you.
@@ -59,7 +75,7 @@ git ls-files '*.yaml' '*.yml' | xargs grep -l '^kind:' 2>/dev/null | head  # pla
 ls .github/workflows/ 2>/dev/null; ls .kubescape/ 2>/dev/null               # existing CI, exceptions
 ```
 
-- Kubescape missing → offer the install (laptop: `brew install kubescape`; CI and servers: the verified download in the reference) before anything else.
+- Kubescape missing → link Kubescape's installation page (https://kubescape.io/docs/install-cli/) and continue once the user has installed it. CI needs no local install: the `ci` workflow pins a release and verifies its signature before running it.
 - Version below 4 → say so: `--baseline`, `--kube-contexts` and the `disable` exception behaviour described here need v4.
 - Current context looks like production (name contains `prod`) → confirm before a cluster scan; it is read-only but heavy on the API server for large clusters.
 
@@ -132,7 +148,7 @@ One line of "why it matters" per control when the user is new to it (for example
 ## Mode: scan
 
 1. Resolve the target: a path, a chart (`Chart.yaml`), an overlay (`kustomization.yaml`), a git URL, or `-` for stdin.
-2. Helm: when `Chart.yaml` lists `dependencies`, build them first and stop on errors (`helm repo add` each `https://` repository, then `helm dependency build`). Kubescape tries itself but only warns on failure and then scans without the subcharts. Pass `--kube-version` from the target cluster when known.
+2. Helm: when `Chart.yaml` lists `dependencies`, note that Kubescape does not build them (since v4.0.17): when they are missing from `charts/` it only warns and scans without the subcharts. If dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors. Pass `--kube-version` from the target cluster when known.
 3. Run:
 
 ```bash
@@ -157,7 +173,7 @@ kubescape scan framework <framework> --kube-contexts prod-eu,prod-us --fleet-rep
 
 ## Mode: ci
 
-1. Copy `examples/kubescape/workflows/kubescape.yml` to `.github/workflows/kubescape.yml`.
+1. Copy `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml` to `.github/workflows/kubescape.yml`.
 2. Set `SCAN_PATH` from Step 0, `FRAMEWORKS` from Layer 2, `SEVERITY_THRESHOLD` from Layer 3.
 3. If the repository has a different default branch, check `on.push.branches`.
 4. Explain the three behaviours: PRs fail only on new findings (baseline from a worktree of the same clone), main reports without gating, expired `disable` exceptions fail the job.
@@ -170,7 +186,7 @@ Never: `kubescape/github-action` (bundles CLI v3.0.21), `tj-actions/changed-file
 
 1. Identify control ID, resource kind, namespace and name from the user or the last report.
 2. Ask the reason and review date (Layer 3).
-3. Write the entry to `.kubescape/exceptions.json` with `"actions": ["disable"]` and the name ending `-until-YYYY-MM-DD`. Use `"alertOnly"` only when the user wants the finding to keep failing (acknowledged, still tracked). Never any other `actions` form: an empty list, a missing field, a mixed list or a typo all suppress like `disable`.
+3. Write the entry to `.kubescape/exceptions.json` (a new file follows the template `$PLATFORM_SKILLS_HOME/examples/kubescape/exceptions.json`) with `"actions": ["disable"]` and the name ending `-until-YYYY-MM-DD`. Use `"alertOnly"` only when the user wants the finding to keep failing (acknowledged, still tracked). Never any other `actions` form: an empty list, a missing field, a mixed list or a typo all suppress like `disable`.
 4. Re-run the scan with `--exceptions` and show the control moving to `passed (w/exceptions)`.
 5. Ask whether the exception should also exist in the cluster: `SecurityException` with `expiresAt` → `/platform-skills:kubescape-operator exceptions`.
 
@@ -188,7 +204,7 @@ State plainly: `alertOnly` does not stop a gate; only `disable` does.
 
 1. Check Kubernetes ≥ 1.30 (`kubectl version`) and whether Kyverno runs (`kubectl get crd | grep kyverno`); if it does, recommend `/platform-skills:kyverno` and stop unless the user insists.
 2. `kubescape vap list-policies` to find the policy for the control.
-3. Install the library CRD-first (reference), bind one namespace with `--control C-XXXX --action Warn --action Audit`.
+3. After the user confirms the cluster and the namespace, install the library CRD-first (reference) and bind one namespace with `--control C-XXXX --action Warn --action Audit`.
 4. Show the user the warning a violating pod gets (`kubectl run … --dry-run=server`).
 5. After an agreed quiet period, rebind with `--action Deny`. State the blast radius and the one-line rollback (`kubectl delete validatingadmissionpolicybinding <name>`).
 
@@ -214,6 +230,19 @@ State plainly: `alertOnly` does not stop a gate; only `disable` does.
 - Say what the scan did not cover (images, host settings without the operator).
 - End with the result card and one next command.
 - Pin `--controls-version` in anything that gates.
+
+## Corner cases
+
+Situations where the normal path gives a wrong or confusing result. Flag behaviour is from the CLI source at v4.0.21; more cases with evidence are in `references/kubescape.md` → Troubleshooting.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A job that passes `--min-severity high` stays green with High findings | `--min-severity` and `--max-severity` only filter the output. Exit codes are computed on the full, unfiltered report, and without a gate flag that code is 0 | The command has no `--severity-threshold`, `--compliance-threshold` or baseline gate | Gate with `--severity-threshold high`; keep `--min-severity` for a shorter report only |
+| `--severity-threshold high` fails on a control that is not High | A failed control whose severity is unknown (no base score) is treated as exceeding any threshold | The failed control shows no severity in the report | Fix the control or write an exception for it; do not lower the threshold |
+| A cluster scan with `--exclude-namespaces` reports no RBAC or other cluster-wide findings | With that flag Kubescape does not scan cluster-scoped objects at all | The command uses `--exclude-namespaces` | Run a second scan without the flag for cluster-scoped objects. It cannot be combined with `--include-namespaces` |
+| Results still change overnight although `--controls-version` is pinned | The pin has no effect when `--account` is set: controls then come from the cloud backend | The command, or the cached Kubescape configuration, sets an account | Run gating scans without an account so the pinned regolibrary release is used |
+| A gate behaves as if the exceptions file or the controls configuration were not there | When either cannot be loaded from its configured source, Kubescape falls back to bundled defaults and carries on | Run the same scan with `--fail-on-degraded-config`: it exits 1 when that fallback happened | Keep `--fail-on-degraded-config` in CI, and fix the path |
+| A control is skipped in the repository scan and fails in the cluster scan of the same workload | `kubescape.io/skip-*` annotations are honoured by default for local manifest files and ignored for live-cluster scans | The workload carries a `kubescape.io/skip-controls` annotation | Set `--honor-inline-exceptions` explicitly on both scans. In a gate it stays `=false`, as `ci` mode requires |
 
 ## Cross-references
 

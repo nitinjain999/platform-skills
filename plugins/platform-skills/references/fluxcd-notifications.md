@@ -14,7 +14,7 @@ The notification-controller manages outgoing alerts (Provider + Alert) and incom
 Defines an external service that receives routed events.
 
 ```yaml
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: slack-platform
@@ -55,7 +55,7 @@ spec:
 Routes Flux events to a Provider with filtering.
 
 ```yaml
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: platform-errors
@@ -143,7 +143,7 @@ spec:
 ```yaml
 # Secret: slack-webhook-url with key "address"
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: slack
@@ -154,7 +154,7 @@ spec:
   secretRef:
     name: slack-webhook-url
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: cluster-errors
@@ -173,7 +173,7 @@ spec:
 ### GitHub commit status on PRs
 
 ```yaml
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: github-status
@@ -184,7 +184,7 @@ spec:
   secretRef:
     name: github-token   # key: token (PAT with repo:status scope)
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: staging-commit-status
@@ -202,7 +202,7 @@ spec:
 ### Datadog event forwarding
 
 ```yaml
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: datadog

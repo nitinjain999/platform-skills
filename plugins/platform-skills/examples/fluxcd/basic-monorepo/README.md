@@ -53,10 +53,7 @@ basic-monorepo/
 
 ### 1. Fork and Clone
 
-```bash
-git clone https://github.com/YOUR_ORG/YOUR_REPO.git
-cd YOUR_REPO
-```
+Put this layout in a Git repository you own (`YOUR_ORG/YOUR_REPO` below) and work from a local checkout of it. Unless a step says otherwise, the commands in this guide run from that repository's root.
 
 ### 2. Bootstrap Production
 
@@ -331,7 +328,8 @@ kubectl get certificate -n envoy-gateway-system
 
 ```bash
 kubectl kustomize apps/production
-# Full check: every overlay builds and passes kubeconform against CRD schemas
+# Full check of this reference layout, from the root of a platform-skills checkout:
+# every overlay builds and passes kubeconform against CRD schemas
 bash examples/gateway-api/gateway-api-validate.sh
 ```
 

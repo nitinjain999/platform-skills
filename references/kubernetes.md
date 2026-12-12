@@ -85,18 +85,20 @@ These are different failure layers. Confirm identity before checking permissions
 # Confirm what identity the current context presents
 kubectl auth whoami
 
-# Inspect the projected token inside a running pod
-kubectl exec -n <namespace> <pod> -- \
-  cat /var/run/secrets/kubernetes.io/serviceaccount/token \
-  | cut -d. -f2 \
-  | tr -- '-_' '+/' \
-  | awk '{ pad=4-length($0)%4; if(pad<4) for(i=0;i<pad;i++) $0=$0"="; print }' \
-  | base64 -d 2>/dev/null \
-  | jq '{sub:.sub, exp:.exp, iss:.iss}'
+# Which ServiceAccount the pod runs as, and when it started
+kubectl get pod -n <namespace> <pod> \
+  -o jsonpath='{.spec.serviceAccountName}{"  started "}{.status.startTime}{"\n"}'
 
-# Confirm the service account exists
-kubectl get serviceaccount -n <namespace> <name>
+# Projected token audience and requested lifetime (expirationSeconds; an hour by default)
+kubectl get pod -n <namespace> <pod> \
+  -o jsonpath='{range .spec.volumes[*].projected.sources[*].serviceAccountToken}{.audience}{"  "}{.expirationSeconds}{"\n"}{end}'
+
+# Confirm the service account exists, and when it was created
+kubectl get serviceaccount -n <namespace> <name> \
+  -o jsonpath='{.metadata.creationTimestamp}{"\n"}'
 ```
+
+These checks never read the token itself; don't copy a token out of a pod to decode it. A ServiceAccount created after the pod started was deleted and recreated, and the pod's token still points at the old one. A long-running pod that gets `401` while fresh pods of the same workload work usually has a client that read the token once and never reloads it: the kubelet rewrites the token file before it expires (past 80% of its lifetime, or after 24 hours), and the application must re-read it.
 
 **Common causes and fixes:**
 
@@ -104,6 +106,7 @@ kubectl get serviceaccount -n <namespace> <name>
 |---|---|
 | Expired token (manual `kubernetes.io/service-account-token` secret) | On clusters \< 1.24, you can delete the Secret and let the token controller recreate it. On Kubernetes 1.24+, either recreate the Secret with the correct `kubernetes.io/service-account.name` and `kubernetes.io/service-account.uid` annotations, or migrate the workload to use projected service account tokens and update the pod volume mounts accordingly. |
 | Service account deleted while pod is running | Restart pod; it will mount a fresh projected token |
+| Client caches the projected token and never re-reads it | Reload the token file on a schedule (Kubernetes suggests every few minutes) or upgrade the client library. A token mounted through `subPath` never receives updates: mount the projected volume directly |
 | `kubeconfig` referencing a deleted cluster user | Re-generate kubeconfig from cloud provider (e.g. `aws eks update-kubeconfig`) |
 | Certificate expired on client | Rotate the client cert via your cluster CA or re-bootstrap the node |
 

@@ -27,57 +27,65 @@ Configure service authentication in the selected CLI or tool before using its wo
 
 ## Commands
 
-- `/platform-skills:ai-governance`: Generate and enforce policy gates for AI coding agents (Copilot, Claude Code) — real-time session hooks that deny protected-path edits and dangerous commands, plus a merge-time backstop for anything that bypasses them.
-- `/platform-skills:awesome-docs`: Generate, convert, and maintain animated GitHub-safe Markdown documents with animated SVG diagrams.
-- `/platform-skills:aws`: Structured guidance for AWS CloudFront distributions, WAF web ACLs, Lambda@Edge, CloudFront Functions, Firewall Manager multi-account enforcement, and IAM/IRSA patterns.
-- `/platform-skills:aws-profile`: Manage AWS profiles for MCP servers — discover SSO, Granted and role-chain profiles, check authentication with STS, switch configured profiles, and scan AWS Organization accounts.
-- `/platform-skills:azure`: Azure identity (Workload Identity, OIDC, Entra ID), resource tagging, AKS platform patterns, RBAC scoping, and production-readiness review — with Terraform generation.
-- `/platform-skills:backup-dr`: Back up and restore Kubernetes workloads with Velero, and prove recovery works.
-- `/platform-skills:chaos`: Design, run, and debug Chaos Engineering experiments on Kubernetes using Litmus Chaos v3 and Chaos Mesh v2.
-- `/platform-skills:checkov`: Bootstrap Checkov on a developer laptop, run static or plan-level Terraform security scanning for AWS/Azure/GCP/EKS, resolve private GitHub modules with a GITHUB_PAT you export, generate pre-commit hooks, produce multi-format output (cli/json/sarif/junit), and fix violations with AI-generated patches.
+- `/platform-skills:ai-governance`: Generate policy gates for AI coding agents: hooks that deny protected edits and risky commands, plus a merge check.
+- `/platform-skills:argocd`: Preview: design, secure, debug and roll back Argo CD Applications, AppProjects and ApplicationSets.
+- `/platform-skills:awesome-docs`: Generate, convert and maintain Markdown documents with animated, GitHub-safe SVG diagrams.
+- `/platform-skills:aws`: Build and review AWS CloudFront, WAF, Lambda@Edge, Firewall Manager and Organizations SCPs.
+- `/platform-skills:aws-profile`: Find, check and switch the AWS CLI profile your MCP servers use (SSO, Granted, role chains).
+- `/platform-skills:azure`: Set up and review Azure Workload Identity, GitHub Actions OIDC, required tags, AKS and RBAC scope.
+- `/platform-skills:backup-dr`: Back up and restore Kubernetes workloads with Velero, and prove recovery works with restore drills.
+- `/platform-skills:cert-manager`: Preview: issue, renew and debug TLS certificates on Kubernetes with cert-manager.
+- `/platform-skills:chaos`: Design, run and debug chaos experiments on Kubernetes with Litmus Chaos or Chaos Mesh.
+- `/platform-skills:checkov`: Scan Terraform source and plans for security misconfigurations with Checkov, then fix or baseline the findings.
 - `/platform-skills:cluster-upgrade`: Plan, run and roll back a Kubernetes minor-version upgrade, EKS first.
-- `/platform-skills:commit`: Analyze git diffs or staged changes and generate conventional commit messages that explain WHY a change was made.
-- `/platform-skills:compliance`: SOC 2 compliance for Terraform — gap analysis, control implementation, evidence collection, and remediation guidance mapped to SOC 2 Trust Services Criteria.
-- `/platform-skills:composite-actions`: Generate, review, secure, and test composite GitHub Actions following best practices — full repo scaffold, interview-driven generation, PR creation on existing repos, SHA pinning, secrets-as-inputs, job summaries, and actionlint validation.
-- `/platform-skills:datadog`: Set up and troubleshoot Datadog — Agent deployment on Kubernetes, APM instrumentation, Log Management, Monitors, Dashboards, SLOs, Synthetic tests, and live incident investigation using the Datadog MCP server.
-- `/platform-skills:debug`: Structured platform troubleshooting — classifies the problem layer, collects evidence, forms a root-cause hypothesis, and proposes a fix with validation and rollback steps.
-- `/platform-skills:document`: Generate, format, and validate code documentation — docstrings, JSDoc, OpenAPI/Swagger specs, documentation sites, and developer guides.
-- `/platform-skills:dora`: Measure, benchmark, instrument, and debug DORA metrics (Deployment Frequency, Lead Time for Changes, Change Failure Rate, MTTR) for production engineering teams.
-- `/platform-skills:dynatrace`: Deploy and configure Dynatrace — OneAgent Kubernetes Operator, code-level instrumentation, Log Monitoring, custom metrics, SLOs, Dashboards, anomaly detection, Davis AI, and live incident investigation using the Dynatrace MCP server.
-- `/platform-skills:finops`: Cost visibility and tag governance for platform changes.
-- `/platform-skills:fluxcd`: FluxCD entry point — routes to the right workflow based on what you need.
-- `/platform-skills:gateway-api`: Migrate from the retired ingress-nginx controller to Kubernetes Gateway API, and design, debug, and review Gateway API ingress.
-- `/platform-skills:github-actions`: Design, review, secure, and debug GitHub Actions workflows — reusable workflows, OIDC federation, SHA pinning, token scoping, promotion orchestration, and CI failure diagnosis.
-- `/platform-skills:gitops`: Flux CD and Argo CD — two modes.
-- `/platform-skills:helmchart`: Scaffold, lint, review, security-audit, test, and upgrade-verify Helm charts.
-- `/platform-skills:karpenter`: Design, install, debug, review, plan capacity, audit scaling history, migrate from Cluster Autoscaler, and upgrade Karpenter v1.x on EKS.
-- `/platform-skills:keda`: Design, debug, and review KEDA ScaledObject/ScaledJob autoscaling.
-- `/platform-skills:kingfisher`: Find, live-validate, map the blast radius of, and revoke leaked secrets with Kingfisher (MongoDB) — across a local repo, Git history, a GitHub/GitLab/Bitbucket org, S3/GCS, Docker images, Slack, Jira, Confluence, Teams, or Postman.
-- `/platform-skills:kubernetes`: Cluster baseline scaffolding, RBAC diagnosis and generation, workload hardening, and structured pod/scheduling debug for plain Kubernetes across all distributions.
-- `/platform-skills:kubescape`: Check Kubernetes manifests, Helm charts, Kustomize overlays and live clusters against NSA-CISA, MITRE ATT&CK, CIS (EKS, AKS, GKE, vanilla) and SOC2 with the Kubescape CLI.
-- `/platform-skills:kubescape-operator`: Install, tune and troubleshoot the Kubescape operator for continuous in-cluster security — posture scans on every change, vulnerabilities filtered to packages that actually load (relevancy), eBPF runtime threat detection against learned container profiles, NetworkPolicies generated from observed traffic, SecurityException resources with an expiry, and Prometheus metrics and alerts.
-- `/platform-skills:kyverno`: Generate, test, audit, debug, and migrate Kyverno policies using the new CEL-based policy types (ValidatingPolicy, MutatingPolicy, GeneratingPolicy, ImageValidatingPolicy — all apiVersion policies.kyverno.io/v1).
-- `/platform-skills:linkerd`: Linkerd-specific diagnostics — mTLS verification, proxy injection issues, authorization policy debugging, traffic management, and multi-cluster connectivity problems.
-- `/platform-skills:linux`: Linux administration and networking diagnostics — DNS, load balancing, VPCs, kernel tuning, and connectivity troubleshooting.
-- `/platform-skills:mcp`: MCP server and client development — scaffold, implement tools/resources/prompts, validate schemas, debug protocol compliance, and deploy with auth and rate limiting.
-- `/platform-skills:observability`: Instrument services with structured logging, Prometheus metrics, and OpenTelemetry tracing.
-- `/platform-skills:opa`: Generate, test, validate, explain, and debug OPA (Open Policy Agent) Rego policies and Conftest configurations.
-- `/platform-skills:openshift`: OpenShift SCC diagnosis and hardening, Route TLS patterns, OpenShift GitOps app delivery, and cluster upgrade validation.
-- `/platform-skills:pr-review`: Comprehensive PR review across six dimensions — cost impact, environment drift, ownership gaps, SOC 2 compliance, deprecated API / version hygiene, and rollback feasibility.
-- `/platform-skills:preflight`: Production-readiness preflight check for a directory, repo, or single file.
-- `/platform-skills:product`: Apply product thinking to platform work — DevEx audits, friction analysis, RFC/ADR drafting, incident communication, post-mortems, capacity planning, cost optimisation, and platform health review.
-- `/platform-skills:progressive-delivery`: Canary releases with automatic promotion and rollback using Flagger on Flux.
-- `/platform-skills:renovate`: Generate renovate.json covering all dependency file types used in a repo, emit a GitHub Actions workflow that validates renovate.json on every PR, or generate a pre-commit hook for local validation.
-- `/platform-skills:runtime-security`: Detect and respond to in-container threats at the syscall level using Falco (eBPF-based, CNCF, open-source, no license cost).
-- `/platform-skills:secrets`: Secrets strategy, External Secrets Operator scaffolding, Sealed Secrets seal/rotate/backup, rotation runbooks, and Kubernetes-side secrets audit.
-- `/platform-skills:self-improve`: Bootstrap and operate a self-improving agent workspace.
-- `/platform-skills:setup-agents`: Scaffold a multi-agent AI setup for any repo.
-- `/platform-skills:supply-chain`: Secure the software supply chain from source to running container.
-- `/platform-skills:terraform`: Runs through the full Terraform validation pipeline — fmt, validate, tflint, security scan — and reviews a module or plan for blast radius, IAM risk, and state impact.
-- `/platform-skills:token-optimizer`: Route broad repository discovery to a cheaper worker model using each client's native subagents, keeping the main agent for decisions and targeted verification.
-- `/platform-skills:triage`: Triages a PR comment — from a bot (Copilot, CI) or a human reviewer.
-- `/platform-skills:trivy`: Scan container images, filesystems, git repos, and existing SBOMs for CVEs, secrets, and license violations using Trivy.
-- `/platform-skills:zizmor`: Audit GitHub Actions workflows, composite actions, Dependabot configs, and pre-commit configs for security findings using zizmor — template injection, credential persistence, unpinned uses, over-broad permissions, impostor commits.
+- `/platform-skills:commit`: Write Conventional Commits messages from a git diff or staged changes that explain why the change was made.
+- `/platform-skills:compliance`: Map Terraform to SOC 2 Trust Services Criteria: gaps, controls, audit evidence, remediation.
+- `/platform-skills:composite-actions`: Generate, review, harden, test and publish composite GitHub Actions.
+- `/platform-skills:datadog`: Set up and troubleshoot Datadog: Agent on Kubernetes, APM, monitors, dashboards, SLOs and LLM Observability.
+- `/platform-skills:debug`: Troubleshoot any platform symptom: classify the layer, gather evidence, find the cause, propose a fix and rollback.
+- `/platform-skills:dev-setup`: Preview: get a fresh clone to a working dev environment with pinned tools, a dev container and a kind cluster.
+- `/platform-skills:dockerfile`: Preview: write, review, harden, slim and debug Dockerfiles and image builds.
+- `/platform-skills:document`: Generate and validate code documentation: docstrings, JSDoc, OpenAPI specs, docs sites and developer guides.
+- `/platform-skills:dora`: Instrument, chart, benchmark and debug DORA delivery metrics with GitHub Actions, Prometheus and Grafana.
+- `/platform-skills:dynatrace`: Deploy and query Dynatrace: Operator and OneAgent on Kubernetes, custom spans, alerting, SLOs and dashboards.
+- `/platform-skills:finops`: Estimate Terraform cost with Infracost, allocate cluster cost with OpenCost and enforce required cost tags.
+- `/platform-skills:fluxcd`: Flux CD entry point: routes a Flux problem to a live debug trace, a repo audit or a Helm chart review.
+- `/platform-skills:gateway-api`: Migrate from the retired ingress-nginx controller to Kubernetes Gateway API with Envoy Gateway, and debug routes.
+- `/platform-skills:gcp`: Preview: decide and debug Google Cloud GKE, keyless identity and IAM.
+- `/platform-skills:github-actions`: Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions.
+- `/platform-skills:gitlab-ci`: Preview: write, review, secure and debug GitLab CI/CD pipelines in .gitlab-ci.yml.
+- `/platform-skills:gitops`: Debug live GitOps failures in Flux CD or Argo CD and audit a GitOps repository read-only.
+- `/platform-skills:helmchart`: Scaffold, lint, review, security-audit and test Helm charts, and check that a helm upgrade is safe.
+- `/platform-skills:incident-response`: Preview: run a live production incident from first alert to blameless postmortem.
+- `/platform-skills:karpenter`: Design, debug, review and upgrade Karpenter node autoscaling on EKS.
+- `/platform-skills:keda`: Design, debug and review KEDA event-driven autoscaling with ScaledObject and ScaledJob.
+- `/platform-skills:kingfisher`: Find leaked secrets with Kingfisher, show which are still live and guide revoking them.
+- `/platform-skills:kubernetes`: Scaffold namespace baselines, fix RBAC errors, harden workloads and debug failing pods on Kubernetes.
+- `/platform-skills:kubescape`: Scan Kubernetes manifests, Helm charts or a cluster against NSA, MITRE or CIS with the Kubescape CLI.
+- `/platform-skills:kubescape-operator`: Install and run the Kubescape operator for continuous in-cluster posture, CVE relevancy and runtime detection.
+- `/platform-skills:kyverno`: Write, test, audit, debug and migrate CEL-based Kyverno admission policies.
+- `/platform-skills:linkerd`: Diagnose Linkerd service mesh problems: proxy injection, mTLS, authorization policy, routing and multi-cluster.
+- `/platform-skills:linux`: Diagnose Linux hosts and networks: DNS, load balancers, VPC routing, systemd, disk, cgroups and sysctl tuning.
+- `/platform-skills:mcp`: Build, review and debug MCP (Model Context Protocol) servers and clients.
+- `/platform-skills:observability`: Add logs, Prometheus metrics and OpenTelemetry traces to a service, plus Grafana dashboards, alerts and SLOs.
+- `/platform-skills:opa`: Write, test, lint, explain and debug OPA Rego policies that Conftest runs on Terraform and Kubernetes files.
+- `/platform-skills:openshift`: Debug OpenShift SCC rejections, set up Route TLS, run OpenShift GitOps and check cluster upgrades.
+- `/platform-skills:pr-review`: Review an infrastructure pull request for cost, drift, ownership, SOC 2, deprecated APIs and rollback risk.
+- `/platform-skills:preflight`: Production-readiness check of a folder, repository or file before merge or deploy.
+- `/platform-skills:product`: Product thinking for platform work: friction audits, RFCs, ADRs, incident updates, postmortems, capacity and cost.
+- `/platform-skills:progressive-delivery`: Canary releases with Flagger on Flux: shift traffic in steps, gate on metrics, promote or roll back automatically.
+- `/platform-skills:renovate`: Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it.
+- `/platform-skills:runtime-security`: Detect threats inside running containers at the syscall level with Falco: install, write rules, route alerts.
+- `/platform-skills:secrets`: Set up, debug, rotate and audit Kubernetes secrets with External Secrets or Sealed Secrets.
+- `/platform-skills:self-improve`: Set up and run a .learnings/ workspace and its capture hook: log errors and lessons, recall them, promote them to rules.
+- `/platform-skills:setup-agents`: Scaffold AI agent files for a repository: AGENTS.md, CLAUDE.md, Copilot and Cursor configs, from a scan and interview.
+- `/platform-skills:start`: Start here: reads the repository's tracked files and proposes the three to five commands to run first, with evidence.
+- `/platform-skills:supply-chain`: Secure container builds in CI: Cosign keyless signing, Syft SBOMs, CVE gates and SLSA provenance.
+- `/platform-skills:terraform`: Review Terraform code or a plan for validation failures, blast radius, IAM risk and state impact.
+- `/platform-skills:token-optimizer`: Route broad repository discovery to a cheaper worker model through each client's native subagents and a read hook.
+- `/platform-skills:triage`: Triage review comments on a pull request: classify each, fix the valid ones, reply and resolve.
+- `/platform-skills:trivy`: Scan container images, filesystems, git repositories and SBOMs for CVEs, secrets and license violations with Trivy.
+- `/platform-skills:zizmor`: Audit GitHub Actions workflows for security findings with zizmor, then fix, triage or gate them in CI.
 
 ## Source and license
 

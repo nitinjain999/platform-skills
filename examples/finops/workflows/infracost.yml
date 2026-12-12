@@ -34,8 +34,9 @@ jobs:
         uses: infracost/actions/diff@a5783eb98adc93aa7a0049fce0abb06fdd30770a  # v5.0.1
         with:
           api-key: ${{ secrets.INFRACOST_API_KEY }}
-          # The action pin does not pin the scanner: version defaults to "latest",
-          # resolved at run time. Pin it and upgrade deliberately.
-          version: 0.2.10
+          # The action pin does not pin the scanner. `version` is a tag of the
+          # ghcr.io/infracost/ci image, 2.0.0 or later; the action's default, "2",
+          # follows the 2.x line. Pin an exact tag and upgrade deliberately.
+          version: 2.1.15
           base-path: base
           head-path: head

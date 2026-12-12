@@ -44,6 +44,7 @@ echo "--- Test 3: all documented flags parse without error ---"
     esac
   done
 
+  [ "$ROOT" = "/tmp" ]                        || { echo "FAIL: ROOT=$ROOT"; exit 1; }
   [ "$OUTPUT_FORMAT" = "sarif" ]              || { echo "FAIL: OUTPUT_FORMAT=$OUTPUT_FORMAT"; exit 1; }
   [ "$YES" = true ]                           || { echo "FAIL: YES not set"; exit 1; }
   [ "$KEEP_PLAN" = true ]                     || { echo "FAIL: KEEP_PLAN not set"; exit 1; }

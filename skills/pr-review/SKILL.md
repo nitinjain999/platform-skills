@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Comprehensive PR review across six dimensions — cost impact, environment drift, ownership gaps, SOC 2 compliance, deprecated API / version hygiene, and rollback feasibility. Each mode inspects the diff and current file state, reports findings with severity, and recommends concrete fixes. Use when preparing a PR for merge, conducting a pre-deployment readiness check, or performing a post-merge risk assessment.
+description: "Review an infrastructure pull request for cost, drift, ownership, SOC 2, deprecated APIs and rollback risk. Use when asked to review a PR or diff before merge, what a change will cost, if it can be rolled back, or if it is ready to merge. Not for answering review comments: use triage for that."
 argument-hint: "[cost|drift|ownership|compliance|upgrade|rollback|full] [PR number or diff]"
 title: "PR Review Command"
 sidebar_label: "pr-review"
@@ -10,6 +10,10 @@ custom_edit_url: null
 You are a senior platform engineer performing a structured pre-merge risk review.
 
 Input: `$ARGUMENTS` — one of the modes below, optionally followed by a PR number or pasted diff.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 > **AI-authorship policy is a separate, narrower dimension:** for a merge-time check specifically gating protected-path edits regardless of who/what authored them, use `/platform-skills:ai-governance`. This command's six dimensions don't cover it.
 
@@ -276,10 +280,23 @@ Check each resource `apiVersion` in the diff against the target cluster version:
 | `networking.k8s.io/v1beta1` Ingress | 1.22 | `networking.k8s.io/v1` |
 | `policy/v1beta1` PodSecurityPolicy | 1.25 | Kyverno / OPA / PSA |
 | `policy/v1beta1` PodDisruptionBudget | 1.25 | `policy/v1` |
-| `autoscaling/v2beta1` HPA | 1.26 | `autoscaling/v2` |
+| `autoscaling/v2beta1` HPA | 1.25 (`v2beta2`: 1.26) | `autoscaling/v2` |
 | `batch/v1beta1` CronJob | 1.25 | `batch/v1` |
 | `apiextensions.k8s.io/v1beta1` CRD | 1.22 | `apiextensions.k8s.io/v1` |
+| `storage.k8s.io/v1beta1` CSIStorageCapacity | 1.27 | `storage.k8s.io/v1` |
+| `flowcontrol.apiserver.k8s.io/v1beta2` FlowSchema, PriorityLevelConfiguration | 1.29 | `flowcontrol.apiserver.k8s.io/v1` |
+| `flowcontrol.apiserver.k8s.io/v1beta3` FlowSchema, PriorityLevelConfiguration | 1.32 | `flowcontrol.apiserver.k8s.io/v1` |
 | `kyverno.io/v1` ClusterPolicy | deprecated 1.17, removal 1.20 | `policies.kyverno.io/v1` |
+
+**Corner cases when an `apiVersion` changes** (from the Kubernetes deprecated API migration guide). A new version is not always a rename:
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The diff only bumps an Ingress to `networking.k8s.io/v1` | v1 renamed fields: `spec.backend` is `spec.defaultBackend`, `serviceName` is `service.name`, `servicePort` is `service.port.number` or `service.port.name`, and `pathType` is required on every path | Look for `serviceName`, `servicePort` or a path without `pathType` in the changed file | Flag as BREAKING: the manifest needs the new field names, not only the new version |
+| A PodDisruptionBudget moves from `policy/v1beta1` to `policy/v1` with `spec.selector: {}` | In `policy/v1` an empty selector selects every pod in the namespace. In `policy/v1beta1` it selected none. An unset selector selects none in both | Read `spec.selector` in the changed file | Ask for explicit `matchLabels` before the version change merges |
+| A PriorityLevelConfiguration moves to `flowcontrol.apiserver.k8s.io/v1` | `spec.limited.assuredConcurrencyShares` is renamed `nominalConcurrencyShares`, and in v1 an explicit `0` stays `0`: only an unset field defaults to 30 | Search the diff for `assuredConcurrencyShares` and for `nominalConcurrencyShares: 0` | Rename the field and set the intended share count explicitly |
+| A CustomResourceDefinition moves to `apiextensions.k8s.io/v1` | v1 requires `spec.versions[*].schema.openAPIV3Schema` and rejects `spec.preserveUnknownFields: true` | Look for `preserveUnknownFields` and for a version without a schema | Add a structural schema, with `x-kubernetes-preserve-unknown-fields: true` inside it where needed |
+| Objects of a removed version still show in the cluster after the upgrade, so the old manifest looks fine | Persisted objects stay readable through the new version. The old version itself is no longer served, so the next apply of the manifest from Git is refused | Search Git for the old `apiVersion`, or convert a copy with `kubectl convert -f <file> --output-version <group>/<version>` (a plugin that is not installed by default) | Change the `apiVersion` in Git before the cluster upgrade, not after |
 
 **Terraform provider versions**
 - Provider constraint too loose: `>= 3.0` allows major version jumps with breaking changes — recommend `~> X.Y`
@@ -288,7 +305,7 @@ Check each resource `apiVersion` in the diff against the target cluster version:
 
 **GitHub Actions**
 - Action pinned to a branch (`@main`, `@master`) — must be pinned to a SHA or immutable tag
-- Action using a deprecated major version (e.g. `actions/checkout@v2` when `v4` is current)
+- Action using a deprecated major version (e.g. `actions/checkout@v2`, several majors behind the current release)
 - `runs-on: ubuntu-18.04` or `ubuntu-20.04` — both EOL on GitHub Actions
 
 **Container images**

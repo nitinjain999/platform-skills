@@ -7,7 +7,7 @@ custom_edit_url: null
 
 Covers all `/platform-skills:kubescape` mode logic: posture scans of manifests, Helm charts, Kustomize and live clusters against NSA-CISA, MITRE ATT&CK, CIS and SOC2; CI gates that fail a pull request only on what it introduces; exceptions; controls configuration; auto-fix; Kubescape's CEL admission policy library; one-off image scans.
 
-**Verified against:** Kubescape CLI v4.0.16 (build `d0ea07b`), regolibrary v2.0.38, cosign v3.1.3, Kubernetes 1.36 (docker-desktop). Every command below was run; every number quoted is real output. Working example: `examples/kubescape`. In-cluster continuous scanning, runtime detection and generated NetworkPolicies: `references/kubescape-operator.md`.
+**Verified against:** Kubescape CLI v4.0.21 (build `42df4e1`), regolibrary v2.0.39. Every command below that works on files was re-run on that version (manifest, Helm chart and stdin scans, output formats, gates, baseline, exceptions, controls configuration, `fix`, `vap` generation), and every number quoted for them is its output. What needs a cluster, a registry or cosign was measured with CLI v4.0.16, regolibrary v2.0.38, cosign v3.1.3 and Kubernetes 1.36 (docker-desktop) and not repeated: the cluster scans, the `vap` binding messages, the image scan and cosign's output. For v4.0.21 the release's asset names, its checksum and the signing certificate's identity and issuer were checked with `sha256sum` and `openssl`. Working example: `examples/kubescape`. In-cluster continuous scanning, runtime detection and generated NetworkPolicies: `references/kubescape-operator.md`.
 
 ## Ownership boundary
 
@@ -27,42 +27,17 @@ Covers all `/platform-skills:kubescape` mode logic: posture scans of manifests, 
 
 ## Install and verify
 
-Laptop: `brew install kubescape` or `kubectl krew install kubescape`. Anything that gates a merge or runs on a server: download the release and verify it. Kubescape signs `checksums.sha256` keylessly from its release workflow.
+Install the CLI as Kubescape's installation page describes: https://kubescape.io/docs/install-cli/. Anything that gates a merge or runs on a server should pin a release and verify it before use: Kubescape signs each release's `checksums.sha256` keylessly from its release workflow (certificate identity `https://github.com/kubescape/kubescape/.github/workflows/02-release.yaml@refs/tags/v<version>`, issuer `https://token.actions.githubusercontent.com`). The CI workflow (see CI) does exactly that: it pins `KUBESCAPE_VERSION: "4.0.21"`, verifies the signature with cosign, and checks the archive against the signed checksums before it runs the binary.
 
-```bash
-( # subshell: a failed download or check stops everything — nothing is extracted or run —
-  # without changing the options of the shell you paste this into
-  set -euo pipefail
-  KUBESCAPE_VERSION=4.0.16
-  base="https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}"
-  os=linux; arch=amd64   # darwin / arm64 as needed
-  for f in "kubescape_${KUBESCAPE_VERSION}_${os}_${arch}.tar.gz" checksums.sha256 checksums.sha256.sig checksums.sha256.pem; do
-    curl -fsSLO "$base/$f"
-  done
-  cosign verify-blob checksums.sha256 \
-    --certificate checksums.sha256.pem \
-    --signature checksums.sha256.sig \
-    --certificate-identity "https://github.com/kubescape/kubescape/.github/workflows/02-release.yaml@refs/tags/v${KUBESCAPE_VERSION}" \
-    --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
-  if command -v sha256sum >/dev/null; then
-    sha256sum --check --ignore-missing checksums.sha256
-  else
-    shasum -a 256 -c --ignore-missing checksums.sha256   # macOS
-  fi
-  tar -xzf "kubescape_${KUBESCAPE_VERSION}_${os}_${arch}.tar.gz" kubescape
-  ./kubescape version
-)
-```
+In that step cosign v3 prints `Verified OK` along with `Flag --certificate has been deprecated` and `Flag --signature has been deprecated`: Kubescape publishes a `.sig` and `.pem`, not a bundle, so these flags are the only way to verify it. The warning is expected; a wrong identity fails with `none of the expected identities matched`.
 
-Expected: `Verified OK`, then `kubescape_4.0.16_linux_amd64.tar.gz: OK`. cosign v3 also prints `Flag --certificate has been deprecated` and `Flag --signature has been deprecated`: Kubescape publishes a `.sig` and `.pem`, not a bundle, so these flags are the only way to verify it. The warning is expected; a wrong identity fails with `none of the expected identities matched`.
-
-**Do not use `kubescape/github-action` for gates.** Its latest release, v3.0.21 (November 2024), is a Docker action built `FROM quay.io/kubescape/kubescape-cli:v3.0.21`, two major versions behind, and its README recommends `@main` with `tj-actions/changed-files`. `examples/kubescape/workflows/kubescape.yml` installs the verified CLI instead.
+**Do not use `kubescape/github-action` for gates.** Its latest release, v3.0.21 (November 2024), is a Docker action built `FROM quay.io/kubescape/kubescape-cli:v3.0.21`, two major versions behind, and its README recommends `@main` with `tj-actions/changed-files`. The CI workflow installs the verified CLI instead.
 
 ---
 
 ## Frameworks
 
-`kubescape list frameworks` on v4.0.16 with regolibrary v2.0.38:
+`kubescape list frameworks` on v4.0.21 with regolibrary v2.0.39:
 
 | Framework | Use when | Controls |
 |---|---|---|
@@ -74,6 +49,7 @@ Expected: `Verified OK`, then `kubescape_4.0.16_linux_amd64.tar.gz: OK`. cosign 
 | `cis-gke-v1.9.0` | Audit benchmark, GKE | 40 |
 | `SOC2` | Cluster-side SOC 2 evidence (Terraform side: `/platform-skills:compliance`) | 7 |
 | `security` | Threat-focused subset ("controls that are used to assess security threats") | 37 |
+| `ISM` | Partial evidence for the Australian Signals Directorate's Information Security Manual; new in regolibrary v2.0.39. Its own description: findings "do not establish ISM compliance" | 15 |
 | `AllControls` | Everything; noisy, for exploration only | 290 |
 | `ArmoBest`, `DevOpsBest`, `WorkloadScan`, `AgentRuntimeHardening` | Vendor and special-purpose sets | — |
 
@@ -96,7 +72,7 @@ kubectl get nodes -o jsonpath='{.items[0].spec.providerID}'     # hint only: aws
 
 When the hint and the signals disagree (an `aws://` cluster without `-eks-`), or there is no cluster to ask, confirm the distribution with the user instead of guessing.
 
-**Pin the controls.** Without `--controls-version`, every scan downloads the latest regolibrary, so results can change with no code change. In CI, pin it (`--controls-version v2.0.38`) and bump it deliberately.
+**Pin the controls.** Without `--controls-version`, every scan downloads the latest regolibrary, so results can change with no code change. In CI, pin it (`--controls-version v2.0.39`) and bump it deliberately.
 
 ---
 
@@ -105,7 +81,7 @@ When the hint and the signals disagree (an `aws://` cluster without `-eks-`), or
 | Target | Command | Notes |
 |---|---|---|
 | Manifest directory | `kubescape scan framework nsa k8s/` | Recurses; YAML and JSON |
-| Helm chart | `kubescape scan framework nsa charts/web-service --kube-version 1.33` | v4.0.16 runs Helm's dependency build itself when the chart has dependencies (network access; writes `charts/`) but only **warns** if it fails, and then scans the chart without those subcharts. Build them yourself first and stop on errors (`helm repo add` each `https://` repository, then `helm dependency build`; the CI workflow does this). `--kube-version` sets `.Capabilities.KubeVersion` (Helm's default is v1.20) |
+| Helm chart | `kubescape scan framework nsa charts/web-service --kube-version 1.33` | Kubescape does not build chart dependencies: since v4.0.17 it scans only what is vendored under `charts/`. When declared dependencies are missing it only **warns** (`Helm dependencies are missing from charts/; scanning only vendored content`), scans the chart without those subcharts and exits 0. If dependencies are not vendored, show the `helm repo add` (each `https://` repository) / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. The CI workflow builds them and stops on errors. `--kube-version` sets `.Capabilities.KubeVersion`; without it Kubescape renders for the newest version the chart's `kubeVersion` allows, or v1.20 when the chart declares none |
 | Kustomize | `kubescape scan framework nsa overlays/production/` | Directory with `kustomization.yaml` |
 | Git URL | `kubescape scan framework nsa https://github.com/acme/payments-platform` | Clones first |
 | Stdin | `helm template … \| kubescape scan framework nsa -` | |
@@ -118,7 +94,7 @@ Measured on this repository's `examples/helm/web-service`: NSA score 90, 3 rende
 
 ### What a CLI-only cluster scan cannot see
 
-`kubescape scan framework cis-v1.12.0` on docker-desktop scored 35.2 with 44 failed and **53 of 131 controls skipped**: 47 need host data (`ControlPlaneInfo`, `KubeletInfo`, `CNIInfo`, `KubeProxyInfo`) and 5 are manual-review. Host data comes from the operator's node-agent. For a complete CIS audit, install the operator (`/platform-skills:kubescape-operator install`) and scan again; the CLI picks up the host data automatically.
+`kubescape scan framework cis-v1.12.0` on docker-desktop (CLI v4.0.16) scored 35.2 with 44 failed and **53 of 131 controls skipped**: 47 need host data (`ControlPlaneInfo`, `KubeletInfo`, `CNIInfo`, `KubeProxyInfo`) and 5 are manual-review. Host data comes from the operator's node-agent. For a complete CIS audit, install the operator (`/platform-skills:kubescape-operator install`) and scan again; the CLI picks up the host data automatically.
 
 ---
 
@@ -177,7 +153,7 @@ Other formats: `--format sarif` (code scanning), `junit`, `markdown` (job summar
 
 - `--compliance-threshold` applies to `scan framework`, `scan control`, `scan workload` and `--view resource|control`.
 - Failed controls with an unknown severity count as exceeding any severity threshold (the gate fails closed).
-- `--fail-threshold` was removed; old pipelines that pass it error out.
+- `--fail-threshold` gates nothing. The flag is still accepted, prints `Flag --fail-threshold has been deprecated, use '--compliance-threshold' flag instead`, and the scan exits 0 (measured: `--fail-threshold 50` on the score of 45). An old pipeline that passes it looks gated and is not: replace it with `--compliance-threshold`.
 - The report files are written before the gate fails, so later CI steps can upload them with `if: always()`.
 
 Greenfield: `--severity-threshold high`. Brownfield (the first scan shows dozens of failures): gate on new findings with a baseline, and pay down the debt separately.
@@ -189,11 +165,11 @@ Greenfield: `--severity-threshold high`. Brownfield (the first scan shows dozens
 ```bash
 # base: the target branch, scanned from a worktree of the same clone
 git worktree add --detach ../base origin/main
-(cd ../base && kubescape scan framework nsa k8s --controls-version v2.0.38 \
+(cd ../base && kubescape scan framework nsa k8s --controls-version v2.0.39 \
   --honor-inline-exceptions=false --format json --output /tmp/base.json)
 
 # head: the PR, compared to the base
-kubescape scan framework nsa k8s --controls-version v2.0.38 \
+kubescape scan framework nsa k8s --controls-version v2.0.39 \
   --honor-inline-exceptions=false \
   --baseline /tmp/base.json --baseline-fail-on-new --baseline-severity-threshold high
 ```
@@ -215,7 +191,7 @@ Options: `--baseline-granularity evidence` (default: a new failing path inside a
 
 ## Exceptions
 
-An exceptions file is a JSON array of `postureExceptionPolicy` entries, passed with `--exceptions .kubescape/exceptions.json` (template: `examples/kubescape/exceptions.json`).
+An exceptions file is a JSON array of `postureExceptionPolicy` entries, passed with `--exceptions .kubescape/exceptions.json` (template: `$PLATFORM_SKILLS_HOME/examples/kubescape/exceptions.json`).
 
 ```json
 {
@@ -238,9 +214,9 @@ An exceptions file is a JSON array of `postureExceptionPolicy` entries, passed w
 | `alertOnly` | `failed (w/exceptions)` | 95 | exit 1 | exit 1 |
 | `disable` | `passed (w/exceptions)` | 100 | exit 0 | exit 0 |
 
-The opa-utils source (v0.0.315) says it directly: "An alertOnly exception acknowledges the finding without suppressing it … Only a disable action removes the finding from the results." Use `disable` for a reviewed, accepted risk; use `alertOnly` to mark a known issue that should keep failing.
+The opa-utils source (v0.0.318) says it directly: "An alertOnly exception acknowledges the finding without suppressing it … Only a disable action removes the finding from the results." Use `disable` for a reviewed, accepted risk; use `alertOnly` to mark a known issue that should keep failing.
 
-**Only exactly `["alertOnly"]` keeps a finding failing.** armoapi-go v0.0.730 `IsAlertOnly()` is true only when the list contains `alertOnly` and no `disable`, and opa-utils suppresses every exception that is not alert-only. So a list that also contains `disable`, an empty list, a missing `actions` field and an unknown value all suppress — measured: `[]`, no field and `["alertOnly","disable"]` each moved C-0030 to `passed (w/exceptions)` and passed the gate. Write exactly `["disable"]` or `["alertOnly"]`; the CI workflow rejects every other form.
+**Only exactly `["alertOnly"]` keeps a finding failing.** armoapi-go v0.0.774 `IsAlertOnly()` is true only when the list contains `alertOnly` and no `disable`, and opa-utils suppresses every exception that is not alert-only. So a list that also contains `disable`, an empty list, a missing `actions` field and an unknown value all suppress — measured: `[]`, no field and `["alertOnly","disable"]` each moved C-0030 to `passed (w/exceptions)` and passed the gate. Write exactly `["disable"]` or `["alertOnly"]`; the CI workflow rejects every other form.
 
 Matching:
 - `resources` entries are ORed; `posturePolicies` entries are ORed; keys inside one object are ANDed (`{"frameworkName": "NSA", "controlID": "C-0041"}` = that control in that framework only).
@@ -262,7 +238,7 @@ kubescape download controls-inputs -o .kubescape/controls-inputs.json
 kubescape scan framework nsa k8s/ --controls-config .kubescape/controls-inputs.json
 ```
 
-The file is a flat JSON object. Keys on v4.0.16 include `imageRepositoryAllowList`, `publicRegistries`, `untrustedRegistries`, `trustedCosignPublicKeys`, `sensitiveKeyNames` (default `aws_secret_access_key`, `secret`, `key`, `password`, `pwd`, `token`, `jwt`, `bearer`, `credential`, …), `sensitiveKeyNamesAllowed`, `sensitiveValues`, `sensitiveValuesAllowed`, `insecureCapabilities`, `k8sRecommendedLabels`, `cpu_limit_max`/`min`, `memory_limit_max`/`min`, `max_critical_vulnerabilities`, `max_high_vulnerabilities`, `floatingImageTags`, `imageDigestExemptRepositories`.
+The file is a flat JSON object. Keys on v4.0.21 include `imageRepositoryAllowList`, `publicRegistries`, `untrustedRegistries`, `trustedCosignPublicKeys`, `sensitiveKeyNames` (default `aws_secret_access_key`, `secret`, `key`, `password`, `pwd`, `token`, `jwt`, `bearer`, `credential`, …), `sensitiveKeyNamesAllowed`, `sensitiveValues`, `sensitiveValuesAllowed`, `insecureCapabilities`, `k8sRecommendedLabels`, `cpu_limit_max`/`min`, `memory_limit_max`/`min`, `max_critical_vulnerabilities`, `max_high_vulnerabilities`, `floatingImageTags`, `imageDigestExemptRepositories`.
 
 Common edit: restrict images to your registries.
 
@@ -300,7 +276,7 @@ Rollback: the fix edits files in place unless `--output-dir` is set; `git checko
 
 ## Validating admission policies (vap)
 
-Kubescape ships its controls as a CEL `ValidatingAdmissionPolicy` library (72 policies on v4.0.16). Kubernetes ≥ 1.30. If the cluster already runs Kyverno, write the policy there (`/platform-skills:kyverno`); two admission engines enforcing the same rule give two different error messages and twice the rollout work.
+Kubescape ships its controls as a CEL `ValidatingAdmissionPolicy` library (72 policies on v4.0.21). Kubernetes ≥ 1.30. If the cluster already runs Kyverno, write the policy there (`/platform-skills:kyverno`); two admission engines enforcing the same rule give two different error messages and twice the rollout work.
 
 ```bash
 kubescape vap list-policies                       # control ID → policy name, params, resources
@@ -321,7 +297,7 @@ kubescape vap create-policy-binding --name payments-c0057 --control C-0057 \
   --namespace payments --action Warn --action Audit | kubectl apply -f -
 ```
 
-Measured on Kubernetes 1.36:
+Measured on Kubernetes 1.36 with CLI v4.0.16 (v4.0.21 generates the same policy name):
 
 ```text
 Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-0057-privileged-container-denied' with binding 'payments-c0057': Pod/priv-test has one or more privileged container.(see more at https://kubescape.io/docs/controls/c-0057/)
@@ -353,7 +329,7 @@ kubescape scan image ghcr.io/stefanprodan/podinfo:6.15.0 --severity-threshold cr
 kubescape scan framework nsa --scan-images     # cluster or workload scan plus the images it runs
 ```
 
-Grype-based. Measured: the first scan took 75 s (vulnerability database download included); `podinfo:6.9.2` has 34 Critical, 255 High, and `podinfo:6.15.0` 16 Critical, 85 High, so a configuration score of 100 says nothing about the image. Private registries: `--username`/`--password` (or `--registry-token`); one platform of a multi-arch index: `--platform linux/amd64`; air-gapped: `--grype-db-url` with `quay.io/kubescape/grype-offline-db`.
+Grype-based. Measured with CLI v4.0.16: the first scan took 75 s (vulnerability database download included); `podinfo:6.9.2` has 34 Critical, 255 High, and `podinfo:6.15.0` 16 Critical, 85 High, so a configuration score of 100 says nothing about the image. Private registries: `--username`/`--password` (or `--registry-token`); one platform of a multi-arch index: `--platform linux/amd64`; air-gapped: `--grype-db-url` with `quay.io/kubescape/grype-offline-db`.
 
 For the CI gate on images, use `/platform-skills:trivy`: it is the repository's standard, with `.trivyignore` expiry handling and SARIF already wired. Use `kubescape scan image` for a quick check or when the team standardised on Grype.
 
@@ -361,7 +337,7 @@ For the CI gate on images, use `/platform-skills:trivy`: it is the repository's 
 
 ## CI
 
-`examples/kubescape/workflows/kubescape.yml`:
+Copy `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml` to `.github/workflows/kubescape.yml` ("Where the scripts come from" in `skills/kubescape/SKILL.md` says how `$PLATFORM_SKILLS_HOME` is set). The workflow:
 
 - Installs the pinned CLI and verifies it with cosign before use.
 - Pull requests: scans the base branch from a `git worktree` and gates with `--baseline … --baseline-fail-on-new --baseline-severity-threshold high`; a new `SCAN_PATH` without a base falls back to `--severity-threshold high`.
@@ -369,7 +345,7 @@ For the CI gate on images, use `/platform-skills:trivy`: it is the repository's 
 - Writes `kubescape-results.{sarif,json,md}`; the Markdown goes to the job summary.
 - Fails on `disable` exceptions past their `until-` date, or without one (an undated `disable` would suppress forever).
 - Passes `--honor-inline-exceptions=false` on both scans, so a PR cannot suppress its own finding with a `kubescape.io/skip-controls` annotation.
-- Builds Helm chart dependencies under `SCAN_PATH` for both revisions and fails on errors, because Kubescape only warns when its own build fails.
+- Builds Helm chart dependencies under `SCAN_PATH` for both revisions and fails on errors, because Kubescape does not build them and only warns when they are missing.
 - Runs on every pull request (no `paths` filter): a required check skipped by a paths filter stays pending and blocks the merge.
 - Skips SARIF upload for fork PRs (their token is read-only); the gate still runs.
 - `permissions: {}` at the top, `contents: read` + `security-events: write` on the job, `persist-credentials: false`.
@@ -400,12 +376,12 @@ Air-gapped runners: `kubescape download artifacts --output .kubescape/artifacts`
 
 ### Results changed overnight with no code change
 - **Cause:** a new regolibrary release (controls are downloaded at scan time).
-- **Fix:** `--controls-version v2.0.38`; bump it in its own PR.
+- **Fix:** `--controls-version v2.0.39`; bump it in its own PR.
 
 ### Helm chart scan shows few or no resources
-- **Evidence:** `Failed to build chart dependencies` warning in the scan log; subchart workloads missing from the report.
-- **Cause:** Kubescape's own dependency build failed (unreachable or unregistered repository, private credentials) and it carried on with the parent chart only.
-- **Fix:** build dependencies before scanning and fail on errors: `helm repo add` each `https://` repository from `Chart.yaml` (a fresh Helm config with a `Chart.lock` otherwise fails with `no repository definition`), then `helm dependency build <chart>`; set `--kube-version` when templates branch on it.
+- **Evidence:** `Helm dependencies are missing from charts/; scanning only vendored content` warning in the scan log; subchart workloads missing from the report.
+- **Cause:** the chart declares dependencies that are not vendored under `charts/`. Kubescape does not build them (since v4.0.17) and scans the parent chart only. v4.0.16 and older tried the build and warned `Failed to build chart dependencies` when it failed.
+- **Fix:** after the user's yes, build dependencies before scanning and fail on errors: `helm repo add` each `https://` repository from `Chart.yaml` (a fresh Helm config with a `Chart.lock` otherwise fails with `no repository definition`), then `helm dependency build <chart>`; set `--kube-version` when templates branch on it.
 
 ### CIS cluster scan skips about 40% of controls
 - **Evidence:** `skipped` with `missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo` (or `ControlPlaneInfo`, `CNIInfo`, `KubeProxyInfo`).
@@ -426,7 +402,7 @@ Air-gapped runners: `kubescape download artifacts --output .kubescape/artifacts`
 
 ---
 
-## Where the official docs and the v4.0.16 source disagree
+## Where the official docs and the v4.0.21 source disagree
 
 | Docs say | Source and measurement say |
 |---|---|

@@ -1,6 +1,6 @@
 ---
 name: github-actions
-description: Design, review, secure, and debug GitHub Actions workflows — reusable workflows, OIDC federation, SHA pinning, token scoping, promotion orchestration, and CI failure diagnosis.
+description: "Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions. Use when writing or fixing a file in .github/workflows, a CI job fails, you see Resource not accessible by integration, or OIDC login is rejected. Not for a zizmor audit: use zizmor for that."
 argument-hint: "[design|security|review|debug] [workflow file path or description]"
 title: "GitHub Actions Command"
 sidebar_label: "github-actions"
@@ -10,6 +10,10 @@ custom_edit_url: null
 # GitHub Actions Command
 
 Structured guidance for designing, hardening, reviewing, and debugging GitHub Actions workflows.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -95,7 +99,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           token: ${{ secrets.token }}
 ```
@@ -112,7 +116,7 @@ promote:
   permissions:
     contents: write
   steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
     - name: Update image tag
       env:
         NEW_TAG: ${{ needs.build.outputs.image_tag }}
@@ -128,7 +132,8 @@ promote:
 **Handoffs:**
 - Extracting repeated steps → `/platform-skills:composite-actions`
 - Terraform plan/apply in the workflow → `/platform-skills:terraform`
-- GitOps reconciler that picks up the promotion commit → `/platform-skills:gitops`
+- GitOps reconciler that picks up the promotion commit → `/platform-skills:fluxcd` (Flux) or `/platform-skills:argocd` (Argo CD); a reconcile or sync that keeps failing → `/platform-skills:gitops`
+- Keyless Google Cloud access from a workflow (Workload Identity Federation) → `/platform-skills:gcp`
 
 ---
 
@@ -148,7 +153,7 @@ permissions:
   contents: read
 
 steps:
-  - uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b  # v6.2.1
+  - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
     with:
       role-to-assume: arn:aws:iam::123456789012:role/github-actions-deploy
       aws-region: eu-north-1
@@ -174,28 +179,45 @@ permissions:
   contents: read
 
 steps:
-  - uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43  # v3.0.0
+  - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
     with:
       client-id: ${{ secrets.AZURE_CLIENT_ID }}
       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
       subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 ```
 
+### OIDC federation — Google Cloud
+
+```yaml
+permissions:
+  id-token: write    # required for OIDC token request
+  contents: read
+
+steps:
+  - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+    with:
+      project_id: payments-prod
+      workload_identity_provider: projects/123456789012/locations/global/workloadIdentityPools/github/providers/payments-api
+      service_account: gha-deployer@payments-prod.iam.gserviceaccount.com
+```
+
+`workload_identity_provider` is the full provider name: project number, pool and provider. `service_account` is the account the workflow acts as. Checkout must run before `auth`. Scope the trust on the Google side: the provider's attribute condition is the only gate into the pool, and without one any GitHub repository can present a token. The pool, provider and service account binding commands are in `/platform-skills:gcp identity`.
+
 ### SHA pinning checklist
 
 ```bash
-# Resolve a tag to its current commit SHA
-gh api repos/{owner}/{repo}/git/refs/tags/{tag} \
-  --jq '.object.sha'
+# Resolve a tag to its commit SHA. Write the action's owner and repository out:
+# gh api replaces a literal {owner} or {repo} with the current repository.
+gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'
 
-# For actions that use a commit SHA directly (not a tag ref):
-gh api repos/{owner}/{repo}/commits/{tag} --jq '.sha'
+# See which kind of tag it is: "commit" (lightweight) or "tag" (annotated)
+gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '.object.type'
 ```
 
 Add the version as a comment so reviewers can audit without resolving the SHA manually:
 
 ```yaml
-uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 ```
 
 ### Token scoping — minimum permissions per job
@@ -225,8 +247,8 @@ jobs:
 ### Secret hygiene
 
 - Store secrets in GitHub Environments, not at repository level, for deployment secrets
-- Never print secrets: avoid `echo $SECRET` in `run:` steps
-- Mask dynamic secrets: `echo "::add-mask::${DYNAMIC_SECRET}"`
+- Never print a secret in a `run:` step, not even to debug: GitHub masks the exact secret string, but a transformed copy (base64, JSON-escaped, split across lines) prints in clear
+- Mask a value a step generates at runtime (a token returned by an API, for example) with the `::add-mask::` workflow command before anything can print it
 - Rotate long-lived tokens on a schedule; prefer OIDC to eliminate them
 - Audit secret usage: `gh secret list` and `gh secret list --env <env>`
 
@@ -319,14 +341,24 @@ permissions:
 3. Confirm the workflow is running from the branch/environment specified in the condition
 4. For environment-scoped trust: `repo:org/repo:environment:production` — job must use `environment: production`
 
+Work out the `sub` claim from the run's context instead of requesting the OIDC token in a step: a step that fetches the token holds a live credential, and one wrong `echo` puts it in the log.
+
 ```yaml
-# Decode the OIDC token to inspect claims (add a debug step temporarily)
-- name: Inspect OIDC token claims
+# Temporary debug step: prints the inputs to the default sub claim, no token involved
+- name: Show OIDC subject inputs
+  env:
+    REPO: ${{ github.repository }}
+    EVENT: ${{ github.event_name }}
+    REF: ${{ github.ref }}
   run: |
-    TOKEN=$(curl -sSfL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r '.value')
-    echo "${TOKEN}" | cut -d. -f2 | base64 -d 2>/dev/null | jq
+    echo "repo=$REPO event=$EVENT ref=$REF"
+    # Default sub, first match wins:
+    #   job sets environment: <name>  -> repo:<repo>:environment:<name>
+    #   pull_request event            -> repo:<repo>:pull_request
+    #   anything else                 -> repo:<repo>:ref:<ref>
 ```
+
+A repository or organization can replace the default format. Check with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`: `"use_default": false` means the claim is built from `include_claim_keys` instead. Compare the result with the trust policy's `token.actions.githubusercontent.com:sub` condition.
 
 **Expression evaluates to empty**
 
@@ -356,11 +388,22 @@ gh run view <run-id> --log-failed
 
 `actionlint` and `zizmor` do not overlap. `actionlint` answers "is this workflow **valid**" (syntax, expression types, `shellcheck` on `run:`). `zizmor` answers "is this workflow **safe**" (template injection, credential persistence, unpinned `uses:`, over-broad `permissions:`, impostor commits). Run both. For the full audit catalogue, policy file, and CI gate: `/platform-skills:zizmor`.
 
+### Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A job pushes a commit or tag (the promote job) and no `push` workflow starts | Events created with the repository's `GITHUB_TOKEN` do not create workflow runs. Only `workflow_dispatch` and `repository_dispatch` always do, and a pull request it opens or updates gets runs that wait for approval | `gh run list --workflow <workflow>.yml --limit 5` shows no run for the pushed SHA | Push with a GitHub App installation token, or start the next workflow with `workflow_dispatch` |
+| Pull request from a fork: secrets are empty and a write call returns `Resource not accessible by integration`, although `permissions:` grants write | Apart from `GITHUB_TOKEN`, secrets are not passed to a run triggered from a fork, and `permissions:` can add or remove read access for a fork but typically cannot grant write | `github.event.pull_request.head.repo.fork` is `true` for that run | Skip the writing step for forks with that condition. Do not switch to `pull_request_target` and check out the pull request head (Common mistakes) |
+| A required check is green although its job never ran | A skipped job reports its status as Success and does not block the merge, even when it is a required check | `gh run view <run-id> --json jobs` lists the job with conclusion `skipped` | Do not hang a required check on a job whose `if:` can skip it, and do not skip a required workflow with `paths` or `branches` filters: GitHub's documentation says not to |
+| A pull request sits in the merge queue and the merge fails | Required checks run by Actions are not triggered for a merge group unless the workflow also has the `merge_group` trigger, so the required status is never reported | The workflow's `on:` has `pull_request` and no `merge_group` | Add `merge_group:` to `on:` in every workflow that provides a required check |
+| A SHA resolved from a tag is not a commit | For an annotated tag, `git/ref/tags/<tag>` returns the tag object: `.object.type` is `tag`, not `commit`. `azure/login` `v3.1.0` is one | `gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '.object.type'` | Resolve with `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'`, which returns the commit for both kinds of tag |
+| `gh api repos/{owner}/{repo}/...` returns 404, or data for the wrong repository | `gh api` replaces a literal `{owner}`, `{repo}` or `{branch}` with the repository of the current directory, or the one in `GH_REPO`, so an action's tag is looked up in your own repository | `gh api --help` describes the placeholders | Write the action's owner and repository out in full |
+
 ---
 
 ## Common mistakes
 
-- **`pull_request_target` + PR head checkout** — runs with write permissions and access to secrets; combined with checkout of untrusted code this allows secret exfiltration. Never checkout `${{ github.event.pull_request.head.sha }}` in a `pull_request_target` workflow.
+- **`pull_request_target` + PR head checkout** — runs with write permissions and access to secrets; combined with checkout of untrusted code this allows secret exfiltration. Never checkout `${{ github.event.pull_request.head.sha }}` in a `pull_request_target` workflow. `actions/checkout` v7 refuses to check out fork pull request code under `pull_request_target` and `workflow_run` unless the step sets `allow-unsafe-pr-checkout: true`; treat that input as a review finding, not as the fix for the refused checkout.
 - **Mutable action tags** — `@v4` can be rewritten by the action author; a supply chain compromise silently executes attacker code. Always pin to SHA.
 - **Over-scoped `GITHUB_TOKEN`** — default permissions can be broad depending on repo settings. Always set an explicit `permissions:` block.
 - **Forgetting OIDC requires the job's environment to match the trust policy** — if the trust uses `environment:production`, the job must declare `environment: production` or the token request is rejected.

@@ -655,7 +655,7 @@ if command -v shellcheck >/dev/null 2>&1; then
 else
   echo "SKIP: shellcheck not installed"
 fi
-if [ -x /bin/bash ] && /bin/bash --version | head -1 | grep -q 'version 3'; then
+if [ -x /bin/bash ] && grep -q 'version 3' < <(/bin/bash --version | head -1); then
   CURRENT="static"
   if /bin/bash -n "$DIR/scripts/learnings.sh" 2>/dev/null; then pass; else fail "parses under bash 3.2"; fi
 fi

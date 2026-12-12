@@ -1,6 +1,6 @@
 ---
 name: openshift
-description: OpenShift SCC diagnosis and hardening, Route TLS patterns, OpenShift GitOps app delivery, and cluster upgrade validation.
+description: "Debug OpenShift SCC rejections, set up Route TLS, run OpenShift GitOps and check cluster upgrades. Use when pods fail with unable to validate against any security context constraint, a Route returns 503 or 504, or before an oc adm upgrade. Not for pod crashes: use kubernetes for that."
 argument-hint: "[scc|route|gitops|upgrade|debug] [namespace or manifest path]"
 title: "OpenShift Command"
 sidebar_label: "openshift"
@@ -10,6 +10,10 @@ custom_edit_url: null
 # OpenShift Command
 
 Structured guidance for OpenShift SecurityContextConstraints, Routes, GitOps app delivery, and cluster upgrades.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -107,6 +111,8 @@ volumes:
   - persistentVolumeClaim
 ```
 
+Applying the SCC and granting it change the cluster: show both commands and wait for the user to confirm before running them.
+
 ```bash
 oc apply -f custom-scc.yaml
 
@@ -201,8 +207,9 @@ oc logs -n openshift-ingress \
   -l ingresscontroller.operator.openshift.io/deployment-ingresscontroller=default \
   --tail=100
 
-# Test connectivity from inside the cluster
-oc run curl-test --image=curlimages/curl --restart=Never --rm -it -- \
+# Test connectivity from inside the cluster (throwaway pod, image pinned by digest)
+oc run curl-test --restart=Never --rm -it \
+  --image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c -- \
   curl -v http://<service-name>.<namespace>.svc.cluster.local:<port>
 ```
 
@@ -241,7 +248,7 @@ oc get argocd openshift-gitops -n openshift-gitops
 # List all Applications
 oc get applications -n openshift-gitops
 
-# Force sync
+# Force sync: this changes the cluster. Show the command and run it only after the user says yes, or leave it to the user to run
 oc patch application <app-name> -n openshift-gitops \
   --type merge -p '{"operation":{"sync":{}}}'
 ```
@@ -289,6 +296,8 @@ Wave order convention:
 
 `argocd-application-controller` needs SCC review permissions or resources bound to SCCs show as `Unknown` in sync status:
 
+The grant below changes cluster RBAC: show the command and run it only after the user says yes, or leave it to the user to run.
+
 ```bash
 oc adm policy add-cluster-role-to-user \
   system:openshift:scc-review \
@@ -296,7 +305,7 @@ oc adm policy add-cluster-role-to-user \
   -n openshift-gitops
 ```
 
-**Handoff:** For deeper Argo CD debug and audit → `/platform-skills:gitops`
+**Handoff:** For deeper Argo CD debug → `/platform-skills:argocd debug` (Preview). For a repository audit → `/platform-skills:gitops`
 
 ---
 
@@ -332,6 +341,8 @@ oc get installplan -A | grep Manual
 
 ### Initiate upgrade
 
+The channel patch and `oc adm upgrade` change the cluster and cannot be reverted (see Rollback note): show them with the target version, then stop and wait for the user to confirm before either is run.
+
 ```bash
 # Check available versions on the current channel
 oc get clusterversion version \
@@ -346,6 +357,8 @@ oc adm upgrade --to=4.15.3
 ```
 
 ### Approve pending operator InstallPlans
+
+Approving an InstallPlan starts the operator update: show the command with the plan name and run it only after the user says yes, or leave it to the user to run.
 
 ```bash
 oc patch installplan <install-plan-name> -n <namespace> \
@@ -411,9 +424,24 @@ Always end a debug session with:
 
 ---
 
+## Corner cases
+
+Checked against the OKD 5 documentation (docs.okd.io, latest).
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `oc adm policy who-can use scc <name>` does not list a subject that can use the SCC | It evaluates RBAC bindings only, not the SCC's own `users` and `groups` fields | `oc describe scc <name>` shows the users and groups set directly on the SCC | Read both before deciding who has access |
+| A pod runs under a more privileged SCC than it needs | Admission tries SCCs by priority first, then most restrictive. `anyuid` has priority for cluster administrators | `openshift.io/scc` annotation on the pod (Step 1) | Set `openshift.io/required-scc` in the pod template. The SCC must exist and apply, or admission fails |
+| A change to a default SCC disappears, or platform pods fail after an update | Default SCCs must not be modified; some updates reset them | `oc get scc` | Put the change in a custom SCC (Step 3) |
+| The `warn` and `audit` Pod Security labels on a namespace change by themselves | OpenShift synchronizes them from the service accounts' SCC access. Editing a label by hand stops the sync for that label | `oc get namespace <namespace> -o jsonpath='{.metadata.labels}'` | To own the labels, set `security.openshift.io/scc.podSecurityLabelSync=false` on the namespace (ask first) |
+| The target version is not offered for the update | It is not a recommended update for this cluster | `oc adm upgrade recommend --version <version>` | Pick a recommended version. `--allow-not-recommended` waives known risks and `--force` is heavily discouraged. Rollback to a previous version is not supported |
+| A machine health check reboots worker nodes while the update runs | MachineHealthCheck resources must be paused before an update | `oc get mhc -n openshift-machine-api` | Before updating, with the user's yes: `oc -n openshift-machine-api annotate mhc <mhc_name> cluster.x-k8s.io/paused=""`. Resume with `cluster.x-k8s.io/paused-` |
+
+---
+
 ## Common mistakes
 
-- **Editing upstream manifests for vanilla Kubernetes and deploying to OpenShift** — `runAsRoot`, host paths, and privileged capabilities that work on vanilla clusters are rejected by `restricted-v2` SCC. Validate with `oc adm policy scc-subject-review` before deploying.
+- **Editing upstream manifests for vanilla Kubernetes and deploying to OpenShift** — `runAsUser: 0`, host paths, and privileged capabilities that work on vanilla clusters are rejected by `restricted-v2` SCC. Validate with `oc adm policy scc-subject-review` before deploying.
 - **Using ClusterRoleBinding for app teams** — grants access cluster-wide. App teams need `RoleBinding` scoped to their namespace.
 - **Skipping sync wave ordering** — applying application workloads before operators are ready causes reconciliation errors. Add sync wave annotations to control order.
 - **Upgrading without checking `apirequestcounts`** — removed APIs in the target version will break existing workloads silently at upgrade. Always check before initiating.
@@ -427,7 +455,7 @@ Full guidance: `references/openshift.md`
 
 For standard Kubernetes debug: `/platform-skills:kubernetes`
 
-For Argo CD deep debug: `/platform-skills:gitops`
+For Argo CD deep debug: `/platform-skills:argocd debug` (Preview)
 
 Examples:
-- `examples/openshift/` — Route, SCC, and GitOps baseline patterns
+- `examples/openshift/` — Route and tenant ResourceQuota/LimitRange baseline patterns

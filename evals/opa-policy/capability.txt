@@ -1,1 +1,0 @@
-OPA/Conftest policy implementation: write a Rego deny rule with metadata annotation, import rego.v1, provide a conftest test file, and document CI pipeline integration for blocking wildcard IAM actions in Terraform.

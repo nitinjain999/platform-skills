@@ -88,13 +88,16 @@ runs:
         echo "::endgroup::"
 
     # ── 2. Mask registry password if provided ────────────────────────────────
+    # The runner already masks a value that comes from secrets.*. This also
+    # covers one produced at run time, such as a short-lived registry login
+    # from an earlier step.
     - name: Mask registry credentials
       if: inputs.registry_password != ''
       shell: bash
       env:
-        REGISTRY_PASS: ${{ inputs.registry_password }}
+        MASK_VALUE: ${{ inputs.registry_password }}
       run: |
-        echo "::add-mask::$REGISTRY_PASS"
+        echo "::add-mask::$MASK_VALUE"
 
     # ── 3. Install Trivy ──────────────────────────────────────────────────────
     - name: Install Trivy
@@ -126,18 +129,18 @@ runs:
         SEVERITY: ${{ inputs.severity }}
         IGNORE_UNFIXED: ${{ inputs.ignore_unfixed }}
         OUTPUT_FORMAT: ${{ inputs.output_format }}
-        REGISTRY_USER: ${{ inputs.registry_username }}
-        REGISTRY_PASS: ${{ inputs.registry_password }}
+        # Trivy reads these two variables itself, so the password is never
+        # written on a command line or expanded in this script. As before, a
+        # password is used only when a username comes with it. Trivy offers
+        # them to every registry the scan touches: use an account that can
+        # only pull.
+        TRIVY_USERNAME: ${{ inputs.registry_username }}
+        TRIVY_PASSWORD: ${{ inputs.registry_username != '' && inputs.registry_password || '' }}
       run: |
         echo "::group::Trivy scan"
 
         IGNORE_FLAG=""
         [[ "$IGNORE_UNFIXED" == "true" ]] && IGNORE_FLAG="--ignore-unfixed"
-
-        AUTH_FLAGS=""
-        if [[ -n "$REGISTRY_USER" ]]; then
-          AUTH_FLAGS="--username $REGISTRY_USER --password $REGISTRY_PASS"
-        fi
 
         SARIF_PATH=""
         FORMAT_FLAGS="--format table"
@@ -153,7 +156,6 @@ runs:
           --exit-code 1 \
           $IGNORE_FLAG \
           $FORMAT_FLAGS \
-          $AUTH_FLAGS \
           --no-progress \
           "$SCAN_TARGET" 2>&1 | tee /tmp/trivy-output.txt
         TRIVY_EXIT=$?

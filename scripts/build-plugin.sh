@@ -50,7 +50,7 @@ trap 'rm -rf "$work"' EXIT
 # committed still ships. --cached also lists files deleted from the work tree.
 git ls-files --cached --others --exclude-standard \
   | grep -vE '^plugins/' \
-  | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done \
+  | while IFS= read -r f; do if [ -f "$f" ]; then printf '%s\n' "$f"; fi; done \
   | sort -u > "$work/all"
 
 grep -E '^(skills|references|agents|assets)/' "$work/all" > "$work/ship"

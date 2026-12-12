@@ -71,7 +71,7 @@ excl="$(grep -o -- '--exclude-resources [^ ]*' "$DIR/restore-drill.sh" || true)"
 excl="${excl#--exclude-resources }"
 missing=""
 for r in httproutes.gateway.networking.k8s.io ingresses.networking.k8s.io services networkpolicies.networking.k8s.io; do
-  printf '%s\n' "$excl" | tr ',' '\n' | grep -qx "$r" || missing="$missing $r"
+  grep -qx "$r" < <(printf '%s\n' "$excl" | tr ',' '\n') || missing="$missing $r"
 done
 if [ -z "$missing" ]; then
   pass "restore-drill.sh excludes HTTPRoutes, Ingresses, Services and NetworkPolicies from the Velero restore"

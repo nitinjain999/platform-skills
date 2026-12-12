@@ -41,10 +41,10 @@ else
   fail "agents/openai.yaml should allow implicit invocation"
 fi
 
-if grep -q "agents/openai.yaml" README.md INSTALLATION.md 2>/dev/null; then
-  pass "README/INSTALLATION document Codex agents/openai.yaml metadata"
+if grep -q "agents/openai.yaml" INSTALLATION.md 2>/dev/null; then
+  pass "INSTALLATION.md documents Codex agents/openai.yaml metadata"
 else
-  fail "README or INSTALLATION should document agents/openai.yaml for Codex"
+  fail "INSTALLATION.md should document agents/openai.yaml for Codex"
 fi
 
 echo ""
@@ -100,16 +100,10 @@ else
   fail "README command badge should use Commands-${COMMAND_COUNT}"
 fi
 
-if grep -q " ${COMMAND_COUNT} command workflows" EDITOR_INTEGRATIONS.md 2>/dev/null; then
-  pass "EDITOR_INTEGRATIONS.md command workflow count matches ${COMMAND_COUNT}"
+if grep -q " ${COMMAND_COUNT} command workflows" INSTALLATION.md 2>/dev/null; then
+  pass "INSTALLATION.md command workflow count matches ${COMMAND_COUNT}"
 else
-  fail "EDITOR_INTEGRATIONS.md command workflow count should be ${COMMAND_COUNT}"
-fi
-
-if grep -q "All ${COMMAND_COUNT} command workflows" GETTING_STARTED.md 2>/dev/null; then
-  pass "GETTING_STARTED.md command workflow count matches ${COMMAND_COUNT}"
-else
-  fail "GETTING_STARTED.md command workflow count should be ${COMMAND_COUNT}"
+  fail "INSTALLATION.md command workflow count should be ${COMMAND_COUNT}"
 fi
 
 if grep -q "${COMMAND_COUNT} slash-command workflows" .claude-plugin/marketplace.json 2>/dev/null; then
@@ -117,6 +111,64 @@ if grep -q "${COMMAND_COUNT} slash-command workflows" .claude-plugin/marketplace
 else
   fail "marketplace.json command workflow count should be ${COMMAND_COUNT}"
 fi
+
+echo ""
+echo "=== INSTALLATION.md is the one install page ==="
+
+# QUICKSTART.md, GETTING_STARTED.md and EDITOR_INTEGRATIONS.md were merged into
+# INSTALLATION.md in 2.0.0. A copy that comes back drifts from it.
+for merged in QUICKSTART.md GETTING_STARTED.md EDITOR_INTEGRATIONS.md; do
+  if [ -e "$merged" ]; then
+    fail "$merged exists again; its content belongs in INSTALLATION.md"
+  else
+    pass "$merged stays merged into INSTALLATION.md"
+  fi
+  if grep -q "$merged" INSTALLATION.md 2>/dev/null; then
+    fail "INSTALLATION.md links to the removed $merged"
+  fi
+done
+
+for heading in "## Claude Code" "## GitHub Copilot" "### VS Code" "### Copilot CLI" \
+               "### Copilot cloud agent" "## Cursor" "## Codex" "## Claude plugin directory"; do
+  if grep -qxF "$heading" INSTALLATION.md 2>/dev/null; then
+    pass "INSTALLATION.md has the section '$heading'"
+  else
+    fail "INSTALLATION.md is missing the section '$heading'"
+  fi
+done
+
+# Every flag the page tells a reader to pass must be one install.sh accepts.
+for flag in $(grep -oE 'install\.sh( --[a-z-]+( [^ `-][^ `]*)?)+' INSTALLATION.md | grep -oE -- '--[a-z-]+' | sort -u); do
+  if grep -qE "^[[:space:]]+${flag}(\)|\|)" install.sh; then
+    pass "install.sh accepts ${flag}"
+  else
+    fail "INSTALLATION.md documents install.sh ${flag}, which install.sh does not accept"
+  fi
+done
+
+# The directory section names the plugins and skills that are actually built.
+if [ -f scripts/directory-plugins.json ]; then
+  while IFS=$'\t' read -r plugin skill; do
+    row="$(grep -F "| \`${plugin}\` |" INSTALLATION.md || true)"
+    if [ -z "$row" ]; then
+      fail "INSTALLATION.md does not list the directory plugin ${plugin}"
+    elif ! grep -qF "\`${skill}\`" <<<"$row"; then
+      fail "INSTALLATION.md lists ${plugin} without its skill ${skill}"
+    fi
+  done < <(jq -r '.plugins[] | .name as $p | .skills[] | [$p, .] | @tsv' scripts/directory-plugins.json)
+  pass "INSTALLATION.md directory table was checked against scripts/directory-plugins.json"
+fi
+
+# Every domain skill is named somewhere on the page, so a new one is not left out.
+for skill_dir in skills/*/; do
+  skill="$(basename "$skill_dir")"
+  [ "$skill" = "platform-skills" ] && continue
+  [ -f "$skill_dir/SKILL.md" ] || continue
+  if ! grep -qF "\`${skill}\`" INSTALLATION.md; then
+    fail "INSTALLATION.md does not mention the skill ${skill}"
+  fi
+done
+pass "INSTALLATION.md skill names were checked against skills/"
 
 echo ""
 

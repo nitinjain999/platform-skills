@@ -1,6 +1,6 @@
 ---
 name: composite-actions
-description: Generate, review, secure, and test composite GitHub Actions following best practices — full repo scaffold, interview-driven generation, PR creation on existing repos, SHA pinning, secrets-as-inputs, job summaries, and actionlint validation.
+description: "Generate, review, harden, test and publish composite GitHub Actions. Use when writing or reviewing an action.yml, turning repeated workflow steps into a shared action, testing an action locally with act, or listing one on the Marketplace. Not for whole workflows: use github-actions for that."
 argument-hint: "[generate|review|secure|test] [action.yml path or description]"
 title: "Composite Actions Command"
 sidebar_label: "composite-actions"
@@ -10,6 +10,10 @@ custom_edit_url: null
 # Composite Actions Command
 
 Generate production-ready composite GitHub Actions or audit existing ones against best practices.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -26,7 +30,7 @@ Generate production-ready composite GitHub Actions or audit existing ones agains
 
 **Triggers:** generate, create, new action, scaffold, write action, build action
 
-Run a guided interview, then generate a complete, production-ready composite action with all supporting files. If the target repo already exists, open a PR.
+Run a guided interview, then generate a complete, production-ready composite action with all supporting files. If the target repo already exists, offer to open a PR.
 
 ### Interview — ask these questions in order
 
@@ -44,14 +48,14 @@ Derive the action name from the description (kebab-case, under 30 chars). Confir
 If **existing repo**: ask for `owner/repo`. Verify it exists with `gh repo view owner/repo`. Then ask:
 > Which subdirectory? (default: `.github/actions/<action-name>`)
 
-If the repo exists and is accessible, the action will be created on a branch and a PR will be opened automatically.
+If the repo exists and is accessible, the action is created on a branch in the user's own checkout; the commit, the push and the PR are each asked first (see PR creation).
 
 **Step 3 — Pinning strategy**
 > How should external actions be pinned?
 > 1. **SHA pinning** *(recommended — supply chain secure, immutable)*
 > 2. **Semver floating tag** *(e.g. `@v4` — easier to maintain, lower security)*
 
-Resolve SHAs for all external actions used via `gh api repos/{owner}/{repo}/git/refs/tags/{tag}` if SHA pinning is chosen.
+Resolve SHAs for all external actions used via `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'` if SHA pinning is chosen. Write the action's owner and repository out: `gh api` replaces a literal `{owner}` or `{repo}` with the current repository. This route returns the commit for annotated tags too.
 
 **Step 4 — Inputs**
 > What inputs does this action need? For each input, collect:
@@ -242,23 +246,26 @@ A test workflow that:
 
 ### PR creation (existing repo)
 
-After generating all files:
+Do not clone anything. Ask the user for the path of their own checkout of the target repository and work there (`<checkout>` below). If they have none, stop and ask them to clone it themselves and give the path.
+
+Ask before each step that changes the repository, and stop at the first no:
+
+1. Before the branch and files: show the branch name and the file list.
+2. Before the commit: show the full content of every generated file (or `git -C <checkout> diff --staged` after the add) and the commit message.
+3. Before the push and the `gh pr create`: show the branch name and the PR title and body. On a no, stop after the commit and say the branch is in `<checkout>`.
 
 ```bash
-# Clone the target repo
-gh repo clone owner/repo /tmp/action-scaffold
-
-# Create feature branch
-git -C /tmp/action-scaffold checkout -b feat/add-<action-name>-composite-action
+# Create feature branch in the user's own checkout (after question 1)
+git -C <checkout> checkout -b feat/add-<action-name>-composite-action
 
 # Write all generated files into the appropriate subdirectory
 
-# Commit
-git -C /tmp/action-scaffold add .github/actions/<name>/
-git -C /tmp/action-scaffold commit -m "feat(actions): add <action-name> composite action"
+# Commit (after question 2)
+git -C <checkout> add .github/actions/<name>/
+git -C <checkout> commit -m "feat(actions): add <action-name> composite action"
 
-# Push
-git -C /tmp/action-scaffold push -u origin feat/add-<action-name>-composite-action
+# Push (after question 3)
+git -C <checkout> push -u origin feat/add-<action-name>-composite-action
 
 # Open PR
 gh pr create \
@@ -423,11 +430,12 @@ Also output:
 act -W .github/workflows/test-<action-name>.yml \
     -P ubuntu-latest=catthehacker/ubuntu:act-22.04
 
-# With secrets
+# With secrets: give names only. act uses a variable of that name if your shell
+# has one, and otherwise asks at a prompt; values never go on the command line
 act -W .github/workflows/test-<action-name>.yml \
     -P ubuntu-latest=catthehacker/ubuntu:act-22.04 \
-    --secret SLACK_WEBHOOK_URL=https://hooks.slack.com/test \
-    --secret KUBECONFIG=<base64-encoded>
+    -s SLACK_WEBHOOK_URL \
+    -s KUBECONFIG
 
 # Dry run
 act -W .github/workflows/test-<action-name>.yml --dry-run
@@ -520,16 +528,22 @@ Valid colors: `white`, `yellow`, `blue`, `green`, `orange`, `red`, `purple`, `gr
 
 ### Step 3 — Release checklist
 
+Print these commands for the user to run in their own terminal, from their checkout; do not run them. Moving a published major tag by force changes the code every consumer pinned to `@v1` runs on its next workflow run, so that step stays the maintainer's own action.
+
 ```bash
+# Run in your own terminal.
 # Tag the release
 git tag v1.0.0
 git push origin v1.0.0
 
-# Create floating major tag
+# Move the floating major tag (force push: every @v1 consumer picks this up)
 git tag -f v1
 git push origin v1 --force
+```
 
-# Verify release workflow ran (action.yml check + SHA pinning check)
+Once the user has pushed, you may check that the release workflow ran (action.yml check and SHA pinning check); this only reads:
+
+```bash
 gh run list --workflow release.yml --limit 5
 ```
 
@@ -554,6 +568,18 @@ Next steps:
 - Set up dependabot to auto-update your own pinned SHA when you release new versions
 - Watch for usage feedback in the Discussions tab
 ```
+
+---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The action runs with an empty value although the input has `required: true` | An action using `required: true` does not automatically return an error when the input is not specified | Call the action without the input in the test workflow | Validate inputs in the first step and fail there, as the `generate` and `secure` modes do |
+| A script reads `$INPUT_NAME` and gets nothing | A composite action does not automatically get the `INPUT_<VARIABLE_NAME>` environment variables that other action types get | Print the variable in a test run | Map each input through the step's `env:` from the `inputs` context |
+| `uses: ./.github/actions/helper` inside the action is not found, or loads the caller's copy | `./` resolves against the runner's checked-out workspace, not the action's own repository, and needs a checkout first | The step fails in a caller that has no checkout, or that has a different file at that path | Use `uses: $/.github/actions/helper`: it resolves to the action's own repository at the running commit, needs no checkout and takes no `@ref`. It is not available on GitHub Enterprise Server; there use `owner/repo/path@<sha>`. zizmor's `self-repository` audit (v1.30.0+) flags the `./` form |
+| `run: $GITHUB_ACTION_PATH/script.sh` fails because the script is not executable | The executable bit has to be committed with the file | `git ls-files -s scripts/script.sh` shows mode `100644` instead of `100755` | `git add --chmod=+x -- scripts/script.sh`, then commit |
+| A variable set with `env:` on one step is missing in a later step or in the calling job | A step's `env:` applies to that step only | Print the variable in the later step | Write `echo "NAME=value" >> "$GITHUB_ENV"` in the composite step to change the job's environment |
 
 ---
 

@@ -28,7 +28,7 @@ These two patterns address those failure modes at the source.
 
 ### Directory layout
 
-Bootstrap with `/platform-skills:self-improve init global` (cross-project) or `/platform-skills:self-improve init local` (project-scoped), or copy from `examples/agent-self-improve/`:
+Bootstrap with `/platform-skills:self-improve init global` (cross-project) or `/platform-skills:self-improve init local` (project-scoped), or copy from `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/` (see "Where the scripts come from" in `skills/self-improve/SKILL.md` for how `$PLATFORM_SKILLS_HOME` is set):
 
 ```
 .learnings/
@@ -62,7 +62,7 @@ The `init` mode asks which scope to use before creating anything:
 
 1. `~/.claude/.learnings/` exists → global setup detected, use `~/.claude/`
 2. `.learnings/` exists in `$PWD` → project setup detected, use `.`
-3. Neither exists → default to `~/.claude/` and auto-create
+3. Neither exists → no workspace: say so, ask whether to run `init global` or `init local`, and create nothing until the user answers
 
 **Promotion targets are always project-local** regardless of scope. `CLAUDE.md`, `AGENTS.md`, and `.github/copilot-instructions.md` live in the project repo — only the capture files (`.learnings/`, `memory/`) follow `LEARNINGS_BASE`.
 
@@ -181,7 +181,7 @@ The command runs `bash ~/.claude/scripts/learnings.sh <subcommand>` instead of p
 
 Exit codes: 0 ok, 1 lint errors, 2 usage or no workspace, 3 workspace busy (another session holds the lock; retry), 4 refused.
 
-Install: `cp examples/agent-self-improve/scripts/learnings.sh ~/.claude/scripts/ && chmod +x ~/.claude/scripts/learnings.sh`
+Install: `mkdir -p ~/.claude/scripts && cp "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/scripts/learnings.sh" ~/.claude/scripts/ && chmod +x ~/.claude/scripts/learnings.sh`
 
 **Trusting a recalled lesson.** A result flagged `STALE` hasn't been verified within its source's window. One flagged `verify before use` came from an inference or has no source at all. Treat both as leads, not facts: check the current state first, then update `Verified` if the lesson still holds, or revoke it. Prefer verified current state over remembered assumptions every time.
 
@@ -488,20 +488,20 @@ Add to `~/.claude/settings.json`:
 }
 ```
 
-`"timeout": 10` on `SessionEnd` is not optional in practice: all `SessionEnd` hooks share a 1.5-second budget by default, and the error drain plus daily-note write can exceed it. `"async": true` on `PostToolUseFailure` keeps the capture off the critical path of a tool call.
+`"timeout": 10` on `SessionEnd` is not optional in practice: all `SessionEnd` hooks share a 1.5-second budget by default, and the error drain plus daily-note write can exceed it. A `timeout` in a settings file raises that budget to match, up to 60 seconds. A `timeout` on a plugin-provided hook does not, so with the `platform-guardrails` wiring the drain has the default 1.5 seconds unless the user starts Claude Code with a larger budget themselves, for example `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=10000 claude` (milliseconds; before Claude Code v2.1.268 the variable raised only the overall budget, not the per-hook limit). `"async": true` on `PostToolUseFailure` keeps the capture off the critical path of a tool call.
 
 `PreCompact` is the safety net for `SessionEnd` never running. A session killed outright, or one whose window is closed, leaves `.pending-errors.log` undrained indefinitely; a long session compacts several times, so the drain becomes recurring rather than once-at-the-end. It takes no `matcher` — the event carries a `trigger` field (`manual` or `auto`) rather than a tool name. It must also never fail: `PreCompact` is one of the events where exit 2 aborts the operation, and a hook that stopped compaction would strand the session with a full context window.
 
 Copy the script:
 ```sh
 mkdir -p ~/.claude/scripts
-cp examples/agent-self-improve/scripts/self-improve-hook.sh ~/.claude/scripts/
+cp "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/scripts/self-improve-hook.sh" ~/.claude/scripts/
 chmod +x ~/.claude/scripts/self-improve-hook.sh
 ```
 
 ### Hook setup — Windows native (PowerShell)
 
-Add to `C:\Users\<you>\.claude\settings.json` (see `examples/agent-self-improve/settings-windows.json.example`):
+Add to `C:\Users\<you>\.claude\settings.json` (see `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/settings-windows.json.example`), and copy `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/scripts/self-improve-hook.ps1` to `C:\Users\<you>\.claude\scripts\`:
 
 ```json
 {
@@ -541,7 +541,7 @@ Replace `C:\Users\alex` with your own profile directory. The path is written out
 
 `-NoProfile` matters beyond speed: a user profile that writes to stdout would otherwise corrupt the `SessionStart` banner, since that hook's stdout becomes context.
 
-If PowerShell blocks script execution, allow local scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+If PowerShell's execution policy blocks the hook script, the hook does not run. That policy is the user's own setting to change: do not change it for them. Microsoft describes the policies and their scopes in [about_Execution_Policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies).
 
 ---
 
@@ -558,18 +558,19 @@ Two explicit subcommands — no interactive prompt needed:
 
 `init` without an argument asks you to choose and then proceeds as one of the above.
 
-Or copy from `examples/agent-self-improve/` (macOS/Linux/WSL):
+Or copy from `$PLATFORM_SKILLS_HOME/examples/agent-self-improve/` (macOS/Linux/WSL):
 
 ```bash
-cp -r examples/agent-self-improve/.learnings ~/.claude/
-cp -r examples/agent-self-improve/memory ~/.claude/
+cp -r "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/.learnings" ~/.claude/
+cp -r "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/memory" ~/.claude/
 ```
 
 Windows native (PowerShell):
 
 ```powershell
-Copy-Item -Recurse examples\agent-self-improve\.learnings "$env:USERPROFILE\.claude\"
-Copy-Item -Recurse examples\agent-self-improve\memory "$env:USERPROFILE\.claude\"
+$PLATFORM_SKILLS_HOME = 'C:\src\platform-skills'   # the path chosen in "Where the scripts come from"
+Copy-Item -Recurse "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/.learnings" "$env:USERPROFILE\.claude\"
+Copy-Item -Recurse "$PLATFORM_SKILLS_HOME/examples/agent-self-improve/memory" "$env:USERPROFILE\.claude\"
 ```
 
 ### Per-session workflow

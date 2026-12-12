@@ -144,7 +144,7 @@ jobs:
           # Update kustomization with new image
           cd apps/staging
           kustomize edit set image \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${NEW_TAG}
+            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${NEW_TAG}"
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

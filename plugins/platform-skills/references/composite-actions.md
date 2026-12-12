@@ -76,7 +76,7 @@ No extra token needed. The default `GITHUB_TOKEN` has read access to its own rep
 
 ### Pattern 2 — private cross-repo action via GitHub App (recommended)
 
-Create a GitHub App with `Contents: Read` on the actions repo. Install it on the org or the target repo.
+Create a GitHub App with `Contents: Read` on the actions repo. Install it on the org or the target repo. Store the App's Client ID as a repository or organization variable and its private key as a secret.
 
 ```yaml
 jobs:
@@ -86,11 +86,12 @@ jobs:
       # 1. Generate a short-lived installation token for the actions repo
       - name: Get GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
-          app-id: ${{ vars.ACTIONS_APP_ID }}
+          client-id: ${{ vars.ACTIONS_APP_CLIENT_ID }}   # replaces the deprecated app-id input
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
           repositories: actions   # the repo containing the composite action
+          permission-contents: read   # without it the token gets every permission the installation has
 
       # 2. Check out the actions repo so the runner can find action.yml
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
@@ -200,8 +201,10 @@ Actions have vastly different release cadences → per-action repos
 
 ### Floating tag strategy (applies to both)
 
+The skill prints these commands for the maintainer to run in their own terminal and does not run them: a force push of `v1` changes the code every `@v1` consumer runs.
+
 ```bash
-# On release of v1.2.3:
+# Run in your own terminal. On release of v1.2.3:
 git tag v1.2.3
 git tag -f v1             # update floating major tag
 git push origin v1.2.3
@@ -304,7 +307,7 @@ runs:
 
     - name: Setup Node.js
       id: setup
-      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: ${{ inputs.node_version }}
 
@@ -565,7 +568,7 @@ After OIDC credentials are configured, the runner needs a kubeconfig that points
 
 ```yaml
 - name: Configure AWS credentials via OIDC
-  uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7  # v6.0.0
+  uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
   with:
     role-to-assume: ${{ vars.AWS_ROLE_ARN }}
     aws-region: us-east-1
@@ -600,18 +603,16 @@ subjects:
 
 ```yaml
 - name: Azure login via OIDC
-  uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43  # v3.0.0
+  uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
   with:
     client-id: ${{ vars.AZURE_CLIENT_ID }}
     tenant-id: ${{ vars.AZURE_TENANT_ID }}
     subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-- name: Install kubelogin
-  shell: bash
-  timeout-minutes: 3
-  run: |
-    az aks install-cli --only-show-errors \
-      --kubelogin-install-location /usr/local/bin/kubelogin
+- name: Set up kubelogin
+  uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29  # v1.3
+  with:
+    kubelogin-version: 'v0.2.22'   # pin it; 'latest' also needs GITHUB_TOKEN to look up releases
 
 - name: Get AKS credentials
   shell: bash
@@ -620,12 +621,14 @@ subjects:
       --resource-group my-rg \
       --name my-cluster \
       --overwrite-existing
-    kubelogin convert-kubeconfig -l workloadidentity
+    kubelogin convert-kubeconfig -l azurecli
 ```
 
-**Why kubelogin is required:** AKS clusters with Azure AD / Entra ID integration generate a kubeconfig that uses `kubelogin` as an exec credential plugin in `devicelogin` mode — which opens a browser and hangs in CI. `kubelogin convert-kubeconfig -l workloadidentity` rewrites the exec plugin to use the ambient workload identity tokens already present after `azure/login`. Skip this step and every `kubectl` command hangs indefinitely.
+**Why kubelogin is required:** AKS clusters with Azure AD / Entra ID integration generate a kubeconfig that uses `kubelogin` as an exec credential plugin in `devicelogin` mode — which opens a browser and hangs in CI. `kubelogin convert-kubeconfig -l azurecli` rewrites the exec plugin to get its token from the Azure CLI session that `azure/login` opened with OIDC; kubelogin caches nothing itself in this mode. Skip this step and every `kubectl` command hangs indefinitely. This mode works only with AKS-managed Entra ID integration.
 
-`az aks install-cli --kubelogin-install-location /usr/local/bin/kubelogin` installs only kubelogin, leaving the runner's kubectl version unaffected. If kubelogin is already present, the command is idempotent.
+Don't use `-l workloadidentity` here. That mode reads `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_FEDERATED_TOKEN_FILE` and `AZURE_AUTHORITY_HOST` from the environment, and `azure/login` sets none of them: it passes the OIDC token straight to `az login --federated-token`. See the kubelogin docs for the [Azure CLI](https://azure.github.io/kubelogin/concepts/login-modes/azurecli.html) and [workload identity](https://azure.github.io/kubelogin/concepts/login-modes/workloadidentity.html) login modes.
+
+`azure/use-kubelogin` puts the pinned kubelogin release on the PATH and leaves the runner's kubectl alone. Pinning both the action SHA and `kubelogin-version` means no step downloads whatever is newest at run time.
 
 **Grant the service principal cluster access:**
 
@@ -696,8 +699,8 @@ resource "google_service_account_iam_member" "wif_binding" {
 | | EKS | AKS | GKE |
 |---|---|---|---|
 | Kubeconfig command | `aws eks update-kubeconfig` | `az aks get-credentials` | `get-gke-credentials` action |
-| Extra tool needed | None | `kubelogin` (scoped install via `az aks install-cli`) | `gke-gcloud-auth-plugin` (action installs it) |
-| Non-interactive quirk | None | Must run `kubelogin convert-kubeconfig -l workloadidentity` | None |
+| Extra tool needed | None | `kubelogin` (pinned via `azure/use-kubelogin`) | `gke-gcloud-auth-plugin` (action installs it) |
+| Non-interactive quirk | None | Must run `kubelogin convert-kubeconfig -l azurecli` | None |
 | OIDC trust setup | IAM role trust policy | App registration federated credential | WIF pool + provider + SA IAM binding |
 | Kubernetes RBAC subject | IAM role ARN | AAD group or SP object ID | Service account email |
 
@@ -843,14 +846,27 @@ inputs:
 
 ### 5. Mask secrets and runtime-generated tokens immediately
 
+Prefer an action that mints the credential and registers it as a secret itself. `actions/create-github-app-token` and `aws-actions/configure-aws-credentials` both do, so their outputs print as `***` in every later step and no `run:` step handles the value:
+
 ```yaml
-- name: Retrieve ephemeral token
-  id: token
+- name: Get GitHub App token
+  id: app-token
+  uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+  with:
+    client-id: ${{ vars.ACTIONS_APP_CLIENT_ID }}
+    private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
+```
+
+A sensitive value a step generates itself, such as a password for a throwaway test database, gets the mask on the next line, before anything can print it:
+
+```yaml
+- name: Generate a test database password
+  id: testdb
   shell: bash
   run: |
-    TOKEN=$(curl -s https://auth.example.com/token | jq -r '.access_token')
-    echo "::add-mask::$TOKEN"
-    echo "value=$TOKEN" >> "$GITHUB_OUTPUT"
+    generated="$(openssl rand -hex 24)"
+    echo "::add-mask::${generated}"
+    echo "password=${generated}" >> "$GITHUB_OUTPUT"
 ```
 
 ### 6. Use `${{ github.action_path }}` — never relative paths
@@ -1192,16 +1208,10 @@ Composite actions run on the caller's runner. Handle Linux, macOS, and Windows d
       echo "EXT=" >> "$GITHUB_ENV"
     fi
 
-- name: Install tool
+- name: Run the platform's binary
   shell: bash
   run: |
-    if [[ "${{ runner.os }}" == "macOS" ]]; then
-      brew install mytool
-    elif [[ "${{ runner.os }}" == "Linux" ]]; then
-      sudo apt-get install -y mytool
-    else
-      choco install mytool
-    fi
+    "$TOOL_PATH/mytool$EXT" --version
 
 # Windows steps use pwsh, not bash
 - name: Windows-only step
@@ -1209,6 +1219,8 @@ Composite actions run on the caller's runner. Handle Linux, macOS, and Windows d
   shell: pwsh
   run: Write-Host "Running on Windows"
 ```
+
+Get tools onto the runner with a SHA-pinned setup action, or a runner image that already carries them; list them under runner requirements in the README with a link to each tool's install docs. Don't download and run an installer in a step.
 
 ### Path separators
 
@@ -1354,16 +1366,20 @@ jobs:
 
 ### Local testing with `act`
 
+Install act from its [official installation guide](https://nektosact.com/installation/index.html), then run these in your own terminal: they pull a third-party image and can read a secret from your shell, so the skill never runs act.
+
 ```bash
-brew install act
+# Run in your own terminal; the skill never runs act.
+act --version
 
 # Run with a full Ubuntu image
 act -P ubuntu-latest=catthehacker/ubuntu:act-22.04 \
     -W .github/workflows/test-action.yml
 
-# With secrets
+# With secrets: give the name only. act uses a variable of that name if your shell
+# has one, and otherwise asks at a prompt; either way the value stays out of shell history
 act -W .github/workflows/test-action.yml \
-    --secret SLACK_WEBHOOK_URL=https://hooks.slack.com/...
+    -s SLACK_WEBHOOK_URL
 ```
 
 ### Static validation
@@ -1575,7 +1591,7 @@ echo "Cleaning up ${STATE_KUBECONFIG_PATH}"
 rm -f "${STATE_KUBECONFIG_PATH}"
 ```
 
-**For pure composite actions:** use `if: always()` cleanup steps and store the path in `$GITHUB_ENV` so later steps can reference it:
+**For pure composite actions:** use `if: always()` cleanup steps and store the path in `$GITHUB_ENV` so later steps can reference it. The kubeconfig here comes from OIDC credentials set by an earlier `configure-aws-credentials` step, so it holds an exec entry that calls `aws eks get-token` rather than a stored credential, and no secret is decoded on the runner:
 
 ```yaml
 steps:
@@ -1584,12 +1600,15 @@ steps:
     shell: bash
     run: |
       TMPFILE=$(mktemp /tmp/kubeconfig-XXXXXX)
-      echo "$KUBECONFIG_B64" | base64 -d > "$TMPFILE"
+      aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$CLUSTER_REGION" \
+        --kubeconfig "$TMPFILE"
       chmod 600 "$TMPFILE"
       echo "path=$TMPFILE" >> "$GITHUB_OUTPUT"
+      echo "KUBECONFIG=$TMPFILE" >> "$GITHUB_ENV"
       echo "KUBECONFIG_TMPFILE=$TMPFILE" >> "$GITHUB_ENV"
     env:
-      KUBECONFIG_B64: ${{ inputs.kubeconfig }}
+      CLUSTER_NAME: ${{ inputs.cluster_name }}
+      CLUSTER_REGION: ${{ inputs.aws_region }}
 
   # ... main steps ...
 
@@ -1650,7 +1669,7 @@ Composite actions run on whatever runner the caller provides. When that is a sel
 | Assumption | GitHub-hosted | Self-hosted risk | Mitigation |
 |---|---|---|---|
 | `bash` at `/bin/bash` | Always present | May use `sh`, `dash`, or be non-Linux | Declare `shell: bash`; test on runner OS |
-| Tool availability (`curl`, `jq`, `docker`) | Pre-installed on `ubuntu-latest` | Not guaranteed | Install the tool in a step, or document requirement |
+| Tool availability (`curl`, `jq`, `docker`) | Pre-installed on `ubuntu-latest` | Not guaranteed | Use a SHA-pinned setup action, or document the requirement |
 | `$HOME` / `~` paths | Predictable per job | May be shared across jobs if runner is persistent | Use `mktemp` for temp files; clean up with `if: always()` |
 | Clean environment | Fresh VM per job | Persistent runner may have leftover env vars from prior job | Namespace your env vars; don't rely on env state |
 | `$GITHUB_WORKSPACE` | Under `/home/runner/work/` | May be on a different mount | Always use `$GITHUB_WORKSPACE` — never hardcode |
@@ -1685,6 +1704,7 @@ Ephemeral (single-use) runners are the recommended security posture for composit
 **Enforce ephemeral runners via org policy (GitHub Enterprise):**
 
 ```yaml
+# Org admin, in your own terminal. The skill prints this and does not run it.
 # Runner group: require ephemeral
 gh api \
   --method PATCH \
@@ -1800,12 +1820,10 @@ FOO=$(bar); export FOO         # ✅
 git add -- $(cat changed-files.txt)   # intentional word splitting: one path per line
 ```
 
-To run actionlint locally:
+To run actionlint locally, install it from its [official installation guide](https://github.com/rhysd/actionlint/blob/main/docs/install.md), then:
 
 ```bash
-# Install: Homebrew on macOS; elsewhere a pinned release binary from
-# github.com/rhysd/actionlint/releases, verified against its checksums file
-brew install actionlint
+actionlint -version
 
 # Lint all workflows in a repo (shellcheck runs on their run: blocks when installed)
 actionlint .github/workflows/*.yml
@@ -1868,9 +1886,10 @@ gh api repos/{owner}/{repo}/git/refs/tags/v1.2.0 | jq .object.sha
 # Both should return the same SHA after a successful release
 ```
 
-**Fix manually:**
+**Fix manually** (print for the maintainer's own terminal; do not run it: the force push moves `v1` for every consumer):
 
 ```bash
+# Run in your own terminal.
 git fetch --tags
 git tag -f v1 v1.2.0
 git push origin v1 --force

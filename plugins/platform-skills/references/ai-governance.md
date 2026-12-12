@@ -22,8 +22,8 @@ require_disclosure: true  # CI-mode only; checks the commit range for an AI-attr
 
 | Tier | Hook behavior | CI behavior | Audit outcome recorded |
 |------|---------------|-------------|------------------------|
-| `audit` | allows, logs | passes, logs | `would_deny` |
-| `warn` | allows, logs | passes, logs, **posts a PR comment** | `would_deny_warn` |
+| `audit` | lets the call through (no output, exit 0), logs | passes (no output, exit 0), logs | `would_deny` |
+| `warn` | lets the call through (no output, exit 0), logs | passes (no output, exit 0), logs, **posts a PR comment** | `would_deny_warn` |
 | `block` | denies (exit 2) | fails the check (exit 2) | `deny` |
 
 `warn` is a distinct outcome in the log, not a synonym for `audit`. The PR comment is not produced by the evaluator — the evaluator only records `would_deny_warn` lines. `examples/ai-governance/ai-governance-check.yml` reads those lines out of the audit log and posts them with `gh pr comment --edit-last --create-if-none`, which is why the comment behavior lives in the workflow and needs `pull-requests: write` on that job. A hook running in a local session has no PR to comment on, so under `warn` the hook behaves exactly like `audit`; that is a property of where the hook runs, not a gap.
@@ -36,9 +36,17 @@ The asset list is hardcoded in `evaluate.sh` (`GOVERNANCE_ASSETS`), not read fro
 
 ## Hook protocol — verified against vendor docs, 2026-08-30
 
-**Copilot** (`docs.github.com/en/copilot/reference/hooks-reference`): stdin carries `toolName`/`toolArgs`, or the snake_case `tool_name`/`tool_input` pair that Claude Code uses; the evaluator reads either. (Event-name casing is a separate axis from payload-key casing: Copilot registers `preToolUse`, Claude Code registers `PreToolUse`.) Output: top-level `permissionDecision` (`allow`/`deny`/`ask`) and `permissionDecisionReason` (required on deny). `command`-type hooks are fail-closed on crash/non-zero exit; **timeouts are always fail-open** — a stalled hook lets the call proceed.
+**Copilot** (`docs.github.com/en/copilot/reference/hooks-reference`): stdin carries `toolName`/`toolArgs`, or the snake_case `tool_name`/`tool_input` pair that Claude Code uses; the evaluator reads either. (Event-name casing is a separate axis from payload-key casing: Copilot registers `preToolUse`, Claude Code registers `PreToolUse`.) Output: top-level `permissionDecision` and `permissionDecisionReason` (required on deny). Empty output uses the default behavior. `command`-type hooks are fail-closed on crash/non-zero exit; **timeouts are always fail-open** — a stalled hook lets the call proceed.
 
-**Claude Code** (`code.claude.com/docs/en/hooks`): stdin carries `tool_name`/`tool_input`. Output: decision nested under `hookSpecificOutput: {hookEventName, permissionDecision, permissionDecisionReason}`. Exit code 2 always blocks, even overriding a JSON `"allow"`. A valid JSON `deny` body at exit 0 is also honored — the JSON decides, not just the exit code. Exit 1, a crash, a missing executable, malformed JSON, or a timeout all default to **allow**.
+**Claude Code** (`code.claude.com/docs/en/hooks`): stdin carries `tool_name`/`tool_input`. Output: decision nested under `hookSpecificOutput: {hookEventName, permissionDecision, permissionDecisionReason}`. Exit code 2 always blocks, even overriding an explicit allow decision in the JSON. A valid JSON `deny` body at exit 0 is also honored — the JSON decides, not just the exit code. Exit 0 with no output means the hook has no decision to report, and the call continues through the normal permission flow. Exit 1, a crash, a missing executable, malformed JSON, or a timeout are non-blocking errors by default: the call proceeds.
+
+### A pass prints nothing
+
+The evaluator prints a decision only to deny. Every call it lets through prints nothing and exits 0. That covers a call no rule matched, a read of a protected path, and a would-deny under `audit` or `warn`. CI mode does the same on a passing diff, because the merge-time workflow reads only the exit code and the audit log.
+
+An explicit allow decision would be the wrong signal. In Claude Code, an allow from a `PreToolUse` hook skips the user's permission prompt for that call, so a governance gate that approved every call it didn't deny would loosen the user's controls instead of adding to them. Staying silent leaves the decision with the user's own permission rules on both platforms. Re-checked against both vendors' hook references on 2026-12-12. Copilot's "preToolUse decision control" section says empty output uses the default behavior. Claude Code's hooks reference says exit 0 with no output continues through the normal permission flow.
+
+This is pinned by `examples/ai-governance/tests/evaluate_test.sh`, which runs the evaluator end to end for both platforms and fails if it ever contains an explicit allow decision.
 
 Net effect: the two failure surfaces point in opposite directions, deliberately. The **hook transport** (Copilot/Claude Code itself) is fail-open on a timeout or crash — a stalled or dead hook lets the call proceed. The **evaluator**, once it actually runs, is fail-closed on its own dependency/policy failures — a missing `yq` or invalid YAML hits `policy_load_failed` and exits 2, not allow. The merge-time check exists to catch what leaks through the transport's fail-open gap; it is not redundant with the hook.
 
@@ -87,10 +95,9 @@ CI mode has no tool name to inspect and gates on the changed-file list, so every
 
 ```
 {"decision":"deny","rule":"protected_paths","reason":"protected_paths: .github/workflows/** (.github/workflows/release.yml)"}
-{"decision":"allow"}
 ```
 
-Exit codes match the real modes (`0` allow, `2` deny), so it is scriptable. Two properties matter: a platform engineer tuning policy gets the rule that fired rather than a transport format, and repeatedly dry-running a policy does not fill the real audit trail with entries for calls that never happened.
+A call that passes renders the same one-line object with only the `decision` field, set to the word allow, and no `rule` or `reason`. That pass line is a dry-run report for a person, not a hook decision: `--platform=none` is never wired as a hook, and the real modes print nothing on a pass. Exit codes match the real modes (`0` allow, `2` deny), so it is scriptable. Two properties matter: a platform engineer tuning policy gets the rule that fired rather than a transport format, and repeatedly dry-running a policy does not fill the real audit trail with entries for calls that never happened.
 
 `--platform=none` still resolves the enforcement tier. Under `audit` a matching rule renders as `allow`, so testing a rule set in isolation means running `check` against a copy of the policy with `enforcement: block`.
 

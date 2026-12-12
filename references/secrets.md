@@ -48,10 +48,12 @@ Two resources define the integration:
 
 ### ExternalSecret — provider-agnostic structure
 
+All ESO manifests here use `external-secrets.io/v1`, which needs ESO v0.16.0 or later. Current ESO releases (checked at chart 2.15.0) no longer serve `v1beta1`, so move older manifests to `v1`. The fields used below have the same names in both versions.
+
 The `ExternalSecret` structure is the same regardless of provider:
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: database-credentials
@@ -78,7 +80,7 @@ Pick the block that matches your infrastructure. Only the `spec.provider` sectio
 #### AWS Secrets Manager (IRSA)
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -109,7 +111,7 @@ Never use `Resource: "*"`.
 #### Azure Key Vault (Workload Identity)
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -128,7 +130,7 @@ The managed identity needs the `Key Vault Secrets User` role on the Key Vault.
 #### HashiCorp Vault (JWT / Kubernetes auth)
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -152,7 +154,7 @@ spec:
 Use only when workload identity is not available. Store the provider credential in a Kubernetes `Secret` and reference it from the `SecretStore`.
 
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: my-secret-store
@@ -198,7 +200,7 @@ kubectl describe secretstore -n app-team my-secret-store
 |---|---|---|
 | `SecretSyncError: unauthorized` / `AccessDenied` | Identity or credential missing the required permission | Check the provider's access policy; verify the identity annotation on the ServiceAccount |
 | `SecretSyncError: not found` | Secret path wrong or deleted in provider | Verify `remoteRef.key` matches the exact name or path in the backend |
-| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync: `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) -n app-team` |
+| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync (ask before running): `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) --overwrite -n app-team` |
 | `SecretStore` shows `NotReady` | Provider unreachable or authentication misconfigured | Check network connectivity to the provider endpoint; re-validate identity setup |
 | Secret created but pod can't read it | Pod references wrong Secret name or key | Verify `envFrom`/`secretKeyRef` in the pod spec matches `target.name` and `secretKey` in the `ExternalSecret` |
 
@@ -215,6 +217,7 @@ Sealed Secrets works with any GitOps tool (Flux, Argo CD) and any infrastructure
 ### Seal a secret
 
 ```bash
+# Run in your own terminal: the real value must not pass through the conversation.
 # Fetch the cluster public key — run once per cluster or when the key rotates
 kubeseal --fetch-cert \
   --controller-name=sealed-secrets \
@@ -224,7 +227,7 @@ kubeseal --fetch-cert \
 # Create a plain Secret and immediately seal it — never commit the plain Secret
 kubectl create secret generic database-credentials \
   --namespace=app-team \
-  --from-literal=DB_PASSWORD=supersecret \
+  --from-literal=DB_PASSWORD=YOUR_DB_PASSWORD \
   --dry-run=client -o yaml \
   | kubeseal --cert pub-cert.pem --format yaml \
   > database-credentials-sealed.yaml
@@ -234,13 +237,16 @@ git add database-credentials-sealed.yaml
 git commit -m "chore: seal database-credentials for app-team"
 ```
 
+`YOUR_DB_PASSWORD` stands for the real password, taken from wherever it was issued (the database, your password manager). It exists in plain text only inside this pipe: only the sealed file is written and committed.
+
 ### Rotation
 
 ```bash
+# Run in your own terminal: the real value must not pass through the conversation.
 # Re-seal with the new value and overwrite the existing file
 kubectl create secret generic database-credentials \
   --namespace=app-team \
-  --from-literal=DB_PASSWORD=newvalue \
+  --from-literal=DB_PASSWORD=YOUR_NEW_DB_PASSWORD \
   --dry-run=client -o yaml \
   | kubeseal --cert pub-cert.pem --format yaml \
   > database-credentials-sealed.yaml
@@ -274,20 +280,26 @@ kubectl logs -n sealed-secrets deploy/sealed-secrets-controller | tail -50
 
 ### Key backup — critical
 
-The controller's master key decrypts all sealed secrets for the cluster. Export it before any cluster migration or destruction:
+The controller's master keys decrypt all sealed secrets for the cluster. They are the Secrets labelled `sealedsecrets.bitnami.com/sealed-secrets-key` in the controller's namespace. Without a backup, sealed secrets cannot be decrypted after cluster recreation. Back them up from the cluster straight to backup storage, so the private keys never land on a workstation. With Velero (ask before running):
 
 ```bash
-kubectl get secret -n sealed-secrets \
-  -l sealedsecrets.bitnami.com/sealed-secrets-key \
-  -o yaml > sealed-secrets-master-key-backup.yaml
+# A schedule, not a one-off: the controller adds a new sealing key every 30 days,
+# and a backup taken before that cannot decrypt secrets sealed after it
+velero schedule create sealed-secrets-keys \
+  --schedule="0 3 * * *" \
+  --include-namespaces sealed-secrets \
+  --include-resources secrets \
+  --selector sealedsecrets.bitnami.com/sealed-secrets-key
 ```
 
-Store this backup in a secure location outside the cluster (a password manager, a vault, an encrypted object store). Without it, sealed secrets cannot be decrypted after cluster recreation.
+Whoever can read this backup can decrypt every SealedSecret in Git: keep the backup bucket encrypted and readable only by the backup and break-glass roles. Velero setup is in `references/backup-dr.md`. Without a cluster backup tool, use the manual export in the [Sealed Secrets backup FAQ](https://github.com/bitnami-labs/sealed-secrets#how-can-i-do-a-backup-of-my-sealedsecrets). That file holds the private keys, so it goes straight into a vault or an encrypted store, never into Git or a shared drive.
 
-**Restore:**
+**Restore** the key Secrets before the controller starts, or restart the controller afterwards so it loads them. Ask before running:
 
 ```bash
-kubectl apply -f sealed-secrets-master-key-backup.yaml
+velero backup get     # backups from the schedule are named sealed-secrets-keys-<timestamp>
+velero restore create --from-backup <backup-name> \
+  --selector sealedsecrets.bitnami.com/sealed-secrets-key
 kubectl rollout restart deploy/sealed-secrets-controller -n sealed-secrets
 ```
 

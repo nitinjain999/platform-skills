@@ -12,7 +12,7 @@ spec:
   chart:
     spec:
       chart: kubescape-operator
-      version: "1.40.4"   # Pinned; upgrade is an explicit PR (autoUpgrading stays off)
+      version: "1.42.0"   # Pinned; upgrade is an explicit PR (autoUpgrading stays off)
       sourceRef:
         kind: HelmRepository
         name: kubescape
@@ -59,20 +59,28 @@ spec:
       riskAcceptance: enable
       # Metrics for Prometheus
       prometheusExporter: enable
-      # Mutating or self-managing: keep off. remediation grants cluster-wide
-      # patch on nodes; autoUpgrading bypasses GitOps.
+      # Mutating or self-managing: keep off. remediation lets the operator patch
+      # workloads and pods and create, update and delete NetworkPolicies;
+      # autoUpgrading bypasses GitOps.
       remediation: disable
       autoUpgrading: disable
       manageWorkloads: disable
 
     kubescape:
       image:
-        # Chart 1.40.4 bundles scanner v4.0.13. Its "all" framework scans — every
-        # scheduled and operator-triggered scan — fail with
-        # "framework 'C-0042' not found" (fixed in v4.0.14, kubescape#3768).
-        # Keep this in step with the CLI version used in CI (Renovate groups them).
+        # Keeps the in-cluster scanner on the CLI release used in CI (Renovate
+        # groups them), so both report the same findings. Chart 1.42.0 bundles
+        # v4.0.20, which works without this line; chart 1.40.4 bundled v4.0.13,
+        # whose "all" framework scans (every scheduled and operator-triggered
+        # scan) failed with "framework 'C-0042' not found" (fixed in v4.0.14,
+        # kubescape#3768). Move this tag and the chart version in one PR:
+        #   - never below the chart's bundled tag
+        #     (helm show values … | yq '.kubescape.image.tag');
+        #   - v4.0.19 and later only with chart 1.42.0 or later. The scanner
+        #     exits at start-up ("API auth initialization error") on a chart
+        #     that does not set POD_NAMESPACE for it; 1.42.0 is the first that does.
         # renovate: datasource=docker depName=quay.io/kubescape/kubescape
-        tag: v4.0.16
+        tag: v4.0.21
 
     alertCRD:
       installDefault: true         # installs Rules/default-rules and the all-rules-all-pods binding

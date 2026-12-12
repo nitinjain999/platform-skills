@@ -55,11 +55,13 @@ The proxy handles:
 
 ### Prerequisites
 
-- Kubernetes 1.22+
+- Kubernetes 1.31 to 1.35 for Linkerd 2.20 (Linkerd 2.19 supports 1.22 to 1.35). For other releases see the supported-versions table: https://linkerd.io/2-edge/reference/k8s-versions/
 - `linkerd` CLI matching the control plane version
 - A trust anchor certificate (self-signed or cert-manager)
 
 ### Control plane install
+
+`linkerd install` only prints manifests; the `kubectl apply` it is piped into changes the cluster. Show these commands and run them only after the user says yes.
 
 ```bash
 # Pre-flight checks
@@ -106,7 +108,7 @@ spec:
     - client auth
 ```
 
-Then install Linkerd pointing at cert-manager's output:
+Then install Linkerd pointing at cert-manager's output (again only after a yes):
 
 ```bash
 linkerd install \
@@ -448,8 +450,12 @@ kubectl rollout restart deployment/<name> -n <namespace>
 
 Evidence to collect:
 ```bash
+# The linkerd-identity section reports trust-root and issuer validity, including
+# "issuer cert is valid for at least 60 days" and "issuer cert is issued by the trust root"
 linkerd check
-kubectl get secret linkerd-identity-issuer -n linkerd -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -dates
+# cert-manager's view of the issuer: expiry, next renewal and Ready, without reading the Secret
+kubectl get certificate linkerd-identity-issuer -n linkerd \
+  -o jsonpath='{.status.notAfter}{"\t"}{.status.renewalTime}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
 ```
 
 Likely causes:
@@ -489,7 +495,7 @@ Evidence to collect:
 ```bash
 linkerd multicluster gateways          # check gateway status
 kubectl get svc -n linkerd-multicluster  # check gateway LB IP is assigned
-linkerd check --multicluster
+linkerd multicluster check
 ```
 
 Likely causes:

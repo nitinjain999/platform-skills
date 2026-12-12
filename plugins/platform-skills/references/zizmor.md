@@ -44,50 +44,7 @@ State these limits before promising coverage — they drive every false-negative
 
 ## Bootstrap
 
-Prefer `uv` — it is the fastest path and needs no persistent install.
-
-### One-shot, no install (recommended for ad-hoc runs)
-
-```bash
-# uvx runs a pinned zizmor without polluting the environment
-uvx zizmor@1.29.0 --version
-```
-
-### macOS
-
-```bash
-brew install zizmor
-```
-
-### Python ecosystem
-
-```bash
-# pipx keeps zizmor isolated from project virtualenvs
-pipx install zizmor
-
-# or plain pip inside an activated venv
-pip install zizmor
-```
-
-### Cargo
-
-```bash
-cargo install --locked zizmor
-```
-
-### Docker
-
-```bash
-# Pin the tag. `:latest` moves under you, so a CI run that passed yesterday
-# can fail today on audits that did not exist when you wrote the gate.
-docker pull ghcr.io/zizmorcore/zizmor:1.29.0
-
-# Pin the digest where reproducibility matters. A tag is a mutable pointer;
-# zizmor's own `unpinned-images` audit flags tag-only image references.
-docker pull ghcr.io/zizmorcore/zizmor:1.29.0@sha256:863026d54f91271b10b60b67ad8054cb37120167e162482597db102b3026a284
-```
-
-Also packaged for conda-forge, Nix, Arch (`pacman -S zizmor`), and Alpine/Chimera (`apk add zizmor`).
+`/platform-skills:zizmor` runs a `zizmor` that is already installed: check with `zizmor --version`. If it is missing, stop and follow zizmor's own installation page, https://docs.zizmor.sh/installation/, which covers the package managers and the container image; the command never installs zizmor and never fetches it through a package runner. Install a pinned version (this guide is verified against `1.29.0`), and pin the container image by digest: `:latest` moves under you, and zizmor's own `unpinned-images` audit flags tag-only image references.
 
 ### Minimum version guard
 
@@ -154,7 +111,7 @@ zizmor ../example.yml ../other-repo/ example/example
 **Constraints that bite:**
 
 - `-` (stdin) **cannot** be combined with other inputs, and `--fix` is unsupported with stdin.
-- Remote slugs require online mode and a GitHub token.
+- Remote slugs require online mode and a GitHub token, so a remote scan is a command printed for the user to run in their own terminal. The skill scans only local paths itself, with `--offline`.
 - `--collect=` only governs *indirect* collection from repository sources. `zizmor --collect=actions workflow.yml` still audits `workflow.yml`, because it was passed explicitly.
 
 ### `--collect=`
@@ -170,6 +127,18 @@ zizmor --collect=workflows,actions example/example  # comma-combinable
 ```
 
 `--collect=all` is materially slower on repos with large gitignored trees (`node_modules/`, `.terraform/`, build output). Do not default to it.
+
+### Root-aware collection (v1.32.0+)
+
+Since v1.32.0 directory collection depends on whether the directory is a Git repository root. At a root, zizmor collects only the inputs GitHub Actions would actually use:
+
+```bash
+zizmor foo/               # foo/ is a Git root: audits foo/.github/workflows/ci.yml,
+                          # skips foo/third_party/bar/.github/workflows/ci.yml
+zizmor foo/third_party/   # not a Git root: every nested input is collected
+```
+
+On v1.31.x and older, `zizmor foo/` also audits the vendored copy, so findings from vendored workflow definitions disappear after the upgrade. That is the intended behaviour, not a lost audit. To audit a vendored directory on purpose, pass it as its own path. This is newer than the `v1.29.0` release this reference is verified against: check `zizmor --version` before describing which behaviour applies.
 
 ### `--strict-collection` (v1.7.0+)
 
@@ -195,16 +164,16 @@ Three modes, and the default is **inferred from the environment** — this is th
 | 2a | ...plus `ZIZMOR_NO_ONLINE_AUDITS` set | Online, fetch only, online audits skipped |
 | 3 | None of the above | Offline |
 
-Make the mode explicit when it matters. Neither the skill nor these commands read or create a token: zizmor reads one from the environment variables above, which you set in your own shell.
+Make the mode explicit. Every scan the skill runs itself passes `--offline` on a local path: zizmor then makes no network call, fetches no remote input and uses no token, even when one is set. The online commands below are printed for the user to run in their own terminal, where zizmor reads the user's own token from the environment variables above. The skill never sets, reads or asks for a token and never passes `--gh-token`.
 
 ```bash
-# Force offline even if a token is present
+# What the skill runs: force offline even if a token is present
 zizmor --offline .
 
-# Online — with GH_TOKEN, GITHUB_TOKEN or ZIZMOR_GITHUB_TOKEN set in your environment
+# Run in your own terminal. Online, with a GitHub token in that shell
 zizmor .
 
-# Fetch remote inputs (needs that token too), but run only offline audits
+# Run in your own terminal. Fetch remote inputs (needs that token too), but run only offline audits
 zizmor --no-online-audits example/example
 ```
 
@@ -213,7 +182,8 @@ zizmor --no-online-audits example/example
 **Offline mode also changes severities on audits that do run.** Since v1.17.0 `artipacked` downgrades its finding when `actions/checkout` is v6.0.0 or newer, because v6 moved the persisted credential to `$RUNNER_TEMP`. Resolving a SHA pin to a version needs the network, so a SHA-pinned `actions/checkout@<sha>  # v7.0.1` reports **medium** offline (zizmor assumes the pre-v6 worst case) and **low** online (zizmor confirms v7). In a repo that SHA-pins every checkout, that single difference moves every `artipacked` finding between severity buckets. Do not compare a local `--offline` total against a CI total and conclude something regressed — reproduce CI's mode first:
 
 ```bash
-# Reproduce what CI sees, including severity assignment (with a token in your environment, as in CI)
+# Run in your own terminal. Reproduces what CI sees, including severity assignment
+# (needs a GitHub token in that shell, as CI has)
 zizmor --persona=regular .
 ```
 
@@ -306,7 +276,7 @@ Prefer this over `--min-severity=medium`, because the run still *prints* the low
 
 ## Audit catalogue
 
-41 audits. `Fix` = auto-fixable. `Online` = requires network + token. `Cfg` = has a `config:` block.
+42 audits. `Fix` = auto-fixable. `Online` = requires network + token. `Cfg` = has a `config:` block.
 
 ### Injection and code execution
 
@@ -316,10 +286,13 @@ Prefer this over `--min-severity=medium`, because the run still *prints* the low
 | `github-env` | Dangerous writes to `GITHUB_ENV` / `GITHUB_PATH` | Workflow, Action | v0.6.0 | – | – | – |
 | `insecure-commands` | `ACTIONS_ALLOW_UNSECURE_COMMANDS` enabled | Workflow, Action | v0.5.0 | – | ✅ | – |
 | `dangerous-triggers` | Fundamentally dangerous triggers (`pull_request_target`, `workflow_run`) | Workflow | v0.1.0 | – | – | – |
+| `dangerous-checkout` | `actions/checkout` with `allow-unsafe-pr-checkout: true` | Workflow, Action | v1.33.0 | – | – | – |
 | `adhoc-packages` | `run:` steps installing packages outside a locked manifest | Workflow, Action | v1.26.0 | – | – | – |
 | `dependabot-execution` | `insecure-external-code-execution` in `dependabot.yml` | Dependabot | v1.15.0 | – | ✅ | – |
 
 `template-injection` under `pedantic`/`auditor` flags **all** template expansions in code contexts, including provably safe ones like `${{ github.event_name }}`. That is why the default persona is the right CI gate.
+
+`dangerous-checkout` is documented as `v1.33.0`, newer than the `v1.29.0` release this reference is verified against. Do not promise it until `zizmor --version` reports v1.33.0 or later. `actions/checkout` v7 and newer refuse to check out fork code on `pull_request_target` and `workflow_run`; `allow-unsafe-pr-checkout: true` turns that protection off, and the audit flags the step that sets it. It works offline and has no auto-fix: the remediation is to remove the setting.
 
 ### Supply chain and pinning
 
@@ -439,10 +412,12 @@ Auto-fixable findings carry a `= note: this finding has an auto-fix` line in pla
 
 ```bash
 git status --porcelain | grep -q . && { echo "commit or stash first"; exit 1; }
-zizmor --fix=safe .        # online fixes need a token in your environment
-git --no-pager diff        # review every hunk
-zizmor .                   # re-audit: what remains needs a human
+zizmor --offline --fix=safe .   # what the skill runs: no network, no token used
+git --no-pager diff             # review every hunk
+zizmor --offline .              # re-audit: what remains needs a human
 ```
+
+The online fix (`zizmor --fix=safe .`, which pins `unpinned-uses` to resolved SHAs) needs a GitHub token, so the skill prints it for the user's own terminal and does not run it.
 
 ---
 
@@ -823,9 +798,9 @@ Output: `output-file` — path to the generated SARIF.
        annotations: true
    ```
 
-2. **`advanced-security: true` means SARIF, and SARIF means exit codes 11+ are suppressed.** The job goes green even with high-severity findings. Findings land as code-scanning alerts, and blocking merges is then a **ruleset / branch-protection** decision, not a workflow-exit decision. If you want the job itself to fail, use Option B, add a second non-SARIF run, or gate on the SARIF you already have (Option D).
+2. **`advanced-security: true` means SARIF, and SARIF means exit codes 11+ are suppressed.** The job goes green even with high-severity findings. Findings land as code-scanning alerts, and blocking merges is then a **ruleset / branch-protection** decision, not a workflow-exit decision. If you want the job itself to fail, gate on the SARIF you already have (Option D).
 
-3. **The action exposes no `--strict-collection` input.** So the usual guardrail — turn parse warnings into failures, so "0 findings" cannot mean "0 files audited" — is not available here. `fail-on-no-inputs: true` (the default) covers the worst case by surfacing exit code 3 when *nothing* was collected, but a single malformed workflow inside a larger set is still skipped with a warning. If that distinction matters, use Option B.
+3. **The action exposes no `--strict-collection` input.** So the usual guardrail — turn parse warnings into failures, so "0 findings" cannot mean "0 files audited" — is not available here. `fail-on-no-inputs: true` (the default) covers the worst case by surfacing exit code 3 when *nothing* was collected, but a single malformed workflow inside a larger set is still skipped with a warning. If that distinction matters, run `zizmor --strict-collection .` locally before the push: the CLI is the only place that flag exists.
 
 Pin `version` for reproducibility:
 
@@ -835,6 +810,8 @@ Pin `version` for reproducibility:
           version: 1.29.0
           config: .github/zizmor.yml
 ```
+
+[//]: # (full-plugin-only)
 
 ### Option B — hard-failing gate via `uvx`
 
@@ -897,7 +874,7 @@ jobs:
         run: uvx "zizmor@${ZIZMOR_VERSION}" --strict-collection --format=sarif . > results.sarif
 
       - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@cdf488f595d80d6e07e03d4674febd5ab45fa938  # v4.37.9
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
         with:
           sarif_file: results.sarif
           category: zizmor
@@ -916,9 +893,13 @@ jobs:
 
 This job needs `security-events: write` for the upload step.
 
+Options B and C run zizmor twice: once for SARIF, once with live exit codes so something can fail. Option D below does both in one run.
+
+[//]: # (/full-plugin-only)
+
 ### Option D — one run: SARIF alerts, a PR comment, and a gate you control
 
-Options B and C run zizmor twice: once for SARIF, once with live exit codes so something can fail. That is wasteful and, worse, the two runs can disagree if anything changes between them.
+A SARIF run cannot fail the job by itself, because SARIF output suppresses exit codes 11 and above. A second, non-SARIF run just for the gate is wasteful and, worse, the two runs can disagree if anything changes between them.
 
 The SARIF already carries the severity, so a single run is enough. Every zizmor result includes:
 
@@ -1035,7 +1016,7 @@ Never suppress without a reason string. A bare ignore is indistinguishable from 
 
 | Mistake | Consequence | Fix |
 |---|---|---|
-| Running offline and calling the repo clean | `impostor-commit`, `known-vulnerable-actions`, `ref-confusion`, `stale-action-refs` never ran | Export `GH_TOKEN` (or `GITHUB_TOKEN`, `ZIZMOR_GITHUB_TOKEN`) in your shell, as CI sets it; zizmor reads it itself |
+| Running offline and calling the repo clean | `impostor-commit`, `known-vulnerable-actions`, `ref-confusion`, `stale-action-refs` never ran | Name the four skipped audits in the report. Print the online command for the user's own terminal, where zizmor reads their token, or rely on the CI run that passes one; the skill never sets or reads a token |
 | Gating on `--format=sarif` exit status | Exit codes 11+ suppressed; job green with high findings | Separate SARIF upload from a non-SARIF gating run |
 | Using `--fix` inside a CI gate | Every finding is fixed, exit code masked, gate always passes | `--fix` locally only; gate re-audits |
 | Omitting `--strict-collection` | Malformed workflows skipped with a warning; "0 findings" means "0 audited" | Add `--strict-collection` to every CI invocation |

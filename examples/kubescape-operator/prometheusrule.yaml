@@ -36,7 +36,7 @@ spec:
         - alert: KubescapeExporterDown
           # Fires only when Prometheus stops getting the exporter's metrics (exporter
           # down, or the ServiceMonitor no longer selected). It does NOT detect failing
-          # scans: prometheus-exporter v0.2.23 registers these gauges at start-up, so a
+          # scans: prometheus-exporter v0.2.27 registers these gauges at start-up, so a
           # running exporter serves 0 or the last value even when every scan fails.
           # Alert on scan failures from the scanner's logs instead (see the reference).
           expr: absent(kubescape_controls_total_cluster_high)

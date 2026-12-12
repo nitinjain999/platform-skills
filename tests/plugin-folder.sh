@@ -84,7 +84,7 @@ else
 fi
 
 while IFS= read -r f; do
-  if printf '%s\n' "$f" | grep -qiE "$IMAGE"; then
+  if grep -qiE "$IMAGE" <<< "$f"; then
     continue
   fi
   size="$(wc -c < "$DIR/$f" | tr -d ' ')"

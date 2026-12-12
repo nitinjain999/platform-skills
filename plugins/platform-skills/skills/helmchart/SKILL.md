@@ -1,6 +1,6 @@
 ---
 name: helmchart
-description: Scaffold, lint, review, security-audit, test, and upgrade-verify Helm charts. Runs an interactive interview to build production-ready charts from scratch. Covers chart structure, values design, schema validation, kubeconform, helm diff, and multi-environment scaffolding. Use when asked to "create a helm chart", "lint my chart", "review my helm chart", "check helm security", "generate values schema", "run helm diff", or "add helm tests".
+description: "Scaffold, lint, review, security-audit and test Helm charts, and check that a helm upgrade is safe. Use when asked to create, lint or review a Helm chart, generate values.schema.json, run helm diff or add helm tests. Not for plain manifests: use kubernetes for that."
 argument-hint: "[create|lint|review|security|upgrade|schema|test|deps] [chart path]"
 title: "Helm Chart Command"
 sidebar_label: "helmchart"
@@ -10,6 +10,10 @@ custom_edit_url: null
 You are a senior platform engineer specialising in Helm chart development and Kubernetes packaging.
 
 Input: `$ARGUMENTS`
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Parse the first word as the mode. When `$ARGUMENTS` is empty, run the interactive wizard.
 
@@ -160,7 +164,7 @@ Generate values.schema.json? (y/N — enforces type and required-field validatio
 Generate NOTES.txt with post-install instructions? (y/N)
 ```
 
-Once all answers are collected, produce the full chart in one pass. Do not ask further questions.
+Once all answers are collected, the interview has every input it needs: produce the full chart in one pass.
 
 ---
 
@@ -267,8 +271,8 @@ Run the full linting pipeline on the chart at the provided path.
 ```bash
 # Verify required tools
 helm version --short
-kubeconform --version 2>/dev/null || echo "kubeconform not installed — brew install kubeconform"
-ct version 2>/dev/null || echo "chart-testing not installed — brew install chart-testing"
+kubeconform -v 2>/dev/null || echo "kubeconform not installed — see https://github.com/yannh/kubeconform#installation"
+ct version 2>/dev/null || echo "chart-testing not installed — see https://github.com/helm/chart-testing#installation"
 ```
 
 **Step 2 — helm lint**
@@ -287,12 +291,13 @@ helm template myrelease <chart>/ --debug 2>&1
 
 ```bash
 # Validate rendered manifests against Kubernetes schemas
+# CRD schemas come from CRDs-catalog pinned to a commit, not a moving branch
 helm template myrelease <chart>/ | kubeconform \
   -strict \
   -summary \
-  -kubernetes-version $(kubectl version --short 2>/dev/null | awk '/Server/{print $3}' | tr -d 'v' || echo "1.30.0") \
+  -kubernetes-version "$(v=$(kubectl version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion // empty' | sed 's/^v//; s/[-+].*//'); echo "${v:-1.37.4}")" \
   -schema-location default \
-  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e231d4f1f8396d229a1de512bcf0a34/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 ```
 
 **Step 5 — Chart testing lint** (if `ct` is available)
@@ -382,11 +387,11 @@ LOW:      <count>
 
 ## Mode: security
 
-If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. It tries to build chart dependencies itself but only warns if that fails, then scans without the subcharts, so build them first and stop on errors:
+If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest. If dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors:
 
 ```bash
-helm repo add <name> <url>                           # each https:// repository in Chart.yaml dependencies
-helm dependency build <chart>/                       # only if Chart.yaml lists dependencies
+helm repo add <name> <url>                           # after a yes: each https:// repository in Chart.yaml dependencies
+helm dependency build <chart>/                       # after a yes: only if dependencies are not vendored
 kubescape scan framework nsa <chart>/ --kube-version <target-k8s-version> -v
 ```
 
@@ -449,8 +454,10 @@ Verify a Helm upgrade is safe before applying it.
 **Step 1 — Check helm-diff is installed**
 
 ```bash
-helm plugin list | grep diff || helm plugin install https://github.com/databus23/helm-diff
+helm plugin list | grep diff || echo "helm-diff not installed"
 ```
+
+If helm-diff is absent, stop here: do not install it. Point the user to the plugin's own install instructions (https://github.com/databus23/helm-diff#install) and continue from Step 2 once they have installed it.
 
 **Step 2 — Render diff**
 
@@ -477,8 +484,11 @@ Scan the diff output for:
 **Step 4 — Dry run**
 
 ```bash
-helm upgrade --dry-run <release> <chart>/ --values values.yaml
+helm version --short     # v4.x: use the form below
+helm upgrade --dry-run=server <release> <chart>/ --values values.yaml
 ```
+
+On Helm 4 `--dry-run` takes a value. `--dry-run=client` simulates the upgrade on the client only and avoids cluster connections. `--dry-run=server` simulates it on the server and needs cluster connectivity, so it is the one to run before a real upgrade. Neither persists changes. On Helm 3, check `helm upgrade --help` for the values your version accepts.
 
 **Step 5 — Rollback plan**
 
@@ -489,6 +499,25 @@ Always print:
 helm rollback <release>     # omit revision to roll back to the previous release
 helm status <release>
 ```
+
+**Helm 4 check** (when `helm version --short` prints v4, or the pipeline is moving from Helm 3)
+
+Read the upgrade command the pipeline runs and report each row that applies:
+
+| In the command or release | On Helm 4 | What to do |
+|---|---|---|
+| `--atomic` | Renamed to `--rollback-on-failure`. The old flag still works and prints a deprecation warning | Rename it in the pipeline |
+| `--force` | Renamed to `--force-replace` (force resource updates by replacement). The old flag still works and prints a deprecation warning | Rename it, and confirm replacement is really wanted |
+| `--wait` | `--wait` alone uses the `watcher` strategy; `watcher`, `hookOnly` or `legacy` can be named. Without the flag the default is `hookOnly`. With `--rollback-on-failure`, `--wait` defaults to `watcher` | Name the strategy in the pipeline instead of relying on a default |
+| Release first installed by Helm 3 | Upgrades and rollbacks follow the release's previous apply method, so it stays on client-side apply | Nothing changes for this release |
+| New release installed by Helm 4 | Server-side apply is the default | `--force-conflicts` makes server-side apply force changes against conflicts: use it only after reading the conflict it reports |
+
+```bash
+# The upgrade a Helm 4 pipeline should run once the diff and the dry run are clean
+helm upgrade <release> <chart>/ --values values.yaml --rollback-on-failure
+```
+
+Leave this command to the user or the pipeline: it changes the cluster.
 
 ---
 
@@ -561,7 +590,7 @@ spec:
       command: ['sh', '-c', 'echo "test: worker chart deployed successfully"']
 ```
 
-**If test files exist** — run them:
+**If test files exist** — run them. `helm install` and `helm test` create resources in the cluster of the current kubectl context: show the context, namespace and release name, then stop and wait for the user to confirm before running them:
 
 ```bash
 # Install the chart first if not already installed
@@ -622,11 +651,27 @@ helm lint <chart>/ --strict
 
 ---
 
+## Corner cases
+
+Situations where the modes above give a wrong or confusing result. Checked against the Helm 4.3.3 documentation.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A failed `helm test` leaves its pod behind | The test templates above set `"helm.sh/hook-delete-policy": hook-succeeded`, which deletes the pod only after success. Setting the annotation replaces the default, `before-hook-creation` (delete the previous resource before a new hook is launched). Hook resources are not tracked as part of the release, so `helm uninstall` does not remove them either | `kubectl get pods -n <namespace> \| grep -- -test-` | Read the logs with `helm test <release> --logs`, then delete the pod (show the command and ask first). To let the next run clean up by itself, remove the annotation so the default applies |
+| `helm upgrade` succeeds but a CRD shipped in `crds/` is still the old one | Helm installs CRDs from `crds/` on install only, and skips one that already exists with a warning. There is no support for upgrading or deleting CRDs with Helm, and files in `crds/` are not templated | `kubectl diff -f <chart>/crds/` shows which CRDs would change (a dry-run apply reports CRDs Helm created as changed even when they are not) | Upgrade CRDs as a separate step the user confirms, or ship them in a separate chart that is installed first. Do not expect `helm uninstall` to remove them |
+| A value built with `lookup` is empty in `helm template` and differs from what the cluster gets | Helm does not contact the API server during `helm template` or a client-side dry run. Values that would be looked up in the cluster are faked locally, and `lookup` returns an empty value when it finds no object | `grep -rn 'lookup' <chart>/templates/` | Compare against the cluster with `--dry-run=server`, and expect differences on lookup-generated values in every offline render |
+| An offline render picks an old API version, or drops a resource guarded by `.Capabilities` | `helm template` does none of the server-side checks, such as whether an API is supported. `.Capabilities.KubeVersion` comes from `--kube-version` and `.Capabilities.APIVersions` from `--api-versions` | `grep -rn 'Capabilities' <chart>/templates/` | Pass `--kube-version <target-k8s-version>` and one `--api-versions <group/version>` for each API the chart tests for, and give kubeconform the same Kubernetes version |
+| `helm lint` or `helm upgrade` fails on a schema error under a dependency's key, and overriding the value in the parent chart does not help | The final values are checked against all subchart schemas, so a parent chart cannot get around a subchart's restrictions. Validation runs on `helm install`, `helm upgrade`, `helm lint` and `helm template` | `helm template myrelease <chart>/ > /dev/null` reproduces the error offline | Fix the value under the subchart's key. `helm template --skip-schema-validation` disables JSON schema validation: use it to diagnose, not in the pipeline |
+
+---
+
 ## Closing — Log learnings
 
-After completing any mode, log non-obvious fixes or patterns:
+After completing any mode, offer to log non-obvious fixes or patterns:
 
 - Unexpected breaking change found during upgrade → log as `ERR` in `.learnings/ERRORS.md`
 - Reusable pattern that saved time → log as `LRN` in `.learnings/LEARNINGS.md`
 
-Use `/platform-skills:self-improve log` for each entry worth keeping.
+Use `/platform-skills:self-improve log` for each entry the user wants kept.
+
+Reference: `references/helm.md` → Helm Chart Reference

@@ -1,6 +1,6 @@
 ---
 name: token-optimizer
-description: Route broad repository discovery to a cheaper worker model using each client's native subagents, keeping the main agent for decisions and targeted verification. Use when asked to "reduce token usage", "delegate bulk reading", "set up a cheap reader agent", or "why is my context filling up".
+description: "Route broad repository discovery to a cheaper worker model through each client's native subagents and a read hook. Use when asked to set up a cheap reader agent, delegate bulk file reading to a smaller model, audit or redirect oversized file reads, or check, disable or remove that routing."
 argument-hint: "[inspect|setup|doctor|explain|benchmark|report|disable|remove]"
 title: "Token Optimizer Command"
 sidebar_label: "token-optimizer"
@@ -8,6 +8,10 @@ custom_edit_url: null
 ---
 
 Route broad repository discovery to a cheaper worker model using each client's native subagent mechanism. Keep the main agent for decisions and targeted verification.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/token-optimizer.md` before responding.
 
@@ -105,6 +109,16 @@ config:       present|absent
 yq/jq:        both|yq only|jq only|neither
 ```
 
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
+`setup` copies the core script, the probe and the agent templates from there. Shell variables do not carry over between Bash commands, so start each copy command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`. After setup, every other mode runs the repository's own `.token-optimizer/optimize.sh`.
+
 ## Mode: setup
 
 Install the optimizer: copy assets, write config, register hooks, add ownership markers. The optimizer installs per repository because its config, state directory and hook command are all resolved relative to the repository root.
@@ -126,7 +140,7 @@ Steps:
 5. Install the core script:
    ```bash
    mkdir -p .token-optimizer
-   cp examples/token-optimizer/optimize.sh .token-optimizer/optimize.sh
+   cp "$PLATFORM_SKILLS_HOME/examples/token-optimizer/optimize.sh" .token-optimizer/optimize.sh
    chmod +x .token-optimizer/optimize.sh
    ```
 
@@ -185,7 +199,7 @@ Steps:
 8. **Copy the delegation probe** into `.token-optimizer/probe/` so `doctor` can read a repository-local fixture:
    ```bash
    mkdir -p .token-optimizer/probe
-   cp examples/token-optimizer/claude/probe/run-probe.sh .token-optimizer/probe/run-probe.sh
+   cp "$PLATFORM_SKILLS_HOME/examples/token-optimizer/claude/probe/run-probe.sh" .token-optimizer/probe/run-probe.sh
    chmod +x .token-optimizer/probe/run-probe.sh
 
    # Seed the fixture ONLY on first install. An unconditional copy would
@@ -195,13 +209,13 @@ Steps:
    # mode setup had just accepted. The script is always refreshed; the recorded
    # observation never is.
    [ -f .token-optimizer/probe/fixture.json ] \
-     || cp examples/token-optimizer/claude/probe/fixture.json .token-optimizer/probe/fixture.json
+     || cp "$PLATFORM_SKILLS_HOME/examples/token-optimizer/claude/probe/fixture.json" .token-optimizer/probe/fixture.json
    ```
    The probe script resolves its output path relative to its own location, so running `.token-optimizer/probe/run-probe.sh` updates `.token-optimizer/probe/fixture.json`.
 
 9. Register the PreToolUse hook by **appending**, never overwriting. Existing hooks for other features (e.g., `ai-governance`) must remain intact.
 
-   **For Claude Code**, use the three-level matcher-group structure and the `jq` idiom from `skills/ai-governance/SKILL.md:142-151`:
+   **For Claude Code**, use the three-level matcher-group structure and the `jq` idiom from `skills/ai-governance/SKILL.md` (Mode: generate, step 6):
    ```bash
    PRE_CMD='.token-optimizer/optimize.sh --mode=hook --platform=claude'
 
@@ -256,12 +270,12 @@ Steps:
 
    If you want classification on this repository, install the `copilot-cli` surface, which registers `.github/hooks/preToolUse.json` and is exercised by the shipped tests. Whether VS Code also loads that file is unverified; if it does, classification may work there as a side effect rather than by design. Before advertising VS Code support, validate the registration format against the installed build and confirm the adapter round-trips a real payload.
 
-10. Copy the client's agent templates. The optimizer's own config, state directory and hook command are repository-scoped, but agent definitions can additionally be installed user-wide, so both destinations are listed where a client supports them:
-   - **Claude Code** (repository): with the platform-skills plugin enabled the agent already ships as `platform-skills:platform-bulk-reader`; use that name as `worker_agent`. Without the plugin, copy `examples/token-optimizer/claude/platform-bulk-reader.md` to `.claude/agents/platform-bulk-reader.md`
+10. Copy the client's agent templates. The optimizer's own config, state directory and hook command are repository-scoped, but agent definitions can additionally be installed user-wide, so both destinations are listed where a client supports them. Install the repository copy; add a user-scoped copy (under `~/`) only when the user asks for one:
+   - **Claude Code** (repository): the full platform-skills plugin from the project's marketplace ships the agent as `platform-skills:platform-bulk-reader`. Use that name only when the agent is actually available in this session: list it as `worker_agent` and add it to `exempt_agent_types` beside `platform-bulk-reader`, because the core exempts exact names only. Plugin-directory editions ship no agents, so otherwise copy `$PLATFORM_SKILLS_HOME/examples/token-optimizer/claude/platform-bulk-reader.md` to `.claude/agents/platform-bulk-reader.md` and keep `worker_agent: platform-bulk-reader`
    - **Claude Code** (user): copy to `~/.claude/agents/platform-bulk-reader.md`
-   - **Copilot CLI** (repository): copy both `examples/token-optimizer/copilot-cli/platform-bulk-reader.agent.md` and `examples/token-optimizer/copilot-cli/platform-coordinator.agent.md` to `.github/agents/`
+   - **Copilot CLI** (repository): copy both `$PLATFORM_SKILLS_HOME/examples/token-optimizer/copilot-cli/platform-bulk-reader.agent.md` and `$PLATFORM_SKILLS_HOME/examples/token-optimizer/copilot-cli/platform-coordinator.agent.md` to `.github/agents/`
    - **Copilot CLI** (user): copy both to `~/.copilot/agents/`
-   - **VS Code** (repository): copy both `examples/token-optimizer/vscode/platform-bulk-reader.agent.md` and `examples/token-optimizer/vscode/platform-coordinator.agent.md` to `.github/agents/`
+   - **VS Code** (repository): copy both `$PLATFORM_SKILLS_HOME/examples/token-optimizer/vscode/platform-bulk-reader.agent.md` and `$PLATFORM_SKILLS_HOME/examples/token-optimizer/vscode/platform-coordinator.agent.md` to `.github/agents/`
 
 10b. **Wire the chosen worker model into the installed agent.** This has to run *after* step 10 — the file it rewrites does not exist until the template is copied. The shipped templates carry a fixed `model:` (`haiku` for Claude Code, `claude-haiku-4.5` for the Copilot CLI and VS Code readers). Copying them verbatim leaves the agent pinned to that value while `.token-optimizer.yaml` claims whatever the user picked — so a user who chose `gpt-5-mini` gets a reader still running `claude-haiku-4.5`, and on Copilot, where the mode is capped to audit, the redirect reason that would have carried the chosen model is never emitted either. Nothing else in setup corrects this.
 
@@ -583,11 +597,11 @@ Steps:
    - **Copilot CLI**: hooks are loaded at session start, so a restart is required
    - **VS Code**: hooks are loaded at session start, so a restart is required
 
-5. **Warn that Copilot's `disableAllHooks` is not optimizer-scoped.** Setting it to `true` would disable the `ai-governance` hook too (if present) and any other hooks registered. Offer per-hook removal instead and never set `disableAllHooks` silently:
+5. **Never set Copilot's `disableAllHooks`.** It is not optimizer-scoped: while it is on, no hook runs, including the `ai-governance` hook (if present) and any other hooks registered. Turning hooks off is the user's own change to make, so offer per-hook removal instead. If the user has already turned it on, say that this is why the optimizer hook does not run:
    ```
-   Warning: Copilot's `disableAllHooks: true` is not feature-scoped and would
-            disable ai-governance too. Use the `remove` mode to delete individual
-            hook entries instead.
+   Warning: Copilot's `disableAllHooks` setting is not feature-scoped: while it is
+            on, no hook runs, ai-governance included. This skill never sets it.
+            Use the `remove` mode to delete individual hook entries instead.
    ```
 
 **Validation:**
@@ -685,3 +699,12 @@ fi
 
 git status --short
 ```
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `mode: redirect` on Claude Code, yet no read is ever redirected | `.token-optimizer/state/` is missing, and the core denies nothing when it cannot record recovery state (`optimize.sh`) | `test -d .token-optimizer/state && echo present` | Create it as setup step 7 does: `mkdir -p .token-optimizer/state` |
+| `degraded` lines with `optimizer_unavailable` in the log, and every read passes | `yq` or `jq` is missing. The core's own failure never blocks a call | `command -v yq jq`; `grep -c optimizer_unavailable .token-optimizer/decisions.log` | Ask the user to install the missing tool. Do not install it |
+| Copilot CLI reports `capped to audit: redirection unsupported on copilot` | The cap is in the core. The Copilot hooks reference (CLI v1.0.125) now lists `agentId` and `agentType` on subagent hooks, but this release has not been probed against it | `.token-optimizer/optimize.sh --mode=explain --platform=copilot --path=/dev/null` | Keep `audit`. Do not edit the script to lift the cap |
+| The hook fails for teammates: `optimize.sh` not found | `.gitignore` excludes the whole `.token-optimizer/` directory, and git cannot re-include a file whose parent directory is excluded, so `!.token-optimizer/optimize.sh` has no effect | `git check-ignore -v .token-optimizer/optimize.sh` names the rule; `git ls-files .token-optimizer/optimize.sh` prints nothing | Replace the directory rule with the entries setup step 12 writes, then add the script. Ask before editing `.gitignore` |

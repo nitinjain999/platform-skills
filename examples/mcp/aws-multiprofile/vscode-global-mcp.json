@@ -1,6 +1,6 @@
 {
-  "_purpose": "Global MCP config (~/.vscode/mcp.json). One always-on server: AWS docs only. No credentials required.",
-  "mcpServers": {
+  "_purpose": "VS Code user-profile mcp.json (all workspaces): open it with the 'MCP: Open User Configuration' command and merge this servers block, or add the server with code --add-mcp. One always-on server: AWS docs only. No credentials required.",
+  "servers": {
     "aws-docs": {
       "command": "uvx",
       "args": ["awslabs.aws-documentation-mcp-server==1.1.24"],

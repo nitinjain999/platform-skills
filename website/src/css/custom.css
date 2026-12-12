@@ -496,3 +496,77 @@
   background: none;
   padding: 0;
 }
+
+/* ── Landing page: plain requests in the hero ───────────────────────── */
+.hero-requests {
+  display: grid;
+  gap: 8px;
+  max-width: 620px;
+  margin: 0 auto 32px;
+  text-align: left;
+}
+
+.hero-requests__label {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--ifm-color-primary);
+}
+
+.hero-request {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+
+.hero-request__say {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.hero-request__skill {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.hero-requests__note {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+
+/* ── Landing page: usage steps ──────────────────────────────────────── */
+/* Five steps: a narrower minimum keeps them on one row on a desktop screen
+   instead of four and one orphan. */
+.feature-grid--steps {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.feature-tile__icon--step {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ifm-color-primary);
+}
+
+.usage-steps__more {
+  text-align: center;
+  font-size: 15px;
+  margin: 28px 0 0;
+}
+
+.install-section__next {
+  text-align: center;
+  font-size: 15px;
+  margin: 28px 0 0;
+}

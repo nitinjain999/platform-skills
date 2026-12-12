@@ -35,7 +35,7 @@ def frontmatter(path):
 manifest = json.load(open(".claude-plugin/plugin.json"))
 eval_dir = manifest.get("experimental", {}).get("evals")
 if eval_dir != "plugin-evals":
-    fail(f'plugin.json experimental.evals must be "plugin-evals" (evals/ holds the older suite), got {eval_dir!r}')
+    fail(f'plugin.json experimental.evals must be "plugin-evals" (evals/ holds only the token-optimizer benchmark), got {eval_dir!r}')
 
 PROMPT_KEYS = {"schema_version", "name", "description", "tags", "plugins", "runs", "expected_outcome",
                "model", "max_turns", "timeout_seconds", "allowed_tools", "append_system_prompt", "env"}

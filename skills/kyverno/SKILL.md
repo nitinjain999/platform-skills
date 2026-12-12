@@ -1,6 +1,6 @@
 ---
 name: kyverno
-description: Generate, test, audit, debug, and migrate Kyverno policies using the new CEL-based policy types (ValidatingPolicy, MutatingPolicy, GeneratingPolicy, ImageValidatingPolicy — all apiVersion policies.kyverno.io/v1). Covers matchConstraints, matchConditions, CEL validations/mutations, generator.Apply(), Audit→Deny promotion, PolicyException, kyverno-cli testing, and migration from legacy ClusterPolicy or PodSecurityPolicy. Use when asked to "write a Kyverno policy", "test a ValidatingPolicy", "audit my cluster for violations", "why is my policy not firing", or "migrate from ClusterPolicy".
+description: "Write, test, audit, debug and migrate CEL-based Kyverno admission policies. Use when asked to write a Kyverno policy, test a ValidatingPolicy, find why a policy does not block or mutate, read PolicyReport violations, or migrate a ClusterPolicy. Not for Rego or Conftest: use opa for that."
 argument-hint: "[generate|test|audit|debug|migrate] [policy description or file path]"
 title: "Kyverno Command"
 sidebar_label: "kyverno"
@@ -9,7 +9,11 @@ custom_edit_url: null
 
 Write, test, audit, debug, and migrate Kyverno policies using the new CEL-based policy types.
 
-All new policies use `apiVersion: policies.kyverno.io/v1`. Legacy `ClusterPolicy` (`kyverno.io/v1`) still works but is deprecated in v1.17 and planned for removal in v1.20.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
+
+All new policies use `apiVersion: policies.kyverno.io/v1`. Legacy `ClusterPolicy` (`kyverno.io/v1`) was deprecated in v1.17, and Kyverno v1.20 no longer executes it: the objects stay readable but nothing acts on them, so migrate before upgrading to v1.20.
 
 ---
 
@@ -24,7 +28,7 @@ What do you need?
   2. test     — write kyverno-test.yaml fixtures and run kyverno-cli
   3. audit    — analyse PolicyReport data from a running cluster
   4. debug    — diagnose why a policy is not behaving as expected
-  5. migrate  — convert a legacy ClusterPolicy or PodSecurityPolicy
+  5. migrate  — convert a legacy ClusterPolicy or PodSecurityPolicy, or clean up legacy policies on Kyverno 1.20
 
   Score a cluster or manifests against NSA/CIS/SOC2 before choosing policies → /platform-skills:kubescape
   No Kyverno and none planned (Kubernetes ≥ 1.30): Kubescape's ready-made CEL
@@ -151,6 +155,17 @@ Steps:
 3. State the most likely root cause with the exact field to change
 4. Show the corrected policy section and the command: `kyverno apply <policy.yaml> --resource <manifest.yaml> --detailed-results`
 
+**Corner cases by platform** (Kyverno documentation: platform notes and troubleshooting). Each fix changes the Kyverno install, so propose the values change and let the user roll it out.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| GKE private cluster: timeouts or a broken cluster right after Kyverno is installed | The control plane cannot reach the nodes on the Kyverno webhook port, TCP 9443 by default | Look for a firewall rule that lets the control plane reach the nodes on 9443 | Add that firewall rule (GKE private cluster documentation) |
+| EKS with a custom CNI such as Calico: resources a policy should block are admitted | The API server cannot reach the webhook, because control plane nodes cannot use the custom CNI | `kubectl get daemonset -n kube-system` shows which CNI runs | Set `admissionController.hostNetwork: true` in the chart values (a top-level `hostNetwork` key is ignored) |
+| EKS with the VPC CNI: `failed calling webhook` with `context deadline exceeded` when creating Pods | An outdated VPC CNI, or your own security group blocking control plane traffic to the nodes | Look for an inbound rule on port 9443 from the cluster security group in the worker-node security group | Upgrade the VPC CNI, add the inbound rule |
+| AKS: the Kyverno webhook configuration keeps disappearing | The AKS Admission Enforcer removes webhooks that can affect system namespaces, and Kyverno registers them again | `kubectl get validatingwebhookconfigurations`, twice, a minute apart | Set Helm `config.webhookAnnotations` to include `"admissions.enforcer/disabled": true` |
+| AKS: stopping the cluster fails with `Failed to stop the Kubernetes service` and names `protect-generation-labels.kyverno.svc` (chart 3.9.2 and later) | AKS refuses stop and start while a webhook has `failurePolicy: Fail` with wildcards in both `apiGroups` and `resources` | `kubectl get validatingwebhookconfigurations kyverno-resource-validating-webhook-cfg -o jsonpath='{range .webhooks[?(@.name=="protect-generation-labels.kyverno.svc")]}{.name}{": failurePolicy="}{.failurePolicy}{"\n"}{end}'` | Set `features.protectGenerationLabels.enabled: false` for the maintenance, then back to `true` |
+| A MutatingPolicy for existing resources, or a GeneratingPolicy, is rejected at creation for missing permissions | The background controller ships with minimal RBAC, and Kyverno checks its permissions when such a policy is created | `kubectl auth can-i create <resource> --as system:serviceaccount:kyverno:kyverno-background-controller` | Grant the background controller the missing verbs (Kyverno documentation: customizing permissions) |
+
 Reference: `references/kyverno.md` → Troubleshooting
 
 ## Mode: migrate
@@ -182,10 +197,36 @@ Key syntax changes:
 
 Migration workflow:
 1. Write the new-style policy in `[Audit]` mode
-2. Deploy alongside the existing ClusterPolicy — both can coexist
+2. Deploy alongside the existing ClusterPolicy — both run side by side on Kyverno v1.19 and earlier (v1.20 no longer executes legacy policies, so finish this before that upgrade)
 3. Verify PolicyReport shows identical violations from the new policy
 4. Switch new policy to `[Deny]`
 5. Remove the legacy ClusterPolicy
+
+### Legacy policies on a Kyverno 1.20 cluster
+
+Kyverno 1.20 still serves the five legacy `kyverno.io` kinds (`ClusterPolicy`, `Policy`, `CleanupPolicy`, `ClusterCleanupPolicy`, `PolicyException`) for read, list, export and delete, but it no longer executes them and rejects new writes to them. A cluster that still holds them has rules that block nothing. Use this path when the cluster already runs 1.20, or before an upgrade to it.
+
+1. Inventory the legacy objects. Both commands only read:
+   ```bash
+   kubectl get clusterpolicies.kyverno.io,clustercleanuppolicies.kyverno.io
+   kubectl get policies.kyverno.io,cleanuppolicies.kyverno.io,policyexceptions.kyverno.io -A
+   ```
+   With the Kyverno CLI v1.20, `kyverno check-legacy-policies --kubeconfig <kubeconfig-path> --context <context-name>` runs the same check as the chart's upgrade hook. It exits non-zero for a finding and for a failed check alike (kubeconfig, RBAC, timeout): only the message `found <n> legacy policy resource(s)` is a finding.
+2. Export every legacy object before touching it, one file per kind:
+   ```bash
+   kubectl get clusterpolicies.kyverno.io -o yaml > legacy-clusterpolicies.yaml
+   kubectl get policies.kyverno.io -A -o yaml > legacy-policies.yaml
+   ```
+   The exports are the input for the conversion and the record of what used to be enforced.
+3. Convert each rule with the mapping in "From legacy ClusterPolicy". The side-by-side PolicyReport comparison of that workflow is not possible on 1.20, because a legacy policy produces no results there. Compare offline instead: run `kyverno apply <new-policy.yaml> --resource <manifest.yaml> --detailed-results` on one manifest the old rule allowed and one it denied.
+4. Deploy the new policies in `[Audit]`, read the PolicyReport, then switch to `[Deny]`.
+5. Delete the legacy objects last. Show the `kubectl delete` commands and let the user run them: the objects are the only record in the cluster of the old rules, and 1.20 does not accept them back.
+
+Two things to expect:
+- PolicyReport results from legacy policies disappear after the upgrade. On start, 1.20 drops them and deletes a report left with no results. That is expected, not data loss.
+- A `helm upgrade` or Flux `HelmRelease` upgrade to 1.20 stops while legacy objects exist. The chart value `upgrade.acknowledgeLegacyPoliciesNotEnforced: true` lets it through and does not restore enforcement. Plain `helm template` output and the release `install.yaml` have no such gate, so run step 1 before those.
+
+Reference: `references/kyverno.md` → Legacy policies on Kyverno 1.20
 
 ### From PodSecurityPolicy
 

@@ -88,12 +88,12 @@ Trigger: push to main / workflow_dispatch
 │  2a. EKS:  configure-aws-credentials (OIDC)                         │
 │            └─ aws eks update-kubeconfig                              │
 │  2b. AKS:  azure/login (OIDC)                                       │
-│            └─ az aks install-cli (kubelogin only)                   │
+│            └─ azure/use-kubelogin (pinned kubelogin_version)        │
 │            └─ az aks get-credentials + kubelogin convert-kubeconfig │
 │  2c. GKE:  google-github-actions/auth (WIF)                         │
 │            └─ get-gke-credentials                                   │
 │                                                                      │
-│  3. Install kubectl                                                  │
+│  3. Install kubectl (only when the runner has none)                  │
 │  4. kubectl apply -f <manifest_path> -n <namespace>                 │
 │     (--dry-run=server if dry_run=true)                               │
 │  5. kubectl rollout status deployment/<name>                         │
@@ -118,7 +118,8 @@ Kubernetes cluster — resources created/updated
 | `manifest_path` | string | **Yes** | — | Path to manifest file or directory |
 | `deployment_name` | string | No | `''` | Deployment to watch (`rollout status`) |
 | `timeout` | string | No | `5m` | Rollout wait timeout (e.g. `5m`, `300s`) |
-| `kubectl_version` | string | No | `v1.30.0` | kubectl version to install |
+| `kubectl_version` | string | No | `v1.30.0` | kubectl version to install when the runner has none |
+| `kubelogin_version` | string | No | `v0.2.22` | kubelogin version to install when `cloud_provider` is `azure` |
 | `dry_run` | boolean | No | `false` | Validate without applying |
 
 ### AWS / EKS

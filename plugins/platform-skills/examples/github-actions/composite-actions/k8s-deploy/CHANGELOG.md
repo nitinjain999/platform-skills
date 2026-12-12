@@ -4,6 +4,13 @@ All notable changes to the `k8s-deploy` composite action.
 
 ## [Unreleased]
 
+### Changed
+- Tools are installed by pinned setup actions, not by downloading a binary in a `run:` step: `azure/use-kubelogin` (new `kubelogin_version` input, default `v0.2.22`) and, only when the runner has no kubectl, `azure/setup-kubectl` at `kubectl_version`.
+- On the Azure path `az aks install-cli` is gone, so the action no longer installs the latest kubectl as a side effect. The runner's kubectl is used, or `kubectl_version`.
+
+### Fixed
+- AKS: `kubelogin convert-kubeconfig` now uses `-l azurecli`, which reuses the session `azure/login` opened. `-l workloadidentity` reads `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_FEDERATED_TOKEN_FILE` from the environment, which `azure/login` does not export.
+
 ## [2.0.0] - 2026-05-24
 
 ### Breaking Changes

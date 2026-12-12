@@ -1,0 +1,40 @@
+{
+  "name": "platform-cloud-ops",
+  "version": "2.0.0",
+  "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), MCP servers, FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
+  "author": {
+    "name": "Nitin Jain",
+    "email": "5239798+nitinjain999@users.noreply.github.com",
+    "url": "https://github.com/nitinjain999"
+  },
+  "homepage": "https://github.com/nitinjain999/platform-skills",
+  "repository": "https://github.com/nitinjain999/platform-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "aws",
+    "azure",
+    "gcp",
+    "gke",
+    "mcp",
+    "finops",
+    "cost-optimization",
+    "observability",
+    "prometheus",
+    "opentelemetry",
+    "datadog",
+    "dynatrace",
+    "dora-metrics",
+    "chaos-engineering",
+    "incident-response",
+    "postmortem",
+    "platform-engineering"
+  ],
+  "userConfig": {
+    "required_tag_keys": {
+      "type": "string",
+      "title": "Required tag keys",
+      "description": "Comma-separated tag and label keys every resource must carry, for example owner,cost-center,environment. Used by finops and review checks.",
+      "default": "owner,cost-center,environment"
+    }
+  }
+}

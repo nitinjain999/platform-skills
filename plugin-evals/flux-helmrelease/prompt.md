@@ -1,5 +1,5 @@
 ---
-description: "Ported from evals/flux-helmrelease. Stuck HelmRelease, ClusterRole ownership conflict."
+description: "Ported from the former evals/flux-helmrelease checklist (removed in 2.0.0). Stuck HelmRelease, ClusterRole ownership conflict."
 tags: [fluxcd, smoke]
 max_turns: 12
 timeout_seconds: 420

@@ -62,7 +62,7 @@ jobs:
             local pattern="$2"
             local manager="$3"
 
-            if find . -path "./.git" -prune -o -name "$pattern" -print | grep -q .; then
+            if [ -n "$(find . -path "./.git" -prune -o -name "$pattern" -print -quit)" ]; then
               if grep -q "\"$manager\"" renovate.json; then
                 echo "✅ COVERED: $label ($manager)"
               else
@@ -76,7 +76,7 @@ jobs:
 
           # Match both extensions — a repo using .yaml exclusively is still an
           # Actions repo, and matching only *.yml reports a false SKIPPED.
-          if find .github/workflows \( -name "*.yml" -o -name "*.yaml" \) 2>/dev/null | grep -q .; then
+          if [ -n "$(find .github/workflows \( -name "*.yml" -o -name "*.yaml" \) -print -quit 2>/dev/null)" ]; then
             if grep -q '"github-actions"' renovate.json; then
               echo "✅ COVERED: GitHub Actions (github-actions)"
             else

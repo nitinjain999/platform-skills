@@ -5,7 +5,7 @@ custom_edit_url: null
 
 # Chaos Engineering Reference
 
-Covers Chaos Engineering on Kubernetes using Litmus Chaos v3 (CNCF graduated) and Chaos Mesh v2 (CNCF incubating). Both tools use Kubernetes CRDs for experiment definition and are GitOps-compatible.
+Covers Chaos Engineering on Kubernetes using Litmus Chaos v3 and Chaos Mesh v2 (both CNCF incubating projects). Both tools use Kubernetes CRDs for experiment definition and are GitOps-compatible.
 
 ---
 
@@ -13,7 +13,7 @@ Covers Chaos Engineering on Kubernetes using Litmus Chaos v3 (CNCF graduated) an
 
 | Scenario | Tool | Reason |
 |---|---|---|
-| General pod/node fault injection | Litmus Chaos | CNCF graduated, ChaosCenter UI, broad scaler support |
+| General pod/node fault injection | Litmus Chaos | CNCF incubating, ChaosCenter UI, broad scaler support |
 | Fine-grained network partitions | Chaos Mesh | NetworkChaos CRD supports bandwidth/latency/loss/partition |
 | GitOps-driven scheduled experiments | Either | Both support CRD-based schedules |
 | Already running Chaos Mesh | Chaos Mesh | No migration cost |
@@ -23,6 +23,16 @@ Covers Chaos Engineering on Kubernetes using Litmus Chaos v3 (CNCF graduated) an
 
 ## Installing Litmus Chaos v3
 
+Both installs take their Helm values from `$PLATFORM_SKILLS_HOME/examples/chaos`.
+
+### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
 ```bash
 helm repo add litmuschaos https://litmuschaos.github.io/litmus-helm/
 helm repo update
@@ -31,7 +41,7 @@ helm upgrade --install chaos litmuschaos/litmus \
   --namespace litmus \
   --create-namespace \
   --version 3.9.0 \
-  -f examples/chaos/litmus-install-values.yaml
+  -f "$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml"
 ```
 
 Verify:
@@ -48,12 +58,15 @@ kubectl get pods -n litmus
 helm repo add chaos-mesh https://charts.chaos-mesh.org
 helm repo update
 
+# ($PLATFORM_SKILLS_HOME as set in "Where the scripts come from" above)
 helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
   --namespace chaos-mesh \
   --create-namespace \
-  --version 2.7.0 \
-  -f examples/chaos/chaos-mesh-install-values.yaml
+  --version 2.8.9 \
+  -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
 ```
+
+From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 Verify:
 ```bash
@@ -245,16 +258,21 @@ Experiments are **time-bound and self-terminating**. On `duration` expiry, the t
 
 Manual abort:
 ```bash
-# Litmus
+# Litmus: stop the engine (.spec.engineState takes active or stop), or delete it
+kubectl patch chaosengine pod-delete-engine -n my-namespace \
+  --type merge -p '{"spec":{"engineState":"stop"}}'
 kubectl delete chaosengine pod-delete-engine -n my-namespace
 # Chaos Mesh
 kubectl delete networkchaos network-loss-20pct -n my-namespace
 ```
 
-Chaos Mesh also has a pause API:
+Chaos Mesh can also pause an experiment with an annotation. Pausing starts recovering the injected fault, and the paused time still counts toward `duration`:
 ```bash
 kubectl annotate networkchaos network-loss-20pct \
-  chaos-mesh.org/pause=true -n my-namespace
+  experiment.chaos-mesh.org/pause=true -n my-namespace
+# Resume: remove the annotation
+kubectl annotate networkchaos network-loss-20pct \
+  experiment.chaos-mesh.org/pause- -n my-namespace
 ```
 
 ---
