@@ -81,7 +81,7 @@ jobs:
     if: ${{ vars.TEST_DATABASE_AVAILABLE == 'true' }}
     services:
       postgres:
-        image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_USER: testuser
           POSTGRES_PASSWORD: testpass
