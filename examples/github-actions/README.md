@@ -80,7 +80,7 @@ Top-level workflows are runnable examples. Reusable workflows and composite acti
 - uses: actions/checkout@v4
 
 # ✅ Pinned to immutable SHA
-- uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 ```
 
 ### 2. Limit Token Permissions
@@ -98,14 +98,14 @@ permissions:
 ```yaml
 # ❌ Long-lived access keys
 - name: Configure AWS credentials
-  uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+  uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
   with:
     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
 # ✅ OIDC with short-lived tokens
 - name: Configure AWS credentials
-  uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+  uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
   with:
     role-to-assume: arn:aws:iam::123456789012:role/github-actions-role
     aws-region: us-east-1
@@ -159,14 +159,14 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - uses: hashicorp/setup-terraform@a1502cd9e758c50496cc9ac5013915b74a51c08a  # v3.0.0
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3.1.2
         with:
           terraform_version: 1.7.0
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -186,7 +186,7 @@ jobs:
         continue-on-error: true
 
       - name: Comment PR
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b  # v7.1.0
         with:
           script: |
             const output = `#### Terraform Plan 📖
@@ -237,7 +237,7 @@ jobs:
 
 ```yaml
 - name: Cache Terraform
-  uses: actions/cache@13aacd865c20de90d75de3b17ebe84f7a17d57d2  # v4.0.0
+  uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
   with:
     path: |
       ~/.terraform.d/plugin-cache
