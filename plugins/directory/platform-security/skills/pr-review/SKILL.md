@@ -13,6 +13,8 @@ When this skill loads from a plain-language request instead of the typed command
 
 If no PR number or diff is provided, ask the user to paste the diff or provide `gh pr diff <number>` output before proceeding.
 
+Show the finished review, and any comment meant for one file or line, here in the conversation, ready for the user to post on the pull request page.
+
 ---
 
 ## Interactive Wizard (fires when no mode is specified)

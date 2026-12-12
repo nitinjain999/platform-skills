@@ -10,9 +10,9 @@ When this skill loads from a plain-language request instead of the typed command
 ```bash
 # Verify current stable version before installing (Karpenter uses OCI, not a Helm repo):
 crane ls public.ecr.aws/karpenter/karpenter | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -5
-# Pin to the version from that output, e.g.:
-# helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version x.y.z
 ```
+
+Install Karpenter with the Helm chart from its [getting-started guide](https://karpenter.sh/docs/getting-started/getting-started-with-karpenter/), pinned to the version from that output.
 
 All guidance targets the `karpenter.sh/v1` API. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0 — if you are on v0.x, use `migrate` mode first.
 
@@ -468,29 +468,11 @@ Upgrade Karpenter, including the v0.x → v1.x CRD migration.
    | `spec.amiSelector` | `spec.amiSelectorTerms` (list) |
    | `spec.instanceProfile` | `spec.instanceProfile` or `spec.role` |
 
-4. For patch/minor upgrades (v1.x → v1.y), show the diff and let the user run the upgrade, and the rollback in step 6; never run `helm upgrade` or `helm rollback` yourself:
-   ```bash
-   # Check release notes for deprecated fields or changed defaults; the chart is OCI, so there is no repo to update
-   helm diff upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
-     --version <target-version> \
-     --namespace karpenter \
-     -f karpenter-values.yaml
+4. For patch/minor upgrades (v1.x → v1.y), show the diff and let the user run the upgrade, and the rollback in step 6; never run `helm upgrade` or `helm rollback` yourself. Use the Karpenter OCI charts named in the [Karpenter upgrade guide](https://karpenter.sh/docs/upgrading/upgrade-guide/), all at `<target-version>` in the `karpenter` namespace:
+   - Check the release notes for deprecated fields or changed defaults, then preview the controller upgrade with `helm diff upgrade` and the values file `karpenter-values.yaml`
+   - Install or upgrade the `karpenter-crd` release first (with `--create-namespace`), at the same version as the controller. Upgrading the `karpenter` chart never changes CRDs: Helm installs a chart's `crds/` directory only on first install
+   - Then upgrade the `karpenter` controller release with `--reuse-values --atomic --timeout 5m`
 
-   # CRDs first, at the same version as the controller. Upgrading the karpenter chart
-   # never changes CRDs: Helm installs a chart's crds/ directory only on first install
-   helm upgrade --install karpenter-crd oci://public.ecr.aws/karpenter/karpenter-crd \
-     --version <target-version> \
-     --namespace karpenter \
-     --create-namespace
-
-   # Then the controller
-   helm upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
-     --version <target-version> \
-     --namespace karpenter \
-     --reuse-values \
-     --atomic \
-     --timeout 5m
-   ```
    If the `karpenter-crd` install fails with `invalid ownership metadata`, the CRDs were first installed by the controller chart and have to be adopted once: see `references/karpenter.md` → CRD upgrades.
 
 5. Post-upgrade validation:

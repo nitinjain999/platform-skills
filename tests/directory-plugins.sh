@@ -6,12 +6,13 @@
 # refused on every one of them.
 #
 # Checks, each a failure (never a skip), per plugin:
-#   1. layout: only .claude-plugin/plugin.json, .claude-plugin/icon.png,
-#      README.md, LICENSE, NOTICE, skills/<name>/SKILL.md and references/<file>.md.
-#      That is Markdown, JSON and one image: no script, agent, command, hook or
-#      settings file can be present. No symlinks, and no file .gitignore keeps
-#      out of a commit
-#   2. size: text (every file but the icon) within `maxTextBytes` of
+#   1. layout: only .claude-plugin/plugin.json, README.md, LICENSE, NOTICE,
+#      skills/<name>/SKILL.md and references/<file>.md. That is Markdown and
+#      JSON: no script, agent, command, hook or settings file can be present,
+#      and no image (v2.0.2 was refused for the listing icon, an image the
+#      directory could not check; the listing keeps the icon it imported). No
+#      symlinks, and no file .gitignore keeps out of a commit
+#   2. size: text (every file) within `maxTextBytes` of
 #      scripts/directory-plugins.json (the refusal of v1.45.10 put the limit at
 #      500 KiB), no single text file over `maxFileBytes` and no more than
 #      `maxFiles` files (the directory's published checklist holds a plugin
@@ -83,7 +84,7 @@ git ls-files | sort > "$work/tracked"
 awk -F/ '{ p = $1; for (i = 2; i <= NF; i++) { print p; p = p "/" $i } }' "$work/tracked" \
   | sort -u > "$work/tracked-dirs"
 
-LAYOUT='^(\.claude-plugin/(plugin\.json|icon\.png)|README\.md|LICENSE|NOTICE|skills/[a-z0-9-]+/SKILL\.md|references/[A-Za-z0-9_.-]+\.md)$'
+LAYOUT='^(\.claude-plugin/plugin\.json|README\.md|LICENSE|NOTICE|skills/[a-z0-9-]+/SKILL\.md|references/[A-Za-z0-9_.-]+\.md)$'
 
 check_plugin() {
   local name="$1" dir="$DIR/$1" before="$ERRORS"
@@ -109,12 +110,12 @@ check_plugin() {
 
   # 2. size
   local text
-  text="$(cd "$dir" && find . -type f ! -name icon.png -exec cat {} + | wc -c | tr -d ' ')"
+  text="$(cd "$dir" && find . -type f -exec cat {} + | wc -c | tr -d ' ')"
   if [ "$text" -gt "$max_text" ]; then
     fail "$name: $text bytes of text, over the $max_text budget (the directory refuses above 512000). Move a skill to another plugin in scripts/directory-plugins.json"
   fi
   local big count
-  big="$(cd "$dir" && find . -type f ! -name icon.png -size +"${max_file}"c | sed 's|^\./||' | tr '\n' ' ')"
+  big="$(cd "$dir" && find . -type f -size +"${max_file}"c | sed 's|^\./||' | tr '\n' ' ')"
   [ -z "$big" ] || fail "$name: text files over $max_file bytes (the directory holds a plugin with one of 262144 or more): $big"
   count="$(find "$dir" -type f | wc -l | tr -d ' ')"
   [ "$count" -le "$max_files" ] || fail "$name: $count files, over the directory's limit of $max_files"

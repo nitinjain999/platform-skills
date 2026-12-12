@@ -564,7 +564,7 @@ provider "azurerm" {
 
 After OIDC credentials are configured, the runner needs a kubeconfig that points at the cluster. Each cloud has a different CLI command and a non-obvious requirement.
 
-### EKS — aws eks update-kubeconfig
+### EKS — kubeconfig from the AWS CLI
 
 ```yaml
 - name: Configure AWS credentials via OIDC
@@ -572,13 +572,21 @@ After OIDC credentials are configured, the runner needs a kubeconfig that points
   with:
     role-to-assume: ${{ vars.AWS_ROLE_ARN }}
     aws-region: us-east-1
+```
 
+The next step writes the kubeconfig entry for the cluster (`my-cluster` in `us-east-1`) with the AWS CLI's `aws eks` kubeconfig command, as the [Amazon EKS user guide](https://docs.aws.amazon.com/eks/latest/userguide/create-kubeconfig.html) shows.
+
+[//]: # (full-plugin-only)
+
+```yaml
 - name: Update kubeconfig for EKS
   shell: bash
   run: aws eks update-kubeconfig --name my-cluster --region us-east-1
 ```
 
-No extra tooling. `aws eks update-kubeconfig` writes a kubeconfig entry that calls `aws eks get-token` as a credential exec plugin — token refresh is automatic. The calling IAM role needs `eks:DescribeCluster` plus a Kubernetes RBAC binding.
+[//]: # (/full-plugin-only)
+
+No extra tooling. That kubeconfig entry calls `aws eks get-token` as a credential exec plugin — token refresh is automatic. The calling IAM role needs `eks:DescribeCluster` plus a Kubernetes RBAC binding.
 
 **Kubernetes RBAC — bind the IAM role:**
 
@@ -599,7 +607,7 @@ subjects:
 
 ---
 
-### AKS — az aks get-credentials + kubelogin
+### AKS — kubeconfig from the Azure CLI + kubelogin
 
 ```yaml
 - name: Azure login via OIDC
@@ -613,7 +621,13 @@ subjects:
   uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29  # v1.3
   with:
     kubelogin-version: 'v0.2.22'   # pin it; 'latest' also needs GITHUB_TOKEN to look up releases
+```
 
+The next step fetches the cluster's kubeconfig (resource group `my-rg`, cluster `my-cluster`, overwriting an existing entry) with the Azure CLI's `az aks` command, then runs `kubelogin convert-kubeconfig -l azurecli` in the same step.
+
+[//]: # (full-plugin-only)
+
+```yaml
 - name: Get AKS credentials
   shell: bash
   run: |
@@ -624,16 +638,18 @@ subjects:
     kubelogin convert-kubeconfig -l azurecli
 ```
 
+[//]: # (/full-plugin-only)
+
 **Why kubelogin is required:** AKS clusters with Azure AD / Entra ID integration generate a kubeconfig that uses `kubelogin` as an exec credential plugin in `devicelogin` mode — which opens a browser and hangs in CI. `kubelogin convert-kubeconfig -l azurecli` rewrites the exec plugin to get its token from the Azure CLI session that `azure/login` opened with OIDC; kubelogin caches nothing itself in this mode. Skip this step and every `kubectl` command hangs indefinitely. This mode works only with AKS-managed Entra ID integration.
 
-Don't use `-l workloadidentity` here. That mode reads `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_FEDERATED_TOKEN_FILE` and `AZURE_AUTHORITY_HOST` from the environment, and `azure/login` sets none of them: it passes the OIDC token straight to `az login --federated-token`. See the kubelogin docs for the [Azure CLI](https://azure.github.io/kubelogin/concepts/login-modes/azurecli.html) and [workload identity](https://azure.github.io/kubelogin/concepts/login-modes/workloadidentity.html) login modes.
+Don't use `-l workloadidentity` here. That mode reads `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_FEDERATED_TOKEN_FILE` and `AZURE_AUTHORITY_HOST` from the environment, and `azure/login` sets none of them: it passes the OIDC token straight to the Azure CLI's own sign-in (`--federated-token`). See the kubelogin docs for the [Azure CLI](https://azure.github.io/kubelogin/concepts/login-modes/azurecli.html) and [workload identity](https://azure.github.io/kubelogin/concepts/login-modes/workloadidentity.html) login modes.
 
 `azure/use-kubelogin` puts the pinned kubelogin release on the PATH and leaves the runner's kubectl alone. Pinning both the action SHA and `kubelogin-version` means no step downloads whatever is newest at run time.
 
 **Grant the service principal cluster access:**
 
 ```bash
-# Cluster User Role — allows az aks get-credentials
+# Cluster User Role — allows fetching the cluster user kubeconfig
 az role assignment create \
   --assignee <service-principal-object-id> \
   --role "Azure Kubernetes Service Cluster User Role" \
@@ -644,15 +660,21 @@ az role assignment create \
 
 ---
 
-### GKE — google-github-actions/auth + get-gke-credentials
+### GKE — google-github-actions/auth + Google's GKE kubeconfig action
 
 ```yaml
 - name: Authenticate to GCP
   uses: google-github-actions/auth@6fc4af4b145ae7821d527454aa9bd537d1f2dc5f  # v2.1.7
   with:
     workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/github
-    service_account: deployer@my-project.iam.gserviceaccount.com
+    service_account: YOUR_DEPLOYER_SA_EMAIL
+```
 
+`YOUR_DEPLOYER_SA_EMAIL` is the email address of the Google service account the workflow deploys as. The next step writes the kubeconfig entry for the cluster (`my-cluster` in `us-central1`, project `my-project`) with Google's GKE kubeconfig action from the `google-github-actions` organisation, pinned to a full commit SHA like the auth step.
+
+[//]: # (full-plugin-only)
+
+```yaml
 - name: Get GKE credentials
   uses: google-github-actions/get-gke-credentials@20b2b9f6b9a6a5cc0b7a435e26fdb9cf6de2e1fa  # v2.3.1
   with:
@@ -661,7 +683,9 @@ az role assignment create \
     project_id: my-project
 ```
 
-No extra kubeconfig manipulation. `get-gke-credentials` installs `gke-gcloud-auth-plugin` and writes a kubeconfig entry that uses it — token refresh is automatic.
+[//]: # (/full-plugin-only)
+
+No extra kubeconfig manipulation. The action installs GKE's kubectl auth plugin and writes a kubeconfig entry that uses it — token refresh is automatic.
 
 **Workload Identity Federation setup (Terraform):**
 
@@ -698,8 +722,8 @@ resource "google_service_account_iam_member" "wif_binding" {
 
 | | EKS | AKS | GKE |
 |---|---|---|---|
-| Kubeconfig command | `aws eks update-kubeconfig` | `az aks get-credentials` | `get-gke-credentials` action |
-| Extra tool needed | None | `kubelogin` (pinned via `azure/use-kubelogin`) | `gke-gcloud-auth-plugin` (action installs it) |
+| Kubeconfig step | AWS CLI (`aws eks`) | Azure CLI (`az aks`) | Google's GKE kubeconfig action |
+| Extra tool needed | None | `kubelogin` (pinned via `azure/use-kubelogin`) | GKE's kubectl auth plugin (action installs it) |
 | Non-interactive quirk | None | Must run `kubelogin convert-kubeconfig -l azurecli` | None |
 | OIDC trust setup | IAM role trust policy | App registration federated credential | WIF pool + provider + SA IAM binding |
 | Kubernetes RBAC subject | IAM role ARN | AAD group or SP object ID | Service account email |
@@ -1712,7 +1736,9 @@ Ephemeral (single-use) runners are the recommended security posture for composit
 | Disk artifacts (kubeconfig, token files) | Must be manually cleaned with `if: always()` | Disappear with the VM |
 | Compromised runner from supply-chain attack | Affects all subsequent jobs | Blast radius is one job |
 
-**Enforce ephemeral runners via org policy (GitHub Enterprise):**
+**Enforce ephemeral runners via org policy (GitHub Enterprise):** an org admin makes this change to the runner group from their own account. The skill never changes organisation settings.
+
+[//]: # (full-plugin-only)
 
 ```yaml
 # Org admin, in your own terminal. The skill prints this and does not run it.
@@ -1723,6 +1749,8 @@ gh api \
   -f runs_on_self_hosted_runners_only=true \
   -f runners_type="ephemeral"
 ```
+
+[//]: # (/full-plugin-only)
 
 **In your action's README**, call out when ephemeral runners matter:
 

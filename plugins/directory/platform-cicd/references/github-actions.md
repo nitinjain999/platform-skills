@@ -68,10 +68,10 @@ Composite actions package a sequence of steps into a single reusable `uses:` cal
 **Slash command:** `/platform-cicd:composite-actions generate` — guided interview → full repo scaffold → optional PR
 
 **Working examples:**
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform, job summary
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, `::add-mask::`, secrets flow
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, kubeconfig secret, cleanup post-step
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, OIDC, idempotent PR comment
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, SARIF, annotations
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining, changelog
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/pr-comment/` — `github-script`, upsert pattern, token scoping
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform, job summary
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, `::add-mask::`, secrets flow
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, kubeconfig secret, cleanup post-step
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, OIDC, idempotent PR comment
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, SARIF, annotations
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining, changelog
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/pr-comment/` — `github-script`, upsert pattern, token scoping

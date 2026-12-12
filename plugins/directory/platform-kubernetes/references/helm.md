@@ -471,17 +471,7 @@ Schema validation runs automatically on `helm install` and `helm lint`. Bad valu
 
 ### Chart.yaml with Dependencies
 
-```yaml
-dependencies:
-  - name: postgresql
-    version: ~15.5.0
-    repository: https://charts.bitnami.com/bitnami
-    condition: postgresql.enabled
-  - name: redis
-    version: ~19.0.0
-    repository: https://charts.bitnami.com/bitnami
-    condition: redis.enabled
-```
+Each entry under `dependencies:` in `Chart.yaml` gives the chart `name`, a `version` range, the `repository` address that the chart's own docs give, and a `condition:` that switches it off, for example `postgresql` at `~15.5.0` with `condition: postgresql.enabled` and `redis` at `~19.0.0` with `condition: redis.enabled`.
 
 Rules:
 - Use `~X.Y.Z` (patch-level float) — never an exact pin or a major float
@@ -630,28 +620,4 @@ spec:
 
 ### Argo CD Application
 
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: myapp
-  namespace: argocd
-spec:
-  project: platform-apps
-  source:
-    repoURL: https://charts.example.com
-    chart: mychart
-    targetRevision: 0.1.0
-    helm:
-      values: |
-        replicaCount: 2
-        image:
-          tag: v1.2.3
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: myapp
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-```
+An Argo CD `Application` installs the same chart from a Helm repository source: `source.chart` names the chart, `source.targetRevision` pins its version (`0.1.0`), `source.repoURL` is the chart repository address, and `source.helm.values` carries the overrides. `syncPolicy.automated` with `prune: true` and `selfHeal: true` removes what was deleted from Git and reverts changes made in the cluster.

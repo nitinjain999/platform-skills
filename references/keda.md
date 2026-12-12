@@ -8,7 +8,7 @@ custom_edit_url: null
 Covers KEDA (Kubernetes Event-Driven Autoscaling) v2.x — ScaledObject, ScaledJob, TriggerAuthentication, ClusterTriggerAuthentication, scalers (CPU, memory, Prometheus, Kafka, SQS, Redis, Cron, HTTP Add-on, Azure Service Bus), scaling lifecycle, security patterns, GitOps integration, and troubleshooting.
 
 > **KEDA version baseline**
-> This guide targets KEDA v2.14+ (stable). ScaledObject and ScaledJob use `keda.sh/v1alpha1`. The HTTP Add-on is a separate Helm chart (`kedacore/keda-add-ons-http`).
+> This guide targets KEDA v2.14+ (stable). ScaledObject and ScaledJob use `keda.sh/v1alpha1`. The HTTP Add-on is a separate Helm chart (`keda-add-ons-http`).
 
 ---
 
@@ -65,6 +65,10 @@ KEDA installs three components:
 
 ### Helm (recommended)
 
+Install KEDA with the Helm chart from its [deployment guide](https://keda.sh/docs/latest/deploy/), pinned to an exact chart version that supports your Kubernetes version (see Version Compatibility below), such as 2.14.0, as release `keda` in the `keda` namespace. Set `watchNamespace=""`, and give both the operator and the metrics server requests of 100m CPU and 100Mi memory and limits of 1 CPU and 1000Mi memory.
+
+[//]: # (full-plugin-only)
+
 ```bash
 helm repo add kedacore https://kedacore.github.io/charts
 helm repo update
@@ -83,6 +87,8 @@ helm upgrade --install keda kedacore/keda \
   --set resources.metricServer.limits.cpu=1 \
   --set resources.metricServer.limits.memory=1000Mi
 ```
+
+[//]: # (/full-plugin-only)
 
 `watchNamespace=""` means KEDA watches all namespaces. Set to a specific namespace for single-tenant installs.
 
@@ -526,13 +532,17 @@ triggers:
 
 ### HTTP Add-on (separate chart)
 
-The HTTP Add-on requires installing `kedacore/keda-add-ons-http` separately. It adds an `HTTPScaledObject` kind that intercepts HTTP traffic and scales a Deployment from zero.
+The HTTP Add-on is a separate chart, `keda-add-ons-http`, from the same KEDA chart repository. Install it as release `keda-add-ons-http` in the `keda` namespace, pinned to a chart version such as 0.9.0. It adds an `HTTPScaledObject` kind that intercepts HTTP traffic and scales a Deployment from zero.
+
+[//]: # (full-plugin-only)
 
 ```bash
 helm upgrade --install keda-add-ons-http kedacore/keda-add-ons-http \
   --namespace keda \
   --version 0.9.0
 ```
+
+[//]: # (/full-plugin-only)
 
 ```yaml
 apiVersion: http.keda.sh/v1alpha1

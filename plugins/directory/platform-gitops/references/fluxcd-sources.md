@@ -89,18 +89,7 @@ For Helm charts, prefer `OCIRepository` + `spec.chartRef` over `HelmRepository` 
 
 ## HelmRepository
 
-Manages an HTTPS Helm chart index.
-
-```yaml
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: cert-manager
-  namespace: flux-system
-spec:
-  interval: 1h
-  url: https://charts.jetstack.io
-```
+Manages an HTTPS Helm chart index. Declare one per chart repository, with `spec.url` set to the HTTPS index address that the chart's install docs give and an `interval` such as `1h`.
 
 For OCI registries, use `OCIRepository` instead — it supports Cosign verification and doesn't require a separate index fetch.
 

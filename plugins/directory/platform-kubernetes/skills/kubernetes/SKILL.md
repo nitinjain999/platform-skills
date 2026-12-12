@@ -63,8 +63,10 @@ metadata:
     environment: production
     managed-by: platform
   annotations:
-    contact: platform@org.com
+    contact: YOUR_TEAM_CONTACT_EMAIL
 ```
+
+`YOUR_TEAM_CONTACT_EMAIL` is the owning team's contact address: ask for it with the team name, and leave the placeholder in if nobody knows it.
 
 ### Resource quota
 
@@ -581,7 +583,7 @@ For event-driven autoscaling: `/platform-kubernetes:keda`
 For node provisioning: `/platform-kubernetes:karpenter`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/kubernetes/deployment-baseline.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/kubernetes/namespace-baseline.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/kubernetes/network-policy-default-deny.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/kubernetes/pod-disruption-budget.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/kubernetes/deployment-baseline.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/kubernetes/namespace-baseline.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/kubernetes/network-policy-default-deny.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/kubernetes/pod-disruption-budget.yaml`

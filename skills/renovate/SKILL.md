@@ -1,6 +1,6 @@
 ---
 name: renovate
-description: "Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, choosing automerge and schedule, or adding private registry hostRules."
+description: "Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, choosing automerge and schedule, or adding host settings for private registries."
 argument-hint: "[generate|workflow|precommit|all]"
 title: "Renovate Command"
 sidebar_label: "renovate"
@@ -77,7 +77,7 @@ If `private-registry`: What is the registry hostname? (e.g., `app.terraform.io`)
 Do you use a private Helm chart registry?
 
   1. oci   — oci://registry.example.com (OCI-based, e.g. ECR, GHCR, Harbor)
-  2. http  — https://charts.example.com (classic HTTP repository)
+  2. http  — classic HTTP chart repository (an index.yaml served over HTTPS)
   3. no    — only public charts (Artifact Hub, Bitnami, etc.)
 
 Enter 1–3 (or press Enter to skip):
@@ -399,7 +399,7 @@ Apply `pinDigests` based on Q2:
 
 Emit the following sections only for the options chosen in Q5–Q7. Omit any section for which the user answered "no" or skipped.
 
-**Credentials in `hostRules`.** `renovate.json` is committed, so it never holds a credential. It holds a reference, `{{ secrets.NAME }}`, which Renovate replaces at run time and masks in its logs. Tell the user where each value lives:
+**Credentials for private registries.** A private registry needs Renovate host settings, set up with the Renovate admin. `renovate.json` is committed, so it never holds a credential. It holds a reference, `{{ secrets.NAME }}`, which Renovate replaces at run time and masks in its logs. Tell the user where each value lives:
 
 - **Mend-hosted Renovate App:** an org admin adds it in the *Credentials* section of the organization or repository settings at developer.mend.io.
 - **Self-hosted Renovate:** the bot's `secrets` admin option, filled from the CI secret store. With `renovatebot/github-action`, store a JSON object of name/value pairs as one CI secret and map it onto the step: `env: RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}`. The action passes every `RENOVATE_*` variable to Renovate.
@@ -429,7 +429,9 @@ Add to `packageRules`:
 
 **Option B — Private Terraform registry (`private-registry`, host = `<hostname>`):**
 
-`source = "<hostname>/<namespace>/<module>/<provider>"` with a `version = "..."` attribute is parsed under the `terraform-module` datasource for any hostname — only a `hostRules` entry for authentication is needed.
+`source = "<hostname>/<namespace>/<module>/<provider>"` with a `version = "..."` attribute is parsed under the `terraform-module` datasource for any hostname. The only other need is Renovate host settings for `<hostname>` with a registry token that has read access only (see "Credentials for private registries" above).
+
+[//]: # (full-plugin-only)
 
 Add to `hostRules`:
 ```json
@@ -439,11 +441,17 @@ Add to `hostRules`:
 }
 ```
 
-> Store `TF_REGISTRY_TOKEN` as a Renovate secret (see "Credentials in `hostRules`" above): a registry token with read access only.
+> Store `TF_REGISTRY_TOKEN` as a Renovate secret (see "Credentials for private registries" above): a registry token with read access only.
+
+[//]: # (/full-plugin-only)
 
 ---
 
 #### Q6 — Private Helm registry
+
+Charts from a private registry, OCI or HTTP, need Renovate host settings for `<host>` (see "Credentials for private registries" above), with an account that can pull charts and nothing more.
+
+[//]: # (full-plugin-only)
 
 **OCI registry (`oci`, host = `<host>`):**
 
@@ -492,17 +500,28 @@ Add to `packageRules`:
 
 > Store `HELM_REGISTRY_USERNAME` and `HELM_REGISTRY_PASSWORD` as Renovate secrets: an account that can pull charts and nothing more.
 
+[//]: # (/full-plugin-only)
+
 ---
 
 #### Q7 — Private container image registry
 
+Each registry type selected needs Renovate host settings for its host (see "Credentials for private registries" above), unless the notes below say the registry needs none.
+
+[//]: # (full-plugin-only)
+
 For each registry type selected, add the corresponding `hostRules` entry. Collect all entries into a single `"hostRules": [...]` array in the final `renovate.json`.
+
+[//]: # (/full-plugin-only)
 
 **AWS ECR (`ecr`, host = `<account>.dkr.ecr.<region>.amazonaws.com`):**
 
-> Recommended for self-hosted Renovate: run it under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and emit no `hostRules` entry for ECR. With no username and password, Renovate requests the ECR token itself through the AWS SDK default credential chain, so there is no key to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports to the action's `env-regex` so the role's short-lived credentials reach the Renovate container.
+> Recommended for self-hosted Renovate: run it under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and emit no host settings for ECR. With no username and password, Renovate requests the ECR token itself through the AWS SDK default credential chain, so there is no key to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports to the action's `env-regex` so the role's short-lived credentials reach the Renovate container.
 
-The Mend-hosted app runs outside your AWS account, so it has no role to use. For it, use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it:
+The Mend-hosted app runs outside your AWS account, so it has no role to use. For it, use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it.
+
+[//]: # (full-plugin-only)
+
 ```json
 {
   "matchHost": "<account>.dkr.ecr.<region>.amazonaws.com",
@@ -512,11 +531,16 @@ The Mend-hosted app runs outside your AWS account, so it has no role to use. For
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 **Google GCR / Artifact Registry (`gcr`, host = `gcr.io` or `<region>-docker.pkg.dev`):**
 
-> Recommended for self-hosted Renovate: Workload Identity or Application Default Credentials, with no `hostRules` credentials. When a Google registry's rule has no username, password or token, Renovate gets a token through ADC. The service account needs `artifactregistry.repositories.downloadArtifacts`.
+> Recommended for self-hosted Renovate: Workload Identity or Application Default Credentials, with no credentials in the host settings. When a Google registry's rule has no username, password or token, Renovate gets a token through ADC. The service account needs `artifactregistry.repositories.downloadArtifacts`.
 
-Otherwise, a service account key stored as a Renovate secret:
+Otherwise, use a service account key stored as a Renovate secret.
+
+[//]: # (full-plugin-only)
+
 ```json
 {
   "matchHost": "gcr.io",
@@ -527,7 +551,12 @@ Otherwise, a service account key stored as a Renovate secret:
 ```
 For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
 
+[//]: # (/full-plugin-only)
+
 **Azure ACR (`acr`, host = `<registry>.azurecr.io`):**
+
+[//]: # (full-plugin-only)
+
 ```json
 {
   "matchHost": "<registry>.azurecr.io",
@@ -536,9 +565,15 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
   "password": "{{ secrets.ACR_CLIENT_SECRET }}"
 }
 ```
+
+[//]: # (/full-plugin-only)
+
 > Recommended: a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` as Renovate secrets.
 
 **Harbor / self-hosted (`harbor`, host = `<registry-host>`):**
+
+[//]: # (full-plugin-only)
+
 ```json
 {
   "matchHost": "<registry-host>",
@@ -547,9 +582,12 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
   "password": "{{ secrets.REGISTRY_PASSWORD }}"
 }
 ```
-> Store both as Renovate secrets. On Harbor, use a robot account that can only pull.
 
-After collecting all private registry `hostRules`, also add a `packageRules` entry to group image updates per registry:
+[//]: # (/full-plugin-only)
+
+> Store the username and password as Renovate secrets. On Harbor, use a robot account that can only pull.
+
+For each private image registry, also add a `packageRules` entry to group image updates per registry:
 ```json
 {
   "description": "Container images from private registry <registry-host>",
@@ -571,13 +609,18 @@ Collect all objects from Steps 2 and 2.5 into the final `renovate.json` followin
   "$schema": "...",
   "extends": [...],
   ... base config keys ...,
-  "hostRules": [ ... one entry per private registry ... ],
   "customManagers": [ ... one entry per custom source pattern ... ],
   "packageRules": [ ... all per-manager + private registry rules ... ]
 }
 ```
 
-Omit `hostRules` if no private registries were configured. Omit `customManagers` if no custom source patterns apply.
+[//]: # (full-plugin-only)
+
+Put the host entries from Step 2.5 in a `"hostRules": [ ... one entry per private registry ... ]` array after the base config keys, before `customManagers`. Omit `hostRules` if no private registries were configured.
+
+[//]: # (/full-plugin-only)
+
+Omit `customManagers` if no custom source patterns apply.
 
 Collect all per-detected-manager objects into a single `"packageRules": [...]` array in the final `renovate.json`. Do not emit them as separate JSON blocks.
 

@@ -221,8 +221,19 @@ spec:
     url: "oci://ghcr.io/my-org/fleet-manifests"
     ref: "latest"
     path: "clusters/production"
+```
+
+A private registry also needs `spec.sync.pullSecret`, naming the Secret Flux pulls the artifact with; "Registry authentication" below covers where that Secret comes from.
+
+[//]: # (full-plugin-only)
+
+```yaml
+spec:
+  sync:
     pullSecret: "registry-auth"
 ```
+
+[//]: # (/full-plugin-only)
 
 ### Check FluxReport health
 
@@ -232,7 +243,9 @@ kubectl get fluxreport flux -n flux-system -o yaml
 
 ### Install Flux Operator
 
-Pin an exact chart version; the [operator install guide](https://fluxoperator.dev/docs/guides/install/) lists the current release.
+Install the operator with its Helm chart into the `flux-system` namespace, as the [operator install guide](https://fluxoperator.dev/docs/guides/install/) describes. Pin an exact chart version; the guide lists the current release.
+
+[//]: # (full-plugin-only)
 
 ```bash
 helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
@@ -240,6 +253,8 @@ helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-opera
   --create-namespace \
   --version 0.65.0
 ```
+
+[//]: # (/full-plugin-only)
 
 ## ResourceSet and ResourceSetInputProvider
 
@@ -287,9 +302,19 @@ spec:
   url: "oci://ghcr.io/my-org/tenant-app"
   filter:
     semver: "1.x"
+```
+
+A private registry also needs `spec.secretRef`, naming the registry's pull Secret (see "Registry authentication" below).
+
+[//]: # (full-plugin-only)
+
+```yaml
+spec:
   secretRef:
     name: registry-auth
 ```
+
+[//]: # (/full-plugin-only)
 
 ## Gitless (OCI-based) delivery
 
@@ -330,9 +355,19 @@ spec:
   url: oci://ghcr.io/my-org/fleet-manifests
   ref:
     tag: latest
+```
+
+A private registry also needs `spec.secretRef`, naming the registry's pull Secret; a cloud registry uses `spec.provider` instead (see "Registry authentication" below).
+
+[//]: # (full-plugin-only)
+
+```yaml
+spec:
   secretRef:
     name: registry-auth
 ```
+
+[//]: # (/full-plugin-only)
 
 ### HelmRelease from OCI (recommended over HTTPS)
 
@@ -434,8 +469,6 @@ metadata:
 spec:
   image: ghcr.io/your-org/my-app
   interval: 5m
-  secretRef:
-    name: registry-credentials
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -479,6 +512,19 @@ spec:
     strategy: Setters
 ```
 
+A private registry also needs `spec.secretRef` on the `ImageRepository`, naming the registry's pull Secret (see "Registry authentication" below).
+
+[//]: # (full-plugin-only)
+
+```yaml
+# ImageRepository my-app
+spec:
+  secretRef:
+    name: registry-credentials
+```
+
+[//]: # (/full-plugin-only)
+
 Mark the image field in the deployment manifest:
 
 ```yaml
@@ -504,8 +550,6 @@ spec:
   url: "oci://ghcr.io/my-org/my-app"
   filter:
     semver: "1.x"
-  secretRef:
-    name: registry-auth
 ---
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
@@ -533,6 +577,19 @@ spec:
             APP_IMAGE_TAG: "<< inputs.tag >>"
 ```
 
+A private registry also needs `spec.secretRef` on the `ResourceSetInputProvider`, naming the registry's pull Secret (see "Registry authentication" below).
+
+[//]: # (full-plugin-only)
+
+```yaml
+# ResourceSetInputProvider app-image-tag
+spec:
+  secretRef:
+    name: registry-auth
+```
+
+[//]: # (/full-plugin-only)
+
 ### Registry authentication
 
 **Cloud registries (ECR, ACR, GAR): no Secret.** Set `spec.provider` and give `image-reflector-controller` a cloud identity. The controller then fetches short-lived registry tokens itself, so nobody creates, stores or refreshes a registry Secret.
@@ -551,11 +608,11 @@ spec:
 
 `OCIRepository` takes the same `spec.provider`, with the identity on source-controller. For gitless automation, the `ECRArtifactTag`, `ACRArtifactTag` and `GARArtifactTag` input provider types authenticate without a Secret. Identity setup per cloud: [Flux integrations](https://fluxcd.io/flux/integrations/).
 
-**Other private registries (GHCR, Docker Hub):** point `secretRef` at a `kubernetes.io/dockerconfigjson` Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git.
+**Other private registries (GHCR, Docker Hub):** `secretRef` names a pull Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git.
 
 [//]: # (full-plugin-only)
 
-To create it by hand on a test cluster (the token ends up in your shell history):
+The Secret has type `kubernetes.io/dockerconfigjson`. To create it by hand on a test cluster (the token ends up in your shell history):
 
 ```bash
 kubectl create secret docker-registry registry-credentials \

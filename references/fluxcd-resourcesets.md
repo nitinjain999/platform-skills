@@ -192,7 +192,7 @@ When multiple inputs produce resources with identical GVK + namespace + name, th
 
 ### Gitless multi-tenant fleet
 
-Chain of ResourceSets with `dependsOn`: **policies → infra → apps**. Each tenant gets a Namespace, OCIRepository, Kustomization, RBAC, and registry credentials — all from a single ResourceSet template.
+Chain of ResourceSets with `dependsOn`: **policies → infra → apps**. Each tenant gets a Namespace, OCIRepository, Kustomization, RBAC, and the pull Secret for its registry — all from a single ResourceSet template.
 
 ### Preview environments
 
@@ -213,8 +213,6 @@ metadata:
 spec:
   type: OCIArtifactTag
   url: oci://ghcr.io/my-org/my-app
-  secretRef:
-    name: registry-auth
   filter:
     limit: 1
     semver: ">=1.0.0"
@@ -243,6 +241,19 @@ spec:
           image:
             tag: "<< inputs.tag >>@<< inputs.digest >>"
 ```
+
+A private registry also needs `spec.secretRef` on the provider, naming the registry's pull Secret.
+
+[//]: # (full-plugin-only)
+
+```yaml
+# ResourceSetInputProvider app-image
+spec:
+  secretRef:
+    name: registry-auth
+```
+
+[//]: # (/full-plugin-only)
 
 ---
 

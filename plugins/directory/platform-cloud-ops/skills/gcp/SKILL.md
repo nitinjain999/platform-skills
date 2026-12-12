@@ -49,15 +49,15 @@ Enter 1–4 or mode name:
 
 - Read `references/gcp.md` before responding.
 - Start with read-only commands (`describe`, `list`, `get-iam-policy`, `kubectl get`). Show every command that changes something (`create`, `update`, `upgrade`, `delete`, `add-iam-policy-binding`, `remove-iam-policy-binding`, `kubectl create|apply|annotate`) together with its blast radius, verification and rollback, then stop and wait for the user to confirm before it is run.
-- Never create or download a service account key, and never ask the user to paste a token or key. Use federation; `gcloud auth list` shows which account is active without exposing anything.
-- `YOUR_PROJECT_ID`, `YOUR_PROJECT_NUMBER` and `YOUR_GITHUB_ORG` are placeholders. Ask for the real values; do not guess them. Principal identifiers take the project **number**, not the ID.
+- Never create or download a service account key, and never ask the user to paste a token or key. Use federation; `gcloud config get-value account` shows which account is active without exposing anything.
+- `YOUR_PROJECT_ID`, `YOUR_PROJECT_NUMBER` and `YOUR_GITHUB_ORG` are placeholders, and so are the service-account email addresses `YOUR_NODE_SA_EMAIL` (the node service account), `YOUR_DEPLOYER_SA_EMAIL` (the one GitHub Actions acts as) and `YOUR_PAYMENTS_API_SA_EMAIL` (the payments workload's); `gcloud iam service-accounts list --project=YOUR_PROJECT_ID` prints each email. Ask for the real values; do not guess them. Principal identifiers take the project **number**, not the ID.
 - Do not write install commands. The gcloud CLI is installed from <https://cloud.google.com/sdk/docs/install> and the kubectl auth plugin from <https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl#install_plugin>.
 
 ---
 
 ## Mode: gke
 
-**Triggers:** GKE, Autopilot, Standard, release channel, cluster upgrade, node pool, private cluster, authorized networks, get-credentials, gke-gcloud-auth-plugin
+**Triggers:** GKE, Autopilot, Standard, release channel, cluster upgrade, node pool, private cluster, authorized networks, kubectl credentials, kubectl auth plugin
 
 ### Autopilot or Standard
 
@@ -108,7 +108,7 @@ gcloud container node-pools create general \
   --machine-type=e2-standard-4 \
   --enable-autoscaling --min-nodes=1 --max-nodes=5 \
   --workload-metadata=GKE_METADATA \
-  --service-account=gke-nodes@YOUR_PROJECT_ID.iam.gserviceaccount.com
+  --service-account=YOUR_NODE_SA_EMAIL
 ```
 
 `--min-nodes` and `--max-nodes` count per zone. `--workload-metadata=GKE_METADATA` makes creation fail if the cluster has no workload pool. The node service account needs `roles/container.defaultNodeServiceAccount` and nothing more; do not reuse the Compute Engine default service account.
@@ -128,14 +128,7 @@ Without authorized networks the external endpoint accepts connections from any e
 
 ### kubectl credentials
 
-```bash
-gke-gcloud-auth-plugin --version       # must print a version; if not, install it from Google's page
-gcloud container clusters get-credentials payments-prod \
-  --location=europe-west4 --project=YOUR_PROJECT_ID
-kubectl config current-context
-```
-
-Add `--dns-endpoint` or `--internal-ip` to pick the endpoint. The caller needs `container.clusters.get`; the least-privileged role with it is `roles/container.clusterViewer`. The command writes a kubeconfig entry and switches the current context: say so before running it.
+Point kubectl at the cluster the way your team does: on GKE the gcloud CLI writes the kubeconfig entry (its `--dns-endpoint` or `--internal-ip` flag picks the endpoint), and kubectl then authenticates through Google's kubectl auth plugin, installed from the page in the rules above. Writing the entry switches the current context: say so before doing it, and confirm with `kubectl config current-context`. The caller needs `container.clusters.get`; the least-privileged role with it is `roles/container.clusterViewer`.
 
 ---
 
@@ -187,12 +180,12 @@ gcloud iam workload-identity-pools providers create-oidc payments-api \
   --issuer-uri="https://token.actions.githubusercontent.com" \
   --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
   --attribute-condition="assertion.repository_owner == 'YOUR_GITHUB_ORG'"
-gcloud iam service-accounts add-iam-policy-binding gha-deployer@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+gcloud iam service-accounts add-iam-policy-binding YOUR_DEPLOYER_SA_EMAIL \
   --project=YOUR_PROJECT_ID --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/YOUR_PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/YOUR_GITHUB_ORG/payments-api"
 ```
 
-**Blast radius:** the attribute condition is the only gate into the pool; without one, any GitHub repository can present a token. The binding lets every workflow in `YOUR_GITHUB_ORG/payments-api` act as `gha-deployer`. **Rollback:** `gcloud iam service-accounts remove-iam-policy-binding` with the same member and role. **Confirm before running.**
+**Blast radius:** the attribute condition is the only gate into the pool; without one, any GitHub repository can present a token. The binding lets every workflow in `YOUR_GITHUB_ORG/payments-api` act as the deployer service account. **Rollback:** `gcloud iam service-accounts remove-iam-policy-binding` with the same member and role. **Confirm before running.**
 
 ```yaml
 permissions:
@@ -205,13 +198,10 @@ steps:
     with:
       project_id: YOUR_PROJECT_ID
       workload_identity_provider: projects/YOUR_PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/payments-api
-      service_account: gha-deployer@YOUR_PROJECT_ID.iam.gserviceaccount.com
-  - uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395  # v3.0.0
-    with:
-      cluster_name: payments-prod
-      location: europe-west4
-  - run: kubectl --namespace payments get deployments
+      service_account: YOUR_DEPLOYER_SA_EMAIL
 ```
+
+For kubectl in the same job, a step after `auth` writes the cluster's kubeconfig with Google's GKE credentials action (pinned to a full commit SHA like the steps above, with `cluster_name: payments-prod` and `location: europe-west4`); later steps then run kubectl, for example `kubectl --namespace payments get deployments`.
 
 Checkout must run before `auth`. Omit `service_account` for direct federation and grant roles to the `principalSet://` member instead. Workflow hardening: `/platform-cicd:github-actions`.
 
@@ -225,12 +215,12 @@ Checkout must run before `auth`. Omit `service_account` for direct federation an
 # ❌ Overly permissive: a basic role on the whole project for one workload
 gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
   --role=roles/editor \
-  --member="serviceAccount:payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+  --member="serviceAccount:YOUR_PAYMENTS_API_SA_EMAIL"
 
 # ✅ Least privilege: one predefined role on the one bucket the workload reads
 gcloud storage buckets add-iam-policy-binding gs://payments-invoices-prod \
   --role=roles/storage.objectViewer \
-  --member="serviceAccount:payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+  --member="serviceAccount:YOUR_PAYMENTS_API_SA_EMAIL"
 ```
 
 | Task | Role | Grant on |
@@ -247,14 +237,14 @@ Narrowing order: add the narrow binding, verify the workload, then remove the br
 
 ## Mode: debug
 
-**Triggers:** 403, permission denied, cannot authenticate, gke-gcloud-auth-plugin not found, no Auth Provider found, denied by autogke, i/o timeout
+**Triggers:** 403, permission denied, cannot authenticate, kubectl auth plugin not found, no Auth Provider found, denied by autogke, i/o timeout
 
 Answer in the handbook's shape: **Problem, Evidence to collect, Common causes, Fix, Prevention, Rollback.** Collect evidence before proposing a fix. Full runbooks: `references/gcp.md` → Troubleshooting.
 
 | Symptom | First evidence | Usual cause |
 |---|---|---|
 | Pod gets 403 or cannot authenticate to a Google API | `gcloud container clusters describe ... --format="value(workloadIdentityConfig.workloadPool)"` and the resource's IAM policy | No workload pool, node pool not on `GKE_METADATA`, wrong namespace, ServiceAccount or project number in the principal, or a binding made minutes ago |
-| `executable gke-gcloud-auth-plugin not found` or `no Auth Provider found for name "gcp"` | `gke-gcloud-auth-plugin --version` | Plugin missing after a gcloud CLI or kubectl change, or a kubeconfig entry written by an older CLI |
+| kubectl reports the GKE auth plugin executable `not found`, or `no Auth Provider found for name "gcp"` | Run the plugin with `--version` | Plugin missing after a gcloud CLI or kubectl change, or a kubeconfig entry written by an older CLI |
 | `denied by autogke-pod-limit-constraints` | `kubectl describe` on the ReplicaSet or Job | Request above an Autopilot maximum (for example more than 10Gi of ephemeral storage) |
 | `Unable to connect to the server: ... i/o timeout` | The cluster's authorized networks and endpoint configuration | Client IP not in the authorized networks, or the kubeconfig points at an endpoint the client cannot reach |
 

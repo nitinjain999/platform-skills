@@ -251,7 +251,11 @@ Pin exact versions instead of ranges for reproducibility:
 
 Use `"bump"` instead if the project publishes a library (ranges in `peerDependencies` must stay flexible).
 
-### Private registry auth
+### Private registry sign-in
+
+A private registry needs Renovate host settings, set up with the Renovate admin; a committed config never holds the credential itself.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -264,6 +268,8 @@ Use `"bump"` instead if the project publishes a library (ranges in `peerDependen
   ]
 }
 ```
+
+[//]: # (/full-plugin-only)
 
 Mend no longer accepts encrypted secrets in the repository config. Store the values in the *Credentials* settings of the Mend Renovate App, or in the self-hosted bot's `secrets` admin option. Section 9, Private Registries, shows both.
 
@@ -377,7 +383,13 @@ Set `prHourlyLimit: 0` to disable hourly cap entirely (use with caution on large
 
 ## 9. Private Registries
 
-Renovate uses `hostRules` to authenticate with private registries. `renovate.json` is committed, so it holds a reference, `{{ secrets.NAME }}`, never the value. Renovate replaces the reference at run time and masks the value in its logs.
+A private registry needs Renovate host settings, set up with the Renovate admin. `renovate.json` is committed, so it holds a reference, `{{ secrets.NAME }}`, never the value. Renovate replaces the reference at run time and masks the value in its logs.
+
+[//]: # (full-plugin-only)
+
+Renovate reads those host settings from `hostRules`, one entry per registry host, as in the examples below.
+
+[//]: # (/full-plugin-only)
 
 Where the values live:
 
@@ -400,9 +412,11 @@ A `{{ secrets.NAME }}` with no matching secret fails the run with a config valid
 
 ### AWS ECR
 
-**Recommended (self-hosted Renovate):** run Renovate under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and add no `hostRules` entry for ECR. When no host rule gives a username and password, Renovate calls ECR `GetAuthorizationToken` through the AWS SDK default credential chain, so no key exists to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`) to the action's `env-regex` input so the role's short-lived credentials reach the Renovate container.
+**Recommended (self-hosted Renovate):** run Renovate under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and add no host settings for ECR. When no host rule gives a username and password, Renovate calls ECR `GetAuthorizationToken` through the AWS SDK default credential chain, so no key exists to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`) to the action's `env-regex` input so the role's short-lived credentials reach the Renovate container.
 
-**Mend-hosted app:** it runs outside your AWS account, so it has no role to use. Use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it:
+**Mend-hosted app:** it runs outside your AWS account, so it has no role to use. Use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -417,13 +431,17 @@ A `{{ secrets.NAME }}` with no matching secret fails the run with a config valid
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 Renovate treats a username and password on an ECR host as an access key pair and exchanges it for a registry token itself.
 
 ### Google GCR / Artifact Registry
 
 **Recommended (self-hosted Renovate):** Workload Identity or Application Default Credentials, with no username, password or token in the host rule. Renovate then gets a token through ADC. Give the service account `artifactregistry.repositories.downloadArtifacts`.
 
-Otherwise, a service account key stored as a Renovate secret:
+Otherwise, use a service account key stored as a Renovate secret.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -440,7 +458,11 @@ Otherwise, a service account key stored as a Renovate secret:
 
 For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
 
+[//]: # (/full-plugin-only)
+
 ### Azure ACR
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -455,9 +477,13 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 Use a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` as Renovate secrets.
 
 ### Harbor / self-hosted
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -472,9 +498,15 @@ Use a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and 
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 On Harbor, use a robot account that can only pull.
 
 ### Private Helm — OCI registry
+
+Charts in a private OCI registry need Renovate host settings for the registry host, with an account that can only pull charts.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -496,7 +528,13 @@ On Harbor, use a robot account that can only pull.
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 ### Private Helm — HTTP registry
+
+Charts in a private HTTP chart repository need Renovate host settings for its host, with an account that can only pull charts.
+
+[//]: # (full-plugin-only)
 
 ```json
 {
@@ -517,9 +555,15 @@ On Harbor, use a robot account that can only pull.
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 ### Private Terraform registry
 
-Module sources of the form `<hostname>/<namespace>/<module>/<provider>` with a `version = "..."` attribute are handled natively by the `terraform` manager for *any* hostname (not just `registry.terraform.io`) via the `terraform-module` datasource — no custom manager needed. Add a `hostRules` entry for authentication:
+Module sources of the form `<hostname>/<namespace>/<module>/<provider>` with a `version = "..."` attribute are handled natively by the `terraform` manager for *any* hostname (not just `registry.terraform.io`) via the `terraform-module` datasource — no custom manager needed. A private registry host still needs Renovate host settings with a read-only token.
+
+[//]: # (full-plugin-only)
+
+Add a `hostRules` entry for authentication:
 
 ```json
 {
@@ -531,6 +575,8 @@ Module sources of the form `<hostname>/<namespace>/<module>/<provider>` with a `
   ]
 }
 ```
+
+[//]: # (/full-plugin-only)
 
 Store `TF_REGISTRY_TOKEN` as a Renovate secret: a Terraform Cloud team token with read access.
 

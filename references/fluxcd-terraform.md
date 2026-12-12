@@ -104,7 +104,11 @@ This ensures kustomize-controller merges fields rather than replacing the whole 
 
 ## Sync authentication
 
-Match the Secret name to `spec.sync.pullSecret` (defaults to `flux-system`):
+The bootstrap Job applies the Secret the sync source signs in with on every run, taking it from `managed_resources.secrets_yaml`. Match the Secret name to `spec.sync.pullSecret` (defaults to `flux-system`). For a private OCI registry, the Secret holds a read-only registry token passed in through a Terraform variable.
+
+[//]: # (full-plugin-only)
+
+For an OCI registry:
 
 ```hcl
 managed_resources = {
@@ -121,13 +125,20 @@ managed_resources = {
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 **Auth options:**
 
 | Method | Contents |
 |---|---|
 | Git PAT | `username`, `password` in `stringData` |
 | GitHub App | `githubAppID`, `githubAppInstallationOwner`, `githubAppPrivateKey` — preferred over PATs |
-| OCI registry | `kubernetes.io/dockerconfigjson` type |
+
+[//]: # (full-plugin-only)
+
+For an OCI registry, the Secret has type `kubernetes.io/dockerconfigjson`.
+
+[//]: # (/full-plugin-only)
 
 > For OCI secrets embedded in YAML heredocs: single quotes inside JSON must be escaped — `replace(var.secret, "'", "''")`.
 
@@ -250,9 +261,21 @@ module "flux_bootstrap" {
         ENVIRONMENT    = "staging"
       }
     }
+  }
+}
+```
+
+With a private sync registry, `managed_resources` also carries `secrets_yaml`, as in "Sync authentication" above.
+
+[//]: # (full-plugin-only)
+
+```hcl
+  managed_resources = {
+    # runtime_info as above
     secrets_yaml = templatefile("${path.root}/templates/registry-secret.yaml", {
       token = var.ghcr_token
     })
   }
-}
 ```
+
+[//]: # (/full-plugin-only)

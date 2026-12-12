@@ -28,7 +28,7 @@ When this skill loads from a plain-language request instead of the typed command
 
 **Triggers:** generate, create, new action, scaffold, write action, build action
 
-Run a guided interview, then generate a complete, production-ready composite action with all supporting files. If the target repo already exists, offer to open a PR.
+Run a guided interview, then generate a complete, production-ready composite action with all supporting files. If the target repo already exists, offer to commit it on a branch in the user's checkout for a pull request (see PR creation).
 
 ### Interview — ask these questions in order
 
@@ -46,7 +46,7 @@ Derive the action name from the description (kebab-case, under 30 chars). Confir
 If **existing repo**: ask for `owner/repo`. Verify it exists with `gh repo view owner/repo`. Then ask:
 > Which subdirectory? (default: `.github/actions/<action-name>`)
 
-If the repo exists and is accessible, the action is created on a branch in the user's own checkout; the commit, the push and the PR are each asked first (see PR creation).
+If the repo exists and is accessible, the action is created on a branch in the user's own checkout; the commit and the push are each asked first (see PR creation).
 
 **Step 3 — Pinning strategy**
 > How should external actions be pinned?
@@ -250,7 +250,7 @@ Ask before each step that changes the repository, and stop at the first no:
 
 1. Before the branch and files: show the branch name and the file list.
 2. Before the commit: show the full content of every generated file (or `git -C <checkout> diff --staged` after the add) and the commit message.
-3. Before the push and the `gh pr create`: show the branch name and the PR title and body. On a no, stop after the commit and say the branch is in `<checkout>`.
+3. Before the push: show the branch name and the PR title and body. On a no, stop after the commit and say the branch is in `<checkout>`.
 
 ```bash
 # Create feature branch in the user's own checkout (after question 1)
@@ -264,12 +264,11 @@ git -C <checkout> commit -m "feat(actions): add <action-name> composite action"
 
 # Push (after question 3)
 git -C <checkout> push -u origin feat/add-<action-name>-composite-action
+```
 
-# Open PR
-gh pr create \
-  --repo owner/repo \
-  --title "feat(actions): add <action-name> composite action" \
-  --body "$(cat <<'EOF'
+The PR title is the commit message, `feat(actions): add <action-name> composite action`, and the body is:
+
+```markdown
 ## Summary
 
 - Adds `<action-name>` composite action to `.github/actions/<name>/`
@@ -295,13 +294,28 @@ gh pr create \
   with:
     <example inputs>
 \`\`\`
-EOF
-)"
+```
+
+After the push, show the branch, the PR title and the body. The user opens the pull request from that branch, on the repository page or with the GitHub CLI in their own terminal.
+
+[//]: # (full-plugin-only)
+
+With the command below, open it from here instead, on the same yes as the push. Save the body above to a file first:
+
+```bash
+# Open PR (after question 3)
+gh pr create \
+  --repo owner/repo \
+  --title "feat(actions): add <action-name> composite action" \
+  --body-file <PR body file>
 ```
 
 After PR creation, output:
 > **PR opened:** `<PR URL>`
->
+
+[//]: # (/full-plugin-only)
+
+Then tell the user:
 > Run `/platform-skills:awesome-docs generate` on the README to add architecture flow, lifecycle loop, and field carousel diagrams.
 
 ---

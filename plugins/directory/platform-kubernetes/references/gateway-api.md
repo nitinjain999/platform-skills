@@ -149,7 +149,7 @@ spec:
   wait: true
 ```
 
-The Envoy Gateway CRDs follow the same shape, sourced from an `OCIRepository` of `oci://docker.io/envoyproxy/gateway-helm` with `layerSelector.operation: extract` and `path: ./gateway-helm/charts/crds/crds/generated`. Full working version: `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/fluxcd/basic-monorepo/clusters/production/gateway-crds.yaml`.
+The Envoy Gateway CRDs follow the same shape, sourced from an `OCIRepository` of `oci://docker.io/envoyproxy/gateway-helm` with `layerSelector.operation: extract` and `path: ./gateway-helm/charts/crds/crds/generated`. Full working version: `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/fluxcd/basic-monorepo/clusters/production/gateway-crds.yaml`.
 
 **Blast radius of a CRD upgrade:** cluster-wide. Every Gateway API consumer (other controllers, Linkerd routes, cert-manager) reads the same CRDs. Upgrade them in their own PR, after checking every consumer supports the new bundle version.
 
@@ -275,7 +275,7 @@ Expressions evaluate against the resource itself: write `status.conditions`, not
 
 `Programmed=True` needs a LoadBalancer address. On kind or bare metal without MetalLB the layer times out and blocks `apps`. That is the correct signal, not a bug to suppress.
 
-Working example: [https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/fluxcd/basic-monorepo](https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/fluxcd/basic-monorepo/).
+Working example: [https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/fluxcd/basic-monorepo](https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/fluxcd/basic-monorepo/).
 
 ## Migration path
 
@@ -398,7 +398,7 @@ Never roll back by deleting a CRD or the Kustomization that applies them. `delet
 
 ## Cross-references
 
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/fluxcd-kustomization.md`: `dependsOn`, `wait`, `healthCheckExprs`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/fluxcd-helmrelease.md`: `chartRef`, CRD policies, post-renderers
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/references/fluxcd-kustomization.md`: `dependsOn`, `wait`, `healthCheckExprs`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/references/fluxcd-helmrelease.md`: `chartRef`, CRD policies, post-renderers
 - `references/linkerd.md`: HTTPRoute for east-west traffic
 - `references/kubernetes.md`: NetworkPolicy for proxy-to-workload traffic

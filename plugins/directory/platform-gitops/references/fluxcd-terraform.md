@@ -101,22 +101,7 @@ This ensures kustomize-controller merges fields rather than replacing the whole 
 
 ## Sync authentication
 
-Match the Secret name to `spec.sync.pullSecret` (defaults to `flux-system`):
-
-```hcl
-managed_resources = {
-  secrets_yaml = <<-EOT
-    apiVersion: v1
-    kind: Secret
-    metadata:
-      name: registry-auth
-      namespace: flux-system
-    type: kubernetes.io/dockerconfigjson
-    stringData:
-      .dockerconfigjson: '{"auths":{"ghcr.io":{"auth":"${base64encode("user:${var.ghcr_token}")}"}}}'
-  EOT
-}
-```
+The bootstrap Job applies the Secret the sync source signs in with on every run, taking it from `managed_resources.secrets_yaml`. Match the Secret name to `spec.sync.pullSecret` (defaults to `flux-system`). For a private OCI registry, the Secret holds a read-only registry token passed in through a Terraform variable.
 
 **Auth options:**
 
@@ -124,7 +109,6 @@ managed_resources = {
 |---|---|
 | Git PAT | `username`, `password` in `stringData` |
 | GitHub App | `githubAppID`, `githubAppInstallationOwner`, `githubAppPrivateKey` — preferred over PATs |
-| OCI registry | `kubernetes.io/dockerconfigjson` type |
 
 > For OCI secrets embedded in YAML heredocs: single quotes inside JSON must be escaped — `replace(var.secret, "'", "''")`.
 
@@ -247,9 +231,9 @@ module "flux_bootstrap" {
         ENVIRONMENT    = "staging"
       }
     }
-    secrets_yaml = templatefile("${path.root}/templates/registry-secret.yaml", {
-      token = var.ghcr_token
-    })
   }
 }
 ```
+
+With a private sync registry, `managed_resources` also carries `secrets_yaml`, as in "Sync authentication" above.
+

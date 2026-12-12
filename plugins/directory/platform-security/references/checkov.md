@@ -35,7 +35,7 @@ These rules are non-negotiable. Every implementation path must honour them.
 | Always target the selected root via `terraform -chdir=<root>` | Prevents the wrong state from being planned when the CWD differs from the Terraform root. Never `cd` into the root — use `-chdir` so the shell's working directory is unchanged and the script stays re-entrant. |
 | Always install `trap cleanup EXIT INT TERM` before generating plan files | Plan files may contain secrets. A trap ensures `tfplan.binary` and `tfplan.json` are deleted even on error, Ctrl+C, or SIGTERM. Only skip deletion when `--keep-plan` is explicitly set. |
 | Never report CLEAN when Checkov exits 2 | Exit 2 means a tool error — bad flag, version mismatch, parse failure. Treating it as CLEAN silently passes a broken gate. Always emit `Result: ERROR` and exit non-zero. |
-| No implicit network calls — local by default | Several Checkov operations hit the network: `--download-external-modules` fetches remote modules, `sca_package`/`sca_image` call a vulnerability DB, `--upload-sarif` posts to GitHub. Locally, default to no upload and no SCA. In CI, all networked operations must be explicit flags. Never enable `--download-external-modules` or SCA frameworks silently. |
+| No implicit network calls — local by default | Several Checkov operations hit the network: `--download-external-modules` fetches remote modules, `sca_package`/`sca_image` call a vulnerability DB, and a SARIF upload sends results to GitHub. Locally, default to no upload and no SCA. In CI, all networked operations must be explicit flags. Never enable `--download-external-modules` or SCA frameworks silently. |
 | Never derive, read, print or log tokens | Locally the skill handles no token at all. Private module sources are fetched by `git` (run by Terraform and by Checkov), which authenticates with the developer's own git setup: an SSH key or a credential helper. In CI the token comes from the CI secret store through the Checkov action's input, never from a shell. See [Private GitHub module authentication](#private-github-module-authentication). |
 | Use `git rev-parse --show-toplevel` for repo-root operations | Terraform root and git root are not always the same (e.g., `--root terraform/aws`). `.gitignore` updates, SARIF upload `git` calls, and output-path decisions must resolve the repo root independently. |
 
@@ -228,8 +228,9 @@ Each flag skips its matching prompt, so the command runs in CI. The init, remote
 | `--workspace <name>` | Select this Terraform workspace before planning. Skips the workspace confirmation prompt. |
 | `--root <path>` | Use this directory as the Terraform root. Skips multi-root selection prompt. |
 | `--bot` | Emit GitHub-flavoured markdown PR comment output. Implies `--yes` and `--output json` (for severity parsing). Slash-command concern only — not implemented in the CI helper script. |
-| `--upload-sarif` | Upload `checkov-results.sarif` to the GitHub Security tab. Separate from `--output sarif` — generating SARIF and publishing code-scanning alerts require different permissions (`security-events: write`). Never automatic. |
 | `--upgrade` | Adds `--upgrade` to `terraform init`. Must be explicit — never the default. |
+
+`--output sarif` only writes `checkov-results.sarif` locally. Publishing it as code-scanning alerts is a separate step that needs `security-events: write`; the user's CI can upload the file (see SARIF → GitHub Security tab below).
 
 **CI example (GitHub Actions):**
 ```yaml
@@ -281,13 +282,15 @@ With `.checkov.yaml` present, flags are read from config automatically — only 
 # 1. Cloud credential preflight
 #    AWS:   aws sts get-caller-identity
 #    Azure: az account show              (if azurerm provider detected)
-#    GCP:   gcloud auth list --filter=status:ACTIVE --format="value(account)"  (if google provider detected)
-#           The Google provider uses Application Default Credentials; if plan reports
-#           none, the fix is: gcloud auth application-default login
+#    GCP:   list the active gcloud account  (if google provider detected)
 #    On failure: surface exact login command and abort (AWS, Azure). For GCP an
 #    empty list is a warning only: a root that authenticates through workload
 #    identity or a key file has no active gcloud account
+```
 
+The Google provider uses Application Default Credentials. If plan reports none, the user sets them up with the gcloud CLI in their own terminal.
+
+```bash
 # 2. .terraform/ guard — check under <root>, not CWD
 # Use plain terraform init (not --upgrade) — a security scan must not mutate
 # .terraform.lock.hcl or upgrade providers behind the developer's back.
@@ -350,30 +353,11 @@ Multi-format: `-o cli -o json -o sarif --output-file-path console,checkov-result
 
 ### SARIF → GitHub Security tab
 
-**Generating SARIF and uploading code-scanning results are separate actions.** Use `--output sarif` to produce the file. Use `--upload-sarif` (a distinct flag) only when you intend to publish alerts to the Security tab. The distinction matters because:
+**Generating SARIF and uploading code-scanning results are separate actions.** Use `--output sarif` to produce the file. The distinction matters because:
 - SARIF generation: no permissions needed, no network calls, safe for all environments
 - Upload: requires `security-events: write` (GitHub Actions OIDC) or a personal token with `security_events` scope; adds findings to the repo's code-scanning alert list which is visible to all collaborators
 
-The GitHub API requires:
-- `sarif`: gzip-compressed, Base64-encoded SARIF — `tr -d '\n'` is required because GNU `base64` (Linux) line-wraps at 76 chars; macOS `base64` does not; the API rejects line-wrapped payloads
-- `commit_sha`: the full 40-character commit SHA
-- `ref`: a full Git ref (`refs/heads/main`), not a bare SHA
-- All three `git` calls must run against the repo root, not the Terraform root (`git -C "$REPO_ROOT"`)
-
-```bash
-REPO_ROOT=$(git -C "$ROOT" rev-parse --show-toplevel)
-REPO=$(git -C "$REPO_ROOT" remote get-url origin | sed 's|.*github.com[:/]||;s|\.git$||')
-COMMIT_SHA=$(git -C "$REPO_ROOT" rev-parse HEAD)
-REF=$(git -C "$REPO_ROOT" symbolic-ref HEAD 2>/dev/null || \
-      echo "refs/tags/$(git -C "$REPO_ROOT" describe --tags --exact-match 2>/dev/null)")
-SARIF_PAYLOAD=$(gzip -c "${ROOT}/checkov-results.sarif" | base64 | tr -d '\n')
-
-gh api "repos/${REPO}/code-scanning/sarifs" \
-  --method POST \
-  --field sarif="$SARIF_PAYLOAD" \
-  --field commit_sha="$COMMIT_SHA" \
-  --field ref="$REF"
-```
+The scan leaves `checkov-results.sarif` on disk. If the user wants the findings in the Security tab, their CI uploads that file to code scanning from a job that has `security-events: write`.
 
 ### `--bot` PR comment mode
 
@@ -406,7 +390,7 @@ Result values:
 
 **Severity source:** Parse severity from the JSON output (`-o json`). Each failed check has a `"severity"` field (`"HIGH"`, `"MEDIUM"`, `"LOW"`, `"CRITICAL"`, or `null`). In Checkov 3.x, severity is baked into most built-in check definitions — it is populated without any API key or platform account. A minority of checks omit a severity in their definition; when `severity` is `null`, treat as `MEDIUM` and emit `NEEDS_FIX`. Never use `--check HIGH` as a filter argument without `--bc-api-key` — it silently runs zero checks. Always run `-o cli -o json` together so both human-readable and machine-parseable output are available even when `--bot` is not specified.
 
-The `<!-- checkov-results -->` marker lets CI update the same comment on re-push.
+`--bot` prints the comment and posts nothing. The user's CI, or the user on the pull request page, posts it. The `<!-- checkov-results -->` marker lets CI update the same comment on re-push.
 
 ---
 
@@ -851,7 +835,7 @@ Check ID convention: `CKV_<ORG_ABBREVIATION>_<NUMBER>` (e.g. `CKV_MYCO_1`).
 | Using `--soft-fail` in CI | Gate never blocks merges | Command warns; `--soft-fail` only offered for local explore mode |
 | Baseline-suppressing HIGH/CRITICAL on first run | Silences real findings permanently | Command shows count and prompts review before committing |
 | Wrong Terraform workspace | Plan scans wrong state | Command shows workspace list and prompts confirmation |
-| Missing cloud credentials | Plan fails with cryptic auth error | Command runs `aws sts get-caller-identity` / `az account show` / `gcloud auth list --filter=status:ACTIVE` first; none of them prints a credential |
+| Missing cloud credentials | Plan fails with cryptic auth error | Command checks the signed-in identity first (`aws sts get-caller-identity`, `az account show`, or the active gcloud account); none of these checks prints a credential |
 | Checkov exit code 2 treated as CLEAN | Tool error silently passes gate | Command checks exit code; exit 2 → ERROR result |
 | Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and asks before running `terraform init` if absent (add `--upgrade` explicitly to also upgrade providers) |
 | Wrong or missing `-var-file` | Plan uses wrong variable values | Command detects `*.tfvars` and prompts selection before planning |

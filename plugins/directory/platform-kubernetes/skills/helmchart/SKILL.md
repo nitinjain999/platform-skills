@@ -381,10 +381,9 @@ LOW:      <count>
 
 ## Mode: security
 
-If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest. If dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors:
+If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest. If dependencies are not vendored, show the commands that build them and run them only after a yes; otherwise scan without subcharts and say so. Helm builds a dependency from an `https://` repository only once that repository is in the local Helm repository list, so check that each one in `Chart.yaml` is listed (`helm repo list`) and, after a yes, add any that is missing before the build. Stop on build errors:
 
 ```bash
-helm repo add <name> <url>                           # after a yes: each https:// repository in Chart.yaml dependencies
 helm dependency build <chart>/                       # after a yes: only if dependencies are not vendored
 kubescape scan framework nsa <chart>/ --kube-version <target-k8s-version> -v
 ```
@@ -612,7 +611,7 @@ helm dependency list <chart>/
 **Add a dependency** — ask:
 ```
 Dependency name? (e.g. postgresql, redis)
-Repository URL? (e.g. https://charts.bitnami.com/bitnami)
+Repository URL? (the https:// or oci:// address the chart's own docs give)
 Version constraint? (e.g. 13.x.x)
 Alias? (optional — useful if adding same chart twice)
 ```

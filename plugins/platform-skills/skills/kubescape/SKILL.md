@@ -13,7 +13,13 @@ When this skill loads from a plain-language request instead of the typed command
 
 Read `references/kubescape.md` before responding. It holds where to install the CLI from, the framework table, gate exit codes, the baseline recipe, how the two exception actions really behave, fix limits, the VAP rollout, and troubleshooting. The working files are in `examples/kubescape`.
 
-The primary cloud for this organisation is `${user_config.primary_cloud}`. If that reads as a literal placeholder or is empty, it is not configured: detect the provider from the cluster, or ask.
+[//]: # (full-plugin-only)
+
+The primary cloud for this organisation is `${user_config.primary_cloud}`. If that reads as a literal placeholder or is empty, it is not configured.
+
+[//]: # (/full-plugin-only)
+
+If the organisation's primary cloud is not known, detect the provider from the cluster, or ask.
 
 ## Ownership boundary (enforced at the menu)
 
@@ -146,7 +152,7 @@ One line of "why it matters" per control when the user is new to it (for example
 ## Mode: scan
 
 1. Resolve the target: a path, a chart (`Chart.yaml`), an overlay (`kustomization.yaml`), a git URL, or `-` for stdin.
-2. Helm: when `Chart.yaml` lists `dependencies`, note that Kubescape does not build them (since v4.0.17): when they are missing from `charts/` it only warns and scans without the subcharts. If dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors. Pass `--kube-version` from the target cluster when known.
+2. Helm: when `Chart.yaml` lists `dependencies`, note that Kubescape does not build them (since v4.0.17): when they are missing from `charts/` it only warns and scans without the subcharts. If dependencies are not vendored, show the commands that add each `https://` repository from `Chart.yaml` to Helm and then run `helm dependency build`, and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors. Pass `--kube-version` from the target cluster when known.
 3. Run:
 
 ```bash

@@ -104,7 +104,7 @@ These checks never read the token itself; don't copy a token out of a pod to dec
 | Expired token (manual `kubernetes.io/service-account-token` secret) | On clusters \< 1.24, you can delete the Secret and let the token controller recreate it. On Kubernetes 1.24+, either recreate the Secret with the correct `kubernetes.io/service-account.name` and `kubernetes.io/service-account.uid` annotations, or migrate the workload to use projected service account tokens and update the pod volume mounts accordingly. |
 | Service account deleted while pod is running | Restart pod; it will mount a fresh projected token |
 | Client caches the projected token and never re-reads it | Reload the token file on a schedule (Kubernetes suggests every few minutes) or upgrade the client library. A token mounted through `subPath` never receives updates: mount the projected volume directly |
-| `kubeconfig` referencing a deleted cluster user | Re-generate kubeconfig from cloud provider (e.g. `aws eks update-kubeconfig`) |
+| `kubeconfig` referencing a deleted cluster user | Re-generate the kubeconfig entry the way your team does (on EKS the AWS CLI writes it), then confirm with `kubectl config current-context` |
 | Certificate expired on client | Rotate the client cert via your cluster CA or re-bootstrap the node |
 
 **Prevention:** Prefer projected service account tokens (default since Kubernetes 1.24+). Avoid manually created `kubernetes.io/service-account-token` Secrets — they do not auto-rotate and may not be auto-recreated if deleted.

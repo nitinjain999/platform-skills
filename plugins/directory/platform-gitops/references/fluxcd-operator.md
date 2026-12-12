@@ -8,14 +8,7 @@ The Flux Operator manages Flux installations declaratively via two CRDs: `FluxIn
 
 ## Installation
 
-```bash
-# Helm (recommended). Pin an exact chart version; the install guide at
-# https://fluxoperator.dev/docs/guides/install/ lists the current release
-helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
-  --namespace flux-system --create-namespace --version 0.65.0
-
-# Terraform — see references/fluxcd-terraform.md
-```
+Install the operator with its Helm chart (recommended) into the `flux-system` namespace, as the [operator install guide](https://fluxoperator.dev/docs/guides/install/) describes. Pin an exact chart version; the guide lists the current release. To bootstrap it with Terraform instead, see `references/fluxcd-terraform.md`.
 
 ---
 
@@ -35,7 +28,6 @@ spec:
   distribution:
     version: "2.x"                         # semver range — tracks latest 2.x
     registry: "ghcr.io/fluxcd"
-    imagePullSecret: "ghcr-registry-auth"  # optional, for private registries
   cluster:
     type: kubernetes        # kubernetes | openshift | k3s
     multitenant: false      # enables cross-namespace reference restrictions
@@ -55,11 +47,12 @@ spec:
     url: "oci://ghcr.io/my-org/fleet-manifests"
     ref: "latest"
     path: "clusters/production"
-    pullSecret: "registry-auth"
   storage:
     class: "standard"
     size: "10Gi"
 ```
+
+For a private registry, two optional fields name Secrets: `spec.distribution.imagePullSecret` for pulling the Flux controller images, and `spec.sync.pullSecret` for pulling the sync source.
 
 ### Cluster sizing
 
@@ -220,7 +213,7 @@ Supports SSO via OIDC providers (Dex, Keycloak, Microsoft Entra ID, OpenShift). 
 
 ## Migration from `flux bootstrap`
 
-1. Install the Flux Operator (`helm install flux-operator ...`)
+1. Install the Flux Operator with its Helm chart (see Installation above)
 2. Create a `FluxInstance` with `sync.kind: GitRepository` pointing to your existing bootstrap repo
 3. Verify `FluxReport` shows all components Ready
 4. Switch `sync.kind` to `OCIRepository` once you publish OCI artifacts from CI

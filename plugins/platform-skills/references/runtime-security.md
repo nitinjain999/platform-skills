@@ -241,7 +241,9 @@ kubectl logs -n falco -l app.kubernetes.io/name=falco | grep WARNING
 
 ## Falcosidekick: Alert Routing
 
-Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco. This installs a privileged DaemonSet: show the command and run it only after the user says yes, or print it for their terminal.
+Falcosidekick fans out Falco alerts to 50+ outputs. Enable it alongside Falco: upgrade the `falco` release in the `falco` namespace with the same `falco` chart from Falco's installation guide, version 8.0.5, set `falcosidekick.enabled=true` and `falcosidekick.webui.enabled=true`, and pass `falco-values.yaml` again. This installs a privileged DaemonSet: show the command and run it only after the user says yes, or print it for their terminal.
+
+[//]: # (full-plugin-only)
 
 ```bash
 helm upgrade --install falco falcosecurity/falco \
@@ -252,6 +254,8 @@ helm upgrade --install falco falcosecurity/falco \
   --set falcosidekick.webui.enabled=true \
   -f falco-values.yaml
 ```
+
+[//]: # (/full-plugin-only)
 
 Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
 

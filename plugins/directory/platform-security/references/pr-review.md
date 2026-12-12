@@ -511,14 +511,14 @@ When a PR has open review threads from Copilot, GitHub Actions bots, Dependabot,
 2. **Read the current file state** — not the diff, the actual file after all commits
 3. **Classify the comment:**
    - **Valid** — the issue exists in the current file state → fix it
-   - **Stale** — the issue was fixed in a later commit → reply and resolve
-   - **Invalid** — the comment is technically incorrect → reply with specific reason and resolve
-4. **Ask before posting** — show the user each reply text and the threads to resolve; post and resolve only after they say yes
+   - **Stale** — the issue was fixed in a later commit → draft a reply that names the fix; the thread can then be resolved
+   - **Invalid** — the comment is technically incorrect → draft a reply with the specific reason; the thread can then be resolved
+4. **Show each reply first** — show the user each reply text and the thread it answers, for them to accept or change
 
-### Resolving threads via CLI
+### Listing and resolving threads
 
 ```bash
-# List all unresolved threads
+# List all unresolved threads (read-only)
 gh api graphql -f query='
 {
   repository(owner: "<owner>", name: "<repo>") {
@@ -532,21 +532,9 @@ gh api graphql -f query='
     }
   }
 }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, path}'
-
-# Only after the user approves the reply text: reply (PR number in path; in_reply_to makes it a reply)
-gh api repos/<owner>/<repo>/pulls/<PR>/comments \
-  -X POST \
-  -F body="<reply text>" \
-  -F in_reply_to=<comment-id>
-
-# Resolve only the threads the user approved
-gh api graphql -f query='
-mutation {
-  resolveReviewThread(input: {threadId: "<thread-id>"}) {
-    thread { id isResolved }
-  }
-}'
 ```
+
+The user posts each reply they accept, and resolves its thread, on the pull request page or with the GitHub CLI in their own terminal.
 
 ### Reply templates
 
@@ -573,7 +561,7 @@ No change needed.
 ## Related References
 
 - `references/compliance.md` — full SOC 2 Terraform patterns and Checkov rules
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/terraform.md` — blast radius, state, and replacement risk
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/kubernetes.md` — RBAC, namespace, and workload patterns
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/github-actions.md` — workflow security and action pinning
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/references/terraform.md` — blast radius, state, and replacement risk
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/references/kubernetes.md` — RBAC, namespace, and workload patterns
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/references/github-actions.md` — workflow security and action pinning
 - `references/kyverno.md` — admission policy for ownership enforcement

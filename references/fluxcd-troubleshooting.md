@@ -45,7 +45,7 @@ For the full 5-workflow debug procedure, use `/platform-skills:gitops debug`.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `FetchFailed: unauthorized` | Cloud registry auth not configured | Set `spec.provider: aws/gcp/azure`; verify workload identity annotation on source-controller SA |
+| `FetchFailed: unauthorized` | The source can't sign in to the cloud registry | Set `spec.provider: aws/gcp/azure`; verify workload identity annotation on source-controller SA |
 | Cosign verification failed | Signature missing or OIDC issuer/subject mismatch | Check `spec.verify.matchOIDCIdentity`; verify CI pushed a signature after the image push step |
 | `FetchFailed: layer not found` | `layerSelector.mediaType` missing or wrong | Set `layerSelector.mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip` for Helm charts |
 | OCI `HelmRepository` shows no status | OCI type HelmRepository does not report conditions | Migrate to `OCIRepository` + `spec.chartRef` on the HelmRelease |

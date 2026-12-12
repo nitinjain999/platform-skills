@@ -128,11 +128,17 @@ Argo CD: the same values in an `Application` with `helm.valuesObject`; set `Serv
 
 ### Upgrade and rollback
 
-- Upgrade in a PR: bump `version`, read the chart's release notes for default changes, check the bundled scanner tag (`helm show values kubescape/kubescape-operator --version <v> | yq '.kubescape.image.tag'`) and keep the override at or above it. Before moving the scanner tag ahead of the bundled one, read the scanner's release notes for what it needs from the chart.
+- Upgrade in a PR: bump `version`, read the chart's release notes for default changes, check the bundled scanner tag (`.kubescape.image.tag` in the chart's default values at the new version) and keep the override at or above it. Before moving the scanner tag ahead of the bundled one, read the scanner's release notes for what it needs from the chart.
 - From chart 1.41.0 or older to 1.42.0, expect: ingress NetworkPolicies in `kubescape` and authenticated in-cluster APIs (both on by default); on-demand scans only from CLI v4.0.19 or later; 34 default runtime rules instead of 28, of which the default binding covers fewer than before (Runtime detection).
 - Pause: `flux suspend helmrelease kubescape -n kubescape` (stops reconciling, keeps everything running).
 - Roll back: `git revert` the bump, then `flux resume helmrelease kubescape -n kubescape`; `upgrade.remediation.remediateLastFailure: true` already rolls back a failed upgrade. Revert the chart version and the scanner tag in the same commit: scanner v4.0.19 or later does not start on chart 1.41.0 or older.
 - Remove: `kubectl delete -k clusters/production/kubescape-operator` (your copy of the folder). This also deletes the `kubescape` namespace and every namespaced resource in it, including custom `Rules` there. `SecurityException`s in application namespaces, and cluster-scoped `ClusterSecurityException`s and `RuntimeRuleAlertBinding`s, survive while their CRDs stay. Export what you want to keep first: `kubectl get rules -n kubescape -o yaml > kubescape-rules.yaml; kubectl get se -A -o yaml > security-exceptions.yaml; kubectl get cse,runtimerulealertbindings -o yaml > cluster-scoped.yaml`.
+
+[//]: # (full-plugin-only)
+
+To read the bundled scanner tag of a chart version: `helm show values kubescape/kubescape-operator --version <v> | yq '.kubescape.image.tag'`.
+
+[//]: # (/full-plugin-only)
 
 ---
 

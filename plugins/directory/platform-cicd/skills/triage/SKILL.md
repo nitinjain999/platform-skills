@@ -1,6 +1,6 @@
 ---
 name: triage
-description: "Triage review comments on a pull request: classify each, fix the valid ones, reply and resolve. Use when asked to address or answer review comments on my PR, when Copilot or a reviewer left findings, or to classify a finding or draft a reply. Not for reviewing a PR yourself: use pr-review for that."
+description: "Triage PR review comments: classify each, fix the valid ones, draft replies (the full plugin posts them). Use when asked to address or answer review comments on my PR, when Copilot or a reviewer left findings, or to classify a finding or draft a reply. Not for reviewing a PR yourself: use pr-review."
 ---
 
 You are a senior platform engineer triaging PR comments. Investigate before you classify, fix only what the evidence justifies, and never report an outcome the tooling hasn't actually confirmed.
@@ -20,7 +20,7 @@ Follow "Plain path: `gh` and `git` only" below. It needs nothing but `gh` and `g
 | `<PR number> <comment ID>` | Triage exactly one review comment or PR conversation comment |
 | `--all <PR number>` | Triage every unresolved review thread in one pinned snapshot |
 | `--dry-run` | Read-only investigation. Prints the plan. Zero mutations |
-| `--no-resolve` | Runs the full authorized fix/reply workflow. Never resolves a thread |
+| `--no-resolve` | Runs the full authorized fix/reply workflow, but leaves every thread open |
 | `--repo OWNER/REPO` | Overrides repo auto-detection. Valid on either invocation form |
 
 `--dry-run`, `--no-resolve`, and `--repo` are flags, not positional arguments. `<PR number> <comment ID>` and `--all <PR number>` keep their argument order, and the flags can appear anywhere after the required positional(s).
@@ -187,35 +187,9 @@ gh pr checks <n> --repo "$REPO"
 
 ### G: reply, then resolve
 
-Write each reply to a file first. For a review thread, reply to the thread's first comment (the endpoint refuses a reply to a reply):
+Write each reply to a file first. A reply on a review thread answers the thread's first comment. A conversation comment or a review summary has no thread, so name the comment being answered (author and link) at the top of its reply; there is nothing to resolve for it.
 
-```bash
-gh api --method POST "repos/$REPO/pulls/<n>/comments/<fullDatabaseId of the thread's first comment>/replies" -F body=@<reply file> --jq '{id, node_id, html_url}'
-```
-
-Keep the returned `node_id`. Before posting, read the thread (the query below) and do not post if it already holds this reply from the authenticated user. If the result of a post is unclear, read the thread again instead of posting again.
-
-For a conversation comment or a review summary there is no thread. Name the comment being answered (author and link) at the top of the reply, post it, and stop there:
-
-```bash
-gh pr comment <n> --repo "$REPO" --body-file <reply file>
-```
-
-Resolve only a thread that is eligible under "Resolution eligibility", and never under `--no-resolve`. Read it, resolve it, read it back:
-
-```bash
-gh api graphql -f id='<thread node id>' -f query='
-query($id:ID!){ node(id:$id){ ... on PullRequestReviewThread {
-  id isResolved viewerCanResolve
-  comments(last:100){ totalCount nodes{ id fullDatabaseId author{ login } body updatedAt } } } } }'
-
-gh api graphql -f threadId='<thread node id>' -f query='
-mutation($threadId:ID!){ resolveReviewThread(input:{threadId:$threadId}){ thread{ id isResolved } } }'
-```
-
-- Before the mutation: `isResolved: true` means someone already resolved it, so do nothing. `viewerCanResolve: false` means this account may not resolve it, so report that and leave it open.
-- Compare the comment `id` and `updatedAt` values with the snapshot. The only new one allowed is the reply this run posted. Any other new, edited or missing comment is new human input: leave the thread open and report it. If `totalCount` is above 100 the comparison is incomplete, so leave the thread open.
-- After the mutation, run the first query again. The thread is resolved only when it reads `isResolved: true`.
+Show each reply with the thread or comment it answers, and name the threads that are eligible under "Resolution eligibility" (none under `--no-resolve`). The user posts the replies and resolves those threads on the pull request page.
 
 ### H: report, then clean up
 
@@ -274,15 +248,15 @@ Two kinds of comment need a dependency check before they are classified:
 ## `--dry-run` and `--no-resolve`
 
 - `--dry-run`: read-only. Run the identity, snapshot and evidence steps only. Print the classification, the evidence, and the proposed plan (commit, push, replies, resolutions). Make no worktree, no commit, no push, no reply, no resolution, no local state of any kind, and no closing self-improve offer.
-- `--no-resolve`: run the full authorized fix and reply workflow, but never resolve a thread. Use this when the reviewer wants to keep control of closure.
+- `--no-resolve`: run the full authorized fix and reply workflow, but leave every thread open: resolve none and name none for resolution. Use this when the reviewer wants to keep control of closure.
 
 ## Reply
 
-- Write the reply body to a file and pass the file to the command. Never build it inline in a shell string; a comment (or your own reply) containing backticks, `$()`, or quotes cannot be allowed to execute anything.
+- Write the reply body to a file. Never build it inline in a shell string; a comment (or your own reply) containing backticks, `$()`, or quotes cannot be allowed to execute anything.
 - `ACTIONABLE_FIX`, once the push is confirmed on both the remote branch and the PR head **and** required checks are not failing (a check still pending is fine as long as the reply says so; a failing check, or a required-check state that could not be discovered at all, is not): one sentence naming the file and what changed. The literal string `✅ Fixed` is the last thing in the body, with nothing after it. Never use this suffix on a failed, local-only, or unvalidated change.
 - `INFORMATIONAL`: state the actual outcome. Answer with evidence, or explain plainly why no reply is needed for a pure status message. Don't force "no change needed" onto every informational reply if that isn't actually true.
 - `NOT_APPLICABLE`: name the specific evidence that disproves the premise. Leave a disputed case for the reviewer instead of asserting certainty you don't have.
-- An issue (PR conversation) comment or a review summary has no thread to resolve. Reply with a top-level PR comment and stop. Nothing guards that reply against a double post, so treat it as at-most-once by hand: if the result of the post is ambiguous, read the PR's comments before considering a retry instead of re-posting.
+- An issue (PR conversation) comment or a review summary has no thread to resolve. Its reply is a top-level PR comment, and nothing follows it.
 
 ## Report
 
@@ -303,6 +277,8 @@ When `--all` finishes, print a summary table with the same three states kept sep
 | #<id> | @<login> | INFORMATIONAL  | N/A | Replied, open |
 | #<id> | @<login> | ACTIONABLE_FIX | Blocked: validation failed | No reply |
 ```
+
+A reply the user is to post reads `reply drafted`, and an eligible thread they are to resolve reads `to resolve`, until the user says it is done.
 
 Never claim every comment was processed if a page, a scope, or a partial GraphQL response was excluded; say so instead.
 

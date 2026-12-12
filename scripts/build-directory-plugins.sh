@@ -11,8 +11,7 @@
 #
 #   .claude-plugin/plugin.json  the root manifest without `experimental`, under
 #                               the entry's name, description and keywords
-#   .claude-plugin/icon.png     the listing icon
-#   README.md                   scripts/directory-readme.md with the title,
+#   README.md                  scripts/directory-readme.md with the title,
 #                               command list and sibling plugins filled in
 #   LICENSE, NOTICE
 #   skills/<skill>/SKILL.md     the entry's skills, nothing else from skills/
@@ -153,6 +152,57 @@ push @errors, "still has the full plugin's \$PLATFORM_SKILLS_HOME setup text (re
 push @errors, "offers to post an issue to this repository; remove it from the source"
   if $text =~ /gh issue create|offer once to report it/;
 
+# The directory's text check refused every 2.0.2 plugin whose text set up where
+# packages come from or how to sign in to a registry ("Package settings"), or
+# put credentials or plugin options on the page ("Settings, credentials, hooks,
+# or agents"). These are the patterns each refused plugin had and the accepted
+# platform-devex text did not. Keep such a step in the full plugin only, in a
+# full-plugin-only block outside any code fence or table, and say in plain
+# words what to do instead.
+my @policy = (
+  ['adds a Helm chart repository'           => qr/helm (?:repo (?:add|update)|search repo)\b[^\n`]*/],
+  ['installs a chart from a repository'     => qr{helm (?:upgrade --install|upgrade|install|template|pull|show \w+)\s+(?:--?[\w-]+(?:[ =][^\s\\]+)?\s+)*(?:[\w.-]+\s+)?(?!\.{0,2}/|\$)[\w.-]*(?::/|/)[\w.:/-]+[^\n`]*}],
+  ['names a chart repository address'       => qr{https?://(?:charts?\.[\w.-]+|[\w-]+\.github\.io/[\w-]*helm[\w-]*|[\w.-]+/charts?)\b[^\s)`]*}i],
+  ['sets an image registry'                 => qr/--set[ =][\w.]*registry[\w.]*=[^\s`]*/i],
+  ['signs in to a registry'                 => qr/registry[- ](?:auth|credentials?|login)\b|docker login|helm registry login|dockerconfigjson/i],
+  ['sets package hosts'                     => qr/\b(?:hostRules|registryUrls|registryAliases)\b/],
+  ['fetches cluster or cloud credentials'   => qr/get-(?:gke-)?credentials|update-kubeconfig|gke-gcloud-auth-plugin|aws configure|az login|gcloud auth|application_default_credentials/],
+  ['shows a plugin option in its text'      => qr/\$\{user_config\.\w+\}/],
+  ['reads a local file through file://'     => qr{file://[^\s`"')]*}],
+  # "Needs a person's approval" covers a plugin that sends data elsewhere from
+  # the user's account. It cleared on platform-devex once the issue-report
+  # step was gone, and stayed on the plugins that still posted to GitHub or
+  # uploaded scan results. Webhook alerts and git push stayed in
+  # platform-gitops, which cleared, so they are not listed. In this edition the
+  # skill drafts the text and the user posts it.
+  ['posts to GitHub from the user\'s account' => qr{gh (?:pr (?:comment|review|merge|create|edit|close|ready)|issue (?:comment|create|edit|close)|release create|secret set|variable set|workflow run|run rerun|label create)\b[^\n`]*}],
+  ['writes through the GitHub API'          => qr{gh api\b(?![^\n`|]*(?:-X|--method)\s?GET\b)(?!\s+graphql)[^\n`|]*?(?:\s(?:-X|--method)\s?(?:POST|PUT|PATCH|DELETE)\b|\s(?:-f|-F|--field|--raw-field|--input)\s)[^\n`]*}],
+  ['runs a GraphQL mutation'                => qr~\bmutation\s*(?:\w+\s*)?(?:\(\s*\$|\{)[^\n`]*|\b(?:resolveReviewThread|unresolveReviewThread|addPullRequestReview\w*|addComment|minimizeComment|submitPullRequestReview)\b~],
+  ['uploads scan results'                   => qr{--upload-sarif\b[^\n`]*|codeql-action/upload-sarif[^\n`]*}],
+);
+# A command continued over several lines with a trailing backslash is read as
+# one line, so `helm install name \` with the chart on the next line, or
+# `gh api … \` with `--method POST` further down, is caught too.
+(my $joined = $text) =~ s/\\\n[ \t]*/ /g;
+for my $rule (@policy) {
+  my ($what, $re) = @$rule;
+  my %seen;
+  my @found = grep { !$seen{$_}++ } $joined =~ /($re)/g;
+  push @errors, "$what, which the directory refuses: '$_'" for @found;
+}
+# An email address at a real domain (an account request, a service account, a
+# commit identity). example.com and the reserved test names stay, as they did
+# in the accepted platform-devex text; use a YOUR_<NAME> placeholder instead.
+{
+  my %seen;
+  for my $addr ($text =~ /(?<![\w.+-])([\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,})\b/g) {
+    next if $addr =~ /^git@|noreply/i
+      || $addr =~ /\@(?:[\w-]+\.)*example\.(?:com|org|net)$/i
+      || $addr =~ /\.(?:example|test|invalid|localhost|local|internal)$/i;
+    push @errors, "names an email address, which the directory refuses: '$addr'" unless $seen{$addr}++;
+  }
+}
+
 # Frontmatter: an allowlist for a skill, none for a reference.
 if ($text =~ /\A---\n(.*?\n)---\n/s) {
   my $front = $1;
@@ -285,7 +335,8 @@ while IFS=$'\t' read -r name title; do
     | .userConfig = ((.userConfig // {}) | with_entries(select(.key as $k | $used | index($k))))
     | if (.userConfig | length) == 0 then del(.userConfig) else . end
   ' .claude-plugin/plugin.json > "$stage/.claude-plugin/plugin.json"
-  cp .claude-plugin/icon.png "$stage/.claude-plugin/icon.png"
+  # No icon: the directory refuses an image it cannot check, and the listing
+  # keeps the icon it imported when the submission was made.
   cp LICENSE NOTICE "$stage/"
 
   # One line per slash command: the first sentence of the staged skill's
