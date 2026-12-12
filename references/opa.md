@@ -493,7 +493,7 @@ jobs:
     name: OPA / Conftest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       # The official images (see https://www.conftest.dev/install/ and
       # https://www.openpolicyagent.org/projects/regal#installing-regal), pinned

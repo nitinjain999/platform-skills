@@ -717,7 +717,7 @@ jobs:
       - name: Run renovate-config-validator
         run: |
           docker run --rm -v .:/usr/src/app -w /usr/src/app \
-            ghcr.io/renovatebot/renovate:45.30.3@sha256:5dacf9cbea381b9861468c9f23198b7067ceef6d15e74c1667f7120b7ec5751f \
+            ghcr.io/renovatebot/renovate:45.30.7@sha256:7f018b3669fe67ca0ca8b9d7cd01788ec1f1a4bbb808fa472bdc28ce15419492 \
             renovate-config-validator renovate.json
           echo "✅ Config validation passed"
 

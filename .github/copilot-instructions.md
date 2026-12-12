@@ -150,7 +150,7 @@ Pipeline order: `terraform fmt -check` → `terraform validate` → `tflint` →
 - uses: actions/checkout@v4
 
 # ✅ Always — pin to full SHA
-- uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
 permissions:
   contents: read
