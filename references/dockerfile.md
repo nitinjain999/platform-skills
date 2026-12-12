@@ -90,10 +90,10 @@ Checks worth knowing by name: `SecretsUsedInArgOrEnv`, `JSONArgsRecommended`, `C
 
 ```dockerfile
 # ❌ Mutable: the tag can point to a different image next week
-FROM alpine:3.21
+FROM alpine:3.25
 
 # ✅ Pinned: the tag documents the version, the digest fixes the content
-FROM alpine:3.21@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ```
 
 The digest above is the example in Docker's best-practices page, not a current release. Read the current one:
@@ -228,7 +228,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=bind,target=. \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /out/server ./cmd/server
 
-FROM alpine:3.21@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 COPY --from=build /out/server /server
 USER 10001:10001
 ENTRYPOINT ["/server"]
