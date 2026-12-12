@@ -1,6 +1,6 @@
 # Karpenter Reference
 
-> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user to run in their own terminal.
 
 Covers Karpenter **v1.x** (`karpenter.sh/v1` API) on Amazon EKS. Resources: `NodePool`, `EC2NodeClass`, `NodeClaim`. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0.
 
@@ -704,12 +704,10 @@ When you need to change instance families, AMI, or EC2NodeClass for an entire fl
 2. New pods scheduled on default-v2; existing pods continue running on default
 
 3. Cordon default NodePool nodes to prevent new scheduling:
-   kubectl get nodes -l karpenter.sh/nodepool=default -o name | \
-     xargs kubectl cordon
+   kubectl cordon -l karpenter.sh/nodepool=default
 
 4. Drain default NodePool nodes (PDBs respected):
-   kubectl get nodes -l karpenter.sh/nodepool=default -o name | \
-     xargs -I{} kubectl drain {} \
+   kubectl drain -l karpenter.sh/nodepool=default \
        --ignore-daemonsets \
        --delete-emptydir-data \
        --grace-period=120 \

@@ -1396,7 +1396,7 @@ actionlint .github/workflows/*.yml
 # print nothing when clean.
 yq '.runs.using' actions/setup-env/action.yml
 # Keys a composite step does not accept (timeout-minutes stops the action loading)
-yq '.runs.steps[] | keys | .[] | select(test("^(continue-on-error|env|id|if|name|run|shell|uses|with|working-directory)$") | not)' actions/setup-env/action.yml
+yq '.runs.steps[] | keys | .[] | select(. as $k | ["continue-on-error", "env", "id", "if", "name", "run", "shell", "uses", "with", "working-directory"] | any_c(. == $k) | not)' actions/setup-env/action.yml
 # run: steps without shell:
 yq '.runs.steps[] | select(has("run") and (has("shell") | not)) | .name' actions/setup-env/action.yml
 
@@ -1500,13 +1500,14 @@ jobs:
           fi
           # The only keys a composite step accepts; any other, timeout-minutes
           # included, stops the action from loading.
-          unknown="$(yq '.runs.steps[] | keys | .[] | select(test("^(continue-on-error|env|id|if|name|run|shell|uses|with|working-directory)$") | not)' action.yml)"
+          # Each check joins its results into one line, so an ::error:: annotation shows them all.
+          unknown="$(yq '[.runs.steps[] | keys | .[] | select(. as $k | ["continue-on-error", "env", "id", "if", "name", "run", "shell", "uses", "with", "working-directory"] | any_c(. == $k) | not)] | join(", ")' action.yml)"
           if [[ -n "$unknown" ]]; then
-            echo "::error file=action.yml::unsupported step keys: ${unknown//$'\n'/, }"; errors=1
+            echo "::error file=action.yml::unsupported step keys: $unknown"; errors=1
           fi
-          noshell="$(yq '.runs.steps[] | select(has("run") and (has("shell") | not)) | (.name // "unnamed step")' action.yml)"
+          noshell="$(yq '[.runs.steps[] | select(has("run") and (has("shell") | not)) | (.name // "unnamed step")] | join(", ")' action.yml)"
           if [[ -n "$noshell" ]]; then
-            echo "::error file=action.yml::run steps without shell: ${noshell//$'\n'/, }"; errors=1
+            echo "::error file=action.yml::run steps without shell: $noshell"; errors=1
           fi
           exit "$errors"
 

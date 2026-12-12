@@ -167,7 +167,7 @@ if ($text =~ /\A---\n(.*?\n)---\n/s) {
 # A reference is read on its own as well as from a skill, so it states the
 # skills' ask-first rule once, under its title, for every command it shows.
 if ($kind eq 'reference') {
-  my $rule = "> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.\n";
+  my $rule = "> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user to run in their own terminal.\n";
   $text = "$rule\n$text" unless $text =~ s{\A(# [^\n]*\n)\n*}{$1\n$rule\n};
 }
 

@@ -387,9 +387,9 @@ az keyvault secret set \
 ### Step 2 — Force sync (ESO)
 
 ```bash
-# Note the Secret's current data hash first, to compare in Step 3
-kubectl get secret database-credentials -n app-team \
-  -o jsonpath='{.metadata.annotations.reconcile\.external-secrets\.io/data-hash}{"\n"}'
+# Note the Secret's current data hash first, to compare in Step 3.
+# describe prints annotations, key names and sizes, never values.
+kubectl describe secret database-credentials -n app-team | grep data-hash
 
 # YOUR_TIMESTAMP: any value that differs from the last one, such as the current Unix time
 kubectl annotate externalsecret database-credentials \
@@ -408,8 +408,7 @@ kubectl get externalsecret database-credentials -n app-team \
 
 # ESO stamps every Secret it manages with a hash of its data: a hash that differs
 # from the one noted in Step 2 means the new value landed
-kubectl get secret database-credentials -n app-team \
-  -o jsonpath='{.metadata.annotations.reconcile\.external-secrets\.io/data-hash}{"\n"}'
+kubectl describe secret database-credentials -n app-team | grep data-hash
 
 # Key names and sizes, without values
 kubectl describe secret database-credentials -n app-team
@@ -453,12 +452,18 @@ This mode covers Kubernetes-side audit only. For filesystem and Git history scan
 
 ### Find workloads using legacy SA token secrets
 
+List the Secrets of type `kubernetes.io/service-account-token` in every namespace, with each one's namespace, name and service account (the `kubernetes.io/service-account.name` annotation). Never print their data.
+
+[//]: # (full-plugin-only)
+
 ```bash
 # Find all kubernetes.io/service-account-token type secrets
 kubectl get secrets -A \
   --field-selector type=kubernetes.io/service-account-token \
   -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,SA:.metadata.annotations.kubernetes\.io/service-account\.name'
 ```
+
+[//]: # (/full-plugin-only)
 
 Legacy manually-created SA token secrets do not auto-rotate. Migrate workloads to projected tokens (automatic since Kubernetes 1.24).
 
@@ -517,11 +522,11 @@ Sources: External Secrets Operator v2.15.0 lifecycle guide, Sealed Secrets v0.41
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | The value changed in the provider but the Secret never updates | `spec.refreshInterval: 0` behaves like `refreshPolicy: CreatedOnce`: ESO syncs once and never again | `kubectl get externalsecret <name> -n <namespace> -o jsonpath='{.spec.refreshInterval} {.spec.refreshPolicy}'` | Set a non-zero `refreshInterval` |
-| The Secret disappears when its ExternalSecret is deleted, renamed or pruned by GitOps | `creationPolicy: Owner` is the default: the Secret carries an `ownerReference` and is garbage collected with its ExternalSecret | `kubectl get secret <name> -n <namespace> -o jsonpath='{.metadata.ownerReferences[*].kind}'` | Use `creationPolicy: Orphan` where the Secret must outlive the ExternalSecret |
+| The Secret disappears when its ExternalSecret is deleted, renamed or pruned by GitOps | `creationPolicy: Owner` is the default: the Secret carries an `ownerReference` and is garbage collected with its ExternalSecret | `kubectl get externalsecret <name> -n <namespace> -o jsonpath='{.spec.target.creationPolicy}'`: empty means the default, `Owner` | Use `creationPolicy: Orphan` where the Secret must outlive the ExternalSecret |
 | A SealedSecret stops decrypting after it was renamed or moved to another namespace | The default scope is `strict`: name and namespace are part of the encrypted data | Compare `metadata.name` and `metadata.namespace` with the values used at sealing time | Re-seal for the new name or namespace, or seal with `kubeseal --scope namespace-wide` or `--scope cluster-wide` |
-| A SealedSecret is applied, but a Secret of that name already exists and keeps its old content | The controller manages an existing Secret only when the Secret is annotated `sealedsecrets.bitnami.com/managed: "true"`. It then overwrites the Secret and takes ownership of it | `kubectl get secret <name> -n <namespace> -o jsonpath='{.metadata.annotations}'` | Propose the annotation and let the user add it. `sealedsecrets.bitnami.com/patch: "true"` (v0.23.0 and later) keeps keys the SealedSecret does not carry |
-| A sealing key or a SealedSecret file leaked, and the team waits for the 30-day key renewal | Renewal adds a key and keeps the old ones, so old SealedSecret files stay decryptable. `kubeseal --re-encrypt` does not update the object in the cluster and cannot protect copies already taken | List the sealing keys, names only: `kubectl get secret -n <controller-namespace> -l sealedsecrets.bitnami.com/sealed-secrets-key` | Rotate the real values at their source, and renew the sealing key early (README: Early key renewal) |
-| After a rotation a pod still reads the old value from a mounted file | A container that mounts the Secret through `subPath` receives no updates. A Secret with `immutable: true` cannot be changed at all, only deleted and recreated | `kubectl get deploy <name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[*].volumeMounts[*].subPath}'` and `kubectl get secret <name> -n <namespace> -o jsonpath='{.immutable}'` | Restart the workload after rotation. For an immutable Secret, recreate it and the pods that mount it |
+| A SealedSecret is applied, but a Secret of that name already exists and keeps its old content | The controller manages an existing Secret only when the Secret is annotated `sealedsecrets.bitnami.com/managed: "true"`. It then overwrites the Secret and takes ownership of it | `kubectl describe secret <name> -n <namespace>` lists its annotations (and key sizes, never values) | Propose the annotation and let the user add it. `sealedsecrets.bitnami.com/patch: "true"` (v0.23.0 and later) keeps keys the SealedSecret does not carry |
+| A sealing key or a SealedSecret file leaked, and the team waits for the 30-day key renewal | Renewal adds a key and keeps the old ones, so old SealedSecret files stay decryptable. `kubeseal --re-encrypt` does not update the object in the cluster and cannot protect copies already taken | List the sealing keys, without their key material: `kubectl describe secret -n <controller-namespace> -l sealedsecrets.bitnami.com/sealed-secrets-key` | Rotate the real values at their source, and renew the sealing key early (README: Early key renewal) |
+| After a rotation a pod still reads the old value from a mounted file | A container that mounts the Secret through `subPath` receives no updates. A Secret with `immutable: true` cannot be changed at all, only deleted and recreated | `kubectl get deploy <name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[*].volumeMounts[*].subPath}'` for the mount. Immutability: `immutable: true` in the Secret's manifest in Git, or for an ExternalSecret `kubectl get externalsecret <name> -n <namespace> -o jsonpath='{.spec.target.immutable}'` | Restart the workload after rotation. For an immutable Secret, recreate it and the pods that mount it |
 
 ---
 

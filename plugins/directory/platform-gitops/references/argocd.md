@@ -1,6 +1,6 @@
 # Argo CD Reference
 
-> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user to run in their own terminal.
 
 > Preview in 2.0.0: a first draft, checked against Argo CD documentation on 2026-12-12 but not yet exercised against a live cluster. Report problems as issues.
 

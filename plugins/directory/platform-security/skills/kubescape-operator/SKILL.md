@@ -163,7 +163,7 @@ Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the 
 
 ## Mode: netpol
 
-1. `kubectl -n <ns> get generatednetworkpolicies`; pick the workload (`<kind>-<name>`).
+1. `kubectl get generatednetworkpolicies -n YOUR_NAMESPACE`; pick the workload (`<kind>-<name>`).
 2. Extract `.spec`. Use `policyRef` (`dns`, `server`) to identify each destination, then write in-cluster peers as `podSelector`/`namespaceSelector` and external ones as a reviewed `ipBlock` CIDR — NetworkPolicy has no hostname peers (FQDN rules need a CNI-specific policy such as Cilium `toFQDNs`). The policy selects only this workload, so it isolates only these pods. Add a namespace-wide default-deny later, once every workload in the namespace has a reviewed allow policy and its traffic is validated; earlier, it cuts traffic for pods that have none yet.
 3. Ask how long the workload has run; under one full traffic cycle (daily jobs, weekly reports) → wait.
 4. Commit for the GitOps reconciler; one namespace at a time; rollback = revert. Never `kubectl apply` the generated object to production.

@@ -600,7 +600,7 @@ kubectl -n flux-system describe imageupdateautomation flux-system
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ImageRepository` not ready, auth error | Cloud identity missing, or registry Secret missing, wrong, or expired | ECR/ACR/GAR: check `spec.provider`, the controller service account's identity annotation and its registry role. Other registries: rotate the token in your secret store and let ESO or SOPS update the `registry-credentials` Secret |
+| `ImageRepository` not ready, auth error | Cloud identity missing, or registry Secret missing, wrong, or expired | ECR/ACR/GAR: check `spec.provider`, the controller service account's identity annotation and its registry role. Other registries: rotate the token in your secret store and let ESO or SOPS update the registry Secret |
 | `ImagePolicy` shows no `latestImage` | No tags match the policy range | Verify pushed tags conform to the semver range; check with `crane ls <image>` |
 | No Git commit despite policy selecting a tag | Marker comment absent or malformed in manifest | Confirm the `# {"$imagepolicy": "..."}` comment is on the same line as `image:` |
 | `ImageUpdateAutomation` failing to push | Deploy key lacks write access to the branch | Rotate the deploy key with write permission; or use a GitHub App token |
