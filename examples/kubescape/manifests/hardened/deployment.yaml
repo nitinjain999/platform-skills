@@ -39,7 +39,7 @@ spec:
           # A posture scan checks how the workload is configured, not what is inside
           # the image: this tag still carries Critical CVEs (kubescape scan image, or
           # the Trivy gate in /platform-skills:trivy, is the separate image check).
-          image: ghcr.io/stefanprodan/podinfo:6.17.0
+          image: ghcr.io/stefanprodan/podinfo:7.0.0
           ports:
             - containerPort: 9898
           env:
