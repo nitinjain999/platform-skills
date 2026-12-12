@@ -104,10 +104,9 @@ Steps:
 4. Verify on what users see, not only on `Ready=True`: the certificate the endpoint serves.
 
    ```bash
-   # Read-only: save what the endpoint serves to a local file, then read the
-   # certificate's names, issuer and dates from that file
-   openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null > served-cert.txt
-   openssl x509 -in served-cert.txt -noout -subject -issuer -dates -ext subjectAltName
+   # Read-only. Under "Certificate chain": s: subject, i: issuer, v: NotBefore and NotAfter.
+   # "Verify return code": 0 is ok; 10 is expired, 62 means the name is not in the certificate.
+   openssl s_client -connect shop.example.com:443 -servername shop.example.com -verify_hostname shop.example.com </dev/null
    ```
 
 → **Next:** routing, listener and HTTPRoute faults go to `/platform-skills:gateway-api`; DNS resolution and reachability checks to `/platform-skills:linux`; anything outside certificates to `/platform-skills:debug`.

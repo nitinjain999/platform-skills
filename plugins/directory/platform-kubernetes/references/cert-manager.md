@@ -313,9 +313,9 @@ cmctl renew --namespace=shop --all
 **Blast radius:** each renewal is a new order at the issuer. The Secret is overwritten when the new certificate is signed; with `rotationPolicy: Always` the private key changes, and a consumer that does not reload the Secret keeps serving the old pair. Against Let's Encrypt, the same set of names can be issued 5 times in 7 days, and one account can open 300 orders in 3 hours: count the Certificates before proposing `--all`. **Verification:** a new CertificateRequest with `Ready True`, a later `status.notAfter`, and the new dates on the endpoint. **Rollback:** none. The previous certificate is not revoked and stays valid until it expires.
 
 ```bash
-# Read-only: save what the endpoint serves to a local file, then read the certificate from it
-openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null > served-cert.txt
-openssl x509 -in served-cert.txt -noout -subject -issuer -dates -ext subjectAltName
+# Read-only. Under "Certificate chain": s: subject, i: issuer, v: NotBefore and NotAfter (OpenSSL 3).
+# "Verify return code": 0 is ok; 10 is expired, 62 means the name is not in the certificate.
+openssl s_client -connect shop.example.com:443 -servername shop.example.com -verify_hostname shop.example.com </dev/null
 ```
 
 Do not delete the Secret to rotate a key: the cert-manager documentation names that as not recommended and gives `cmctl renew` as the way. If an issuance is stuck and `cmctl renew` does not move it, deleting the latest CertificateRequest is the documented last resort; the worst outcome is a duplicate issuance.

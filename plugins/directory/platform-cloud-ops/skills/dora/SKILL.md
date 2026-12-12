@@ -63,9 +63,8 @@ Steps:
 
 **Validation:**
 ```bash
-# Confirm Pushgateway received the metric: save its metrics page, then search it
-curl -s -o pushgateway-metrics.txt http://pushgateway:9091/metrics
-grep dora_deployment_timestamp pushgateway-metrics.txt
+# Confirm Pushgateway received the metric
+curl -s http://pushgateway:9091/metrics | grep dora_deployment_timestamp
 
 # Confirm Prometheus scraped it (allow up to 1 scrape interval, default 15s)
 curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp'
@@ -175,8 +174,8 @@ Steps:
      ```
    - Check: is the Pushgateway scrape target present in Prometheus?
      ```bash
-     curl -s -o prometheus-targets.json http://prometheus:9090/api/v1/targets
-     jq '.data.activeTargets[] | select(.labels.job == "pushgateway")' prometheus-targets.json
+     # value "1": scraped; "0": the scrape fails; an empty result: no such target
+     curl -sG http://prometheus:9090/api/v1/query --data-urlencode 'query=up{job="pushgateway"}'
      ```
 
 2. **Missing MTTR** (or stuck at 0)
@@ -196,8 +195,7 @@ Steps:
 4. **Metrics stop at a specific date**
    - Check: when each group was last pushed. Pushgateway has no timeout or TTL for pushed metrics, so a series that stops changing means the pushes stopped. `push_time_seconds` is the Unix time of the last successful push per group, `push_failure_time_seconds` of the last failed one:
      ```bash
-     curl -s -o pushgateway-metrics.txt http://pushgateway:9091/metrics
-     grep -E 'push(_failure)?_time_seconds' pushgateway-metrics.txt
+     curl -s http://pushgateway:9091/metrics | grep -E 'push(_failure)?_time_seconds'
      ```
    - Check: Prometheus scrape config still includes the Pushgateway target after any config reload.
    - Check: was the Pushgateway restarted without persistence? Metrics in memory are lost on restart — enable persistence with `--persistence.file`.

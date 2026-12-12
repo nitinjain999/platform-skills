@@ -956,12 +956,12 @@ echo "::notice::Image built successfully: $IMAGE_TAG"
 `::debug::` writes a message that only appears when debug logging is enabled. Use it for verbose diagnostic output that would clutter normal runs:
 
 ```yaml
-- name: Compute cache key
+- name: Compute the cache ID
   shell: bash
   run: |
-    cache_key="${{ runner.os }}-node-${{ inputs.version }}-${{ hashFiles('**/package-lock.json') }}"
-    echo "::debug::Cache key: $cache_key"
-    echo "cache_key=$cache_key" >> "$GITHUB_OUTPUT"
+    cache_id="${{ runner.os }}-node-${{ inputs.version }}-${{ hashFiles('**/package-lock.json') }}"
+    echo "::debug::Cache ID: $cache_id"
+    echo "cache_id=$cache_id" >> "$GITHUB_OUTPUT"
 ```
 
 `RUNNER_DEBUG=1` is also set when debug logging is enabled — use it for conditional verbose blocks:
