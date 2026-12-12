@@ -82,7 +82,7 @@ Reference: `references/dynatrace.md` → Terraform Provider
 
 **Live incident investigation using the Dynatrace MCP server.**
 
-Requires the remote Dynatrace MCP server connected to Claude Code. See setup in `references/dynatrace.md` → MCP Server Setup; the server's current tools are listed in the Dynatrace MCP documentation linked there. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-cloud-ops:incident-response`.
+Requires Dynatrace's MCP server in the session. In Claude, connect Dynatrace's own listing from the Claude directory; `references/dynatrace.md` → MCP Server Setup has the details. The server's current tools are listed in the Dynatrace MCP documentation linked there. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-cloud-ops:incident-response`.
 
 **Cost note**: DQL queries scan Grail data and may incur costs based on your Dynatrace consumption model. Start with short timeframes (last 1h–24h).
 

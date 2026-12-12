@@ -180,7 +180,12 @@ Upgrade traps for Flux 2.10 are listed in `/platform-skills:gitops debug` under 
 | HelmRelease deep dive | `references/fluxcd-helmrelease.md` |
 | Notifications (Provider, Alert, Receiver) | `references/fluxcd-notifications.md` |
 | Terraform bootstrap | `references/fluxcd-terraform.md` |
-| MCP server (AI debug) | `references/fluxcd-mcp.md` |
 | API migration (v2.7/v2.8) | `references/fluxcd-migration.md` |
 | Security audit checklist | `references/fluxcd-security.md` |
 | Working examples | `examples/fluxcd/` |
+
+[//]: # (full-plugin-only)
+
+For AI-assisted debugging, `references/fluxcd-mcp.md` sets up the Flux Operator MCP server, which gives the agent read-only access to live cluster state.
+
+[//]: # (/full-plugin-only)

@@ -416,6 +416,6 @@ For composite action scaffolding and review: `/platform-cicd:composite-actions`
 For workflow security auditing with zizmor (audit catalogue, `zizmor.yml` policy, auto-fix, CI gate, pre-commit): `/platform-cicd:zizmor`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/github-actions/terraform-cicd.yml` — Terraform plan + apply with OIDC
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/github-actions/container-build.yml` — Docker build + GHCR push
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/reusable-workflows/` — reusable workflow patterns
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/github-actions/terraform-cicd.yml` — Terraform plan + apply with OIDC
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/github-actions/container-build.yml` — Docker build + GHCR push
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/reusable-workflows/` — reusable workflow patterns

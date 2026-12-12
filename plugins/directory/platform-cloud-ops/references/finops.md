@@ -4,7 +4,7 @@
 
 Covers all `/platform-cloud-ops:finops` mode logic: cost estimates on pull requests with Infracost, in-cluster cost allocation with OpenCost, and a tag-enforcement pattern that holds across Terraform, CI, the AWS account and Kubernetes.
 
-**Verified against:** Infracost CLI 0.10.x and `infracost/actions/diff` v4.2.0, OpenCost chart 2.5.33 (OpenCost 1.121.3), AWS Config managed rule `REQUIRED_TAGS`, Kyverno `policies.kyverno.io/v1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/finops`.
+**Verified against:** Infracost CLI 0.10.x and `infracost/actions/diff` v4.2.0, OpenCost chart 2.5.33 (OpenCost 1.121.3), AWS Config managed rule `REQUIRED_TAGS`, Kyverno `policies.kyverno.io/v1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/finops`.
 
 ## Ownership boundary
 
@@ -34,7 +34,7 @@ AWS Organizations tag policies and service control policies can enforce tags at 
 
 ## Cost on pull requests (Infracost)
 
-`infracost/actions/diff` checks out base and head, estimates both, and posts one PR comment it keeps updated. It needs an `INFRACOST_API_KEY` secret. Pin the action to its commit SHA, give the job only `contents: read` and `pull-requests: write`, and check out with `persist-credentials: false`; `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/finops/workflows/infracost.yml` does all three.
+`infracost/actions/diff` checks out base and head, estimates both, and posts one PR comment it keeps updated. It needs an `INFRACOST_API_KEY` secret. Pin the action to its commit SHA, give the job only `contents: read` and `pull-requests: write`, and check out with `persist-credentials: false`; `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/finops/workflows/infracost.yml` does all three.
 
 Locally, to see the cost change before you push:
 

@@ -13,7 +13,15 @@ Covers OneAgent deployment, Kubernetes Operator, Davis AI, Distributed Tracing, 
 
 The Dynatrace MCP server lets Claude Code query Problems, logs, traces, DQL, and Davis AI directly — enabling AI-driven incident investigation without leaving your editor.
 
-### Connect to Claude Code
+### Connect in Claude
+
+Use Dynatrace's own **Dynatrace** listing in the Claude directory, which bundles the Dynatrace connector and skills. The older "Dynatrace MCP Server" desktop extension in the directory is deprecated; skip it.
+
+[//]: # (full-plugin-only)
+
+### Connect by hand
+
+For GitHub Copilot, Cursor or Codex, or a Claude Code setup that does not use the directory, add the server yourself.
 
 **Remote MCP server (recommended, officially supported by Dynatrace).** No local install. Endpoint:
 `https://abc12345.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp`
@@ -31,6 +39,8 @@ Then run `/mcp` in Claude Code and sign in through the browser. The remote serve
 **Local server (retired).** `@dynatrace-oss/dynatrace-mcp-server` is retired (its repository is archived and npm marks every version deprecated); the remote MCP server above is the supported path.
 
 > **URL note**: the remote endpoint uses the Platform URL (`abc12345.apps.dynatrace.com`). The classic URL (`abc12345.live.dynatrace.com`) used by the Operator `apiUrl` and REST API will not work here.
+
+[//]: # (/full-plugin-only)
 
 **Cost note**: DQL queries scan Grail data and may incur costs. Use short timeframes (1h–24h) during investigation.
 

@@ -1,6 +1,7 @@
 {
   "name": "platform-devex",
-  "version": "2.0.1",
+  "displayName": "Platform Developer Experience",
+  "version": "2.0.2",
   "description": "Developer-experience workflows for platform teams: a start command that reads your repository and proposes the handbook commands to run first, developer environment setup (preview), Dockerfile review and image builds (preview), animated and technical documentation, and product RFCs. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",
@@ -9,6 +10,9 @@
   },
   "homepage": "https://github.com/nitinjain999/platform-skills",
   "repository": "https://github.com/nitinjain999/platform-skills",
+  "documentationUrl": "https://nitinjain999.github.io/platform-skills/",
+  "supportUrl": "https://github.com/nitinjain999/platform-skills/issues",
+  "privacyPolicyUrl": "https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md",
   "license": "Apache-2.0",
   "keywords": [
     "developer-experience",

@@ -1,6 +1,6 @@
 # Platform Cloud and Operations
 
-Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), MCP servers, FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.
+Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.
 
 This is one of six plugins that split the platform-skills handbook by domain for the Claude plugin directory.
 
@@ -18,7 +18,7 @@ The plugin is skills and the reference guides they read. It ships no hooks, no M
 - **No script is shipped, downloaded or run.** Where the full plugin runs a bundled script, this plugin gives the plain commands instead. Where a step needs an example file this plugin does not carry, the agent writes it into your repository from the skill and its guide, shows it to you before saving it, and links the published example for you to compare.
 - **Tools are installed by you.** Where a workflow needs a tool, the skill checks for it and links to that tool's own install instructions.
 - **Some steps name a command of the full plugin.** A command whose prefix is `platform-skills`, not this plugin's name, belongs to a skill only the full plugin carries. Without the full plugin, skip that step. Those skills are:
-  `ai-governance`, `aws-profile`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
+  `ai-governance`, `aws-profile`, `mcp`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
 - **Pull request comments are posted only when you run the workflow**, with `gh`, as the account you are signed in with.
 
 ## Configuration
@@ -38,7 +38,6 @@ Each skill keeps only `name` and `description` in its frontmatter here, so no ar
 - `/platform-cloud-ops:finops`: Estimate Terraform cost with Infracost, allocate cluster cost with OpenCost and enforce required cost tags.
 - `/platform-cloud-ops:gcp`: Preview: decide and debug Google Cloud GKE, keyless identity and IAM.
 - `/platform-cloud-ops:incident-response`: Preview: run a live production incident from first alert to blameless postmortem.
-- `/platform-cloud-ops:mcp`: Build, review and debug MCP (Model Context Protocol) servers and clients.
 - `/platform-cloud-ops:observability`: Add logs, Prometheus metrics and OpenTelemetry traces to a service, plus Grafana dashboards, alerts and SLOs.
 
 ## The other plugins
@@ -53,4 +52,4 @@ The full handbook as one plugin, with its scripts, examples and the cross-domain
 
 ## Source and license
 
-Source, issues and release notes are at https://github.com/nitinjain999/platform-skills. The plugin is licensed under Apache-2.0; see `LICENSE` and `NOTICE`.
+Source, issues and release notes are in the [platform-skills repository](https://github.com/nitinjain999/platform-skills). The plugin collects no data; see the [privacy policy](https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md). It is licensed under Apache-2.0; see `LICENSE` and `NOTICE`.

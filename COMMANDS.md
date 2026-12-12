@@ -90,7 +90,6 @@ Also published on its own as the `platform-cloud-ops` plugin, where each command
 | Command | What it does | Arguments |
 |---|---|---|
 | [`/platform-skills:aws`](skills/aws/SKILL.md) | Build and review AWS CloudFront, WAF, Lambda@Edge, Firewall Manager and Organizations SCPs. | `[cloudfront\|waf\|lambda-edge\|multi-account\|orgs\|review\|terraform] [description or code]` |
-| [`/platform-skills:mcp`](skills/mcp/SKILL.md) | Build, review and debug MCP (Model Context Protocol) servers and clients. | `[create\|review\|debug] [typescript\|python] [description]` |
 | [`/platform-skills:azure`](skills/azure/SKILL.md) | Set up and review Azure Workload Identity, GitHub Actions OIDC, required tags, AKS and RBAC scope. | `[identity\|tagging\|aks\|rbac\|review] [description or Terraform snippet]` |
 | [`/platform-skills:gcp`](skills/gcp/SKILL.md) | Preview: decide and debug Google Cloud GKE, keyless identity and IAM. | `[gke\|identity\|iam\|debug] [description, error message or manifest]` |
 | [`/platform-skills:finops`](skills/finops/SKILL.md) | Estimate Terraform cost with Infracost, allocate cluster cost with OpenCost and enforce required cost tags. | `[estimate\|allocate\|tags\|audit] [path, PR or namespace]` |
@@ -122,6 +121,7 @@ These ship in `platform-skills` and in none of the domain plugins.
 |---|---|---|
 | [`/platform-skills:ai-governance`](skills/ai-governance/SKILL.md) | Generate policy gates for AI coding agents: hooks that deny protected edits and risky commands, plus a merge check. | `[generate\|check\|audit\|explain] [path]` |
 | [`/platform-skills:aws-profile`](skills/aws-profile/SKILL.md) | Find, check and switch the AWS CLI profile your MCP servers use (SSO, Granted, role chains). | `[discover\|status\|switch <profile>\|login <profile>\|org-scan] [flags]` |
+| [`/platform-skills:mcp`](skills/mcp/SKILL.md) | Build, review and debug MCP (Model Context Protocol) servers and clients. | `[create\|review\|debug] [typescript\|python] [description]` |
 | [`/platform-skills:platform-skills`](skills/platform-skills/SKILL.md) | Route a platform engineering question that spans tools to the right workflow, with blast radius, validation and rollback. | none |
 | [`/platform-skills:self-improve`](skills/self-improve/SKILL.md) | Set up and run a .learnings/ workspace and its capture hook: log errors and lessons, recall them, promote them to rules. | `[init [global\|local]\|log [LRN\|ERR\|FEAT]\|recall <terms>\|promote <ID>\|revoke <ID> <reason>\|migrate [global\|local]\|status\|resume\|review\|state]` |
 | [`/platform-skills:setup-agents`](skills/setup-agents/SKILL.md) | Scaffold AI agent files for a repository: AGENTS.md, CLAUDE.md, Copilot and Cursor configs, from a scan and interview. | `[generate\|upgrade\|add\|review]` |
@@ -129,6 +129,7 @@ These ship in `platform-skills` and in none of the domain plugins.
 
 - `ai-governance`: Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.
 - `aws-profile`: Its job is reading the user's AWS CLI profile configuration, which the directory treats as reading a credential from the user's machine. It stays in the full plugin.
+- `mcp`: Its job is to build, register and test MCP servers that run on the user's machine, and the directory accepts a local server only from a Verified organization. It stays in the full plugin.
 - `platform-skills`: The router skill routes across every domain and reads references no single directory plugin ships. It stays in the full plugin.
 - `self-improve`: Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.
 - `setup-agents`: It renders agent files from templates and a render script under assets/, which a Markdown-only plugin does not carry. It stays in the full plugin.

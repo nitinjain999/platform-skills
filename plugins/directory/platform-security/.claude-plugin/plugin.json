@@ -1,6 +1,7 @@
 {
   "name": "platform-security",
-  "version": "2.0.1",
+  "displayName": "Platform Security",
+  "version": "2.0.2",
   "description": "Security and policy workflows for platform engineers: PR review, Kyverno, OPA, supply chain security (Cosign, SBOM, SLSA), Kubescape posture and operator, Trivy, Checkov, Falco runtime security, Kubernetes secrets (ESO, Sealed Secrets, rotation) and SOC 2 compliance. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",
@@ -9,6 +10,9 @@
   },
   "homepage": "https://github.com/nitinjain999/platform-skills",
   "repository": "https://github.com/nitinjain999/platform-skills",
+  "documentationUrl": "https://nitinjain999.github.io/platform-skills/",
+  "supportUrl": "https://github.com/nitinjain999/platform-skills/issues",
+  "privacyPolicyUrl": "https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md",
   "license": "Apache-2.0",
   "keywords": [
     "security",

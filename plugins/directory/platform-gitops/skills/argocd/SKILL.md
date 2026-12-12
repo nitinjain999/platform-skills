@@ -13,7 +13,7 @@ If a step in this skill proves wrong or out of date (a removed flag, a renamed f
 
 The input is: $ARGUMENTS
 
-Read `references/argocd.md` before responding. It holds the manifests, the sync option and hook tables, the AppProject and RBAC examples, the blast radius of every mutating command, and the full troubleshooting entries. A runnable app-of-apps example is in `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/argocd`. Everything here was checked against the Argo CD 3.6 documentation; on an older server, confirm a field or flag with `argocd version` and the matching documentation before relying on it.
+Read `references/argocd.md` before responding. It holds the manifests, the sync option and hook tables, the AppProject and RBAC examples, the blast radius of every mutating command, and the full troubleshooting entries. A runnable app-of-apps example is in `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/argocd`. Everything here was checked against the Argo CD 3.6 documentation; on an older server, confirm a field or flag with `argocd version` and the matching documentation before relying on it.
 
 **Ground rules for every mode:**
 
@@ -209,6 +209,6 @@ Every mode ends with:
 ## Reference files
 
 - `references/argocd.md`: manifests, sync options, hooks, AppProject and RBAC, mutating commands, troubleshooting, source list
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/argocd`: app-of-apps root, child Applications and an AppProject (permissive, for a sandbox; narrow it before real use)
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/argocd`: app-of-apps root, child Applications and an AppProject (permissive, for a sandbox; narrow it before real use)
 - `/platform-gitops:gitops`: engine-neutral debug report and repository audit
 - `/platform-gitops:fluxcd`: the Flux counterpart of this skill

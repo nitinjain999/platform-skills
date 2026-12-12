@@ -5,7 +5,7 @@
 Covers Karpenter **v1.x** (`karpenter.sh/v1` API) on Amazon EKS. Resources: `NodePool`, `EC2NodeClass`, `NodeClaim`. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0.
 
 > **Version baseline**
-> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
+> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
 
 ---
 

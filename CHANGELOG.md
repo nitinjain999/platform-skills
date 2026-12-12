@@ -5,6 +5,29 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-12
+
+The six directory plugins get proper names and working links in their listings, and they no longer tell anyone to add an MCP server the plugin does not declare. The project now has a privacy policy.
+
+### Added
+
+- **A privacy policy.** [PRIVACY.md](PRIVACY.md) covers what the plugins collect (nothing), what runs on your machine, and which tools reach their own vendor's service: Infracost's pricing API, Trivy's database download and Kingfisher's secret validation. Every plugin manifest links it as `privacyPolicyUrl`.
+
+### Changed
+
+- **Official connectors first.** The Datadog and Dynatrace skills and guides now send you to each vendor's own listing in the Claude directory to connect its MCP server: the Datadog connector or plugin, and the Dynatrace connector and skills. The guides note that the older "Dynatrace MCP Server" desktop extension is deprecated. The `claude mcp add` steps remain, for GitHub Copilot, Cursor, Codex, or Claude Code without the directory. The AWS MCP guide points to AWS's own listings first: **AWS MCP** and `aws-core`.
+- **The directory edition leaves out local MCP servers.** The directory refused `platform-gitops` 2.0.1 because the Flux guide told users to add the Flux Operator MCP server, which runs on their machine. The directory accepts a local server only from a Verified organization. The directory edition therefore drops:
+  - the Flux Operator MCP guide;
+  - the by-hand Datadog and Dynatrace setup;
+  - the `mcp` skill, which builds and registers servers. It moves from `platform-cloud-ops` to the full plugin, and `platform-cloud-ops` no longer lists "MCP servers".
+
+  The full plugin and the Copilot, Cursor and Codex installs keep all of it. The directory build now ships a guide only when a skill names it outside a `full-plugin-only` block.
+
+### Fixed
+
+- **Directory listings show the domain names.** Each directory plugin sets `displayName` from its title. The directory now shows "Platform CI/CD", "Platform GitOps" and "Platform Developer Experience" instead of names built from the folder, such as "Platform Cicd".
+- **The listing links work.** The manifests set `supportUrl` to the issue tracker and `documentationUrl` to the docs site. Before, the directory took the support link from the last sentence of the README, full stop included, so the link was broken. The README footer now uses a Markdown link.
+
 ## [2.0.1] - 2026-12-12
 
 Dependency updates that were waiting in Renovate pull requests, and Renovate now covers the version pins in the skills and guides.

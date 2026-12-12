@@ -289,7 +289,7 @@ velero schedule create sealed-secrets-keys \
   --selector sealedsecrets.bitnami.com/sealed-secrets-key
 ```
 
-Whoever can read this backup can decrypt every SealedSecret in Git: keep the backup bucket encrypted and readable only by the backup and break-glass roles. Velero setup is in `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/references/backup-dr.md`. Without a cluster backup tool, use the manual export in the [Sealed Secrets backup FAQ](https://github.com/bitnami-labs/sealed-secrets#how-can-i-do-a-backup-of-my-sealedsecrets). That file holds the private keys, so it goes straight into a vault or an encrypted store, never into Git or a shared drive.
+Whoever can read this backup can decrypt every SealedSecret in Git: keep the backup bucket encrypted and readable only by the backup and break-glass roles. Velero setup is in `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/backup-dr.md`. Without a cluster backup tool, use the manual export in the [Sealed Secrets backup FAQ](https://github.com/bitnami-labs/sealed-secrets#how-can-i-do-a-backup-of-my-sealedsecrets). That file holds the private keys, so it goes straight into a vault or an encrypted store, never into Git or a shared drive.
 
 **Restore** the key Secrets before the controller starts, or restart the controller afterwards so it loads them. Ask before running:
 

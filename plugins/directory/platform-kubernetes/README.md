@@ -18,7 +18,7 @@ The plugin is skills and the reference guides they read. It ships no hooks, no M
 - **No script is shipped, downloaded or run.** Where the full plugin runs a bundled script, this plugin gives the plain commands instead. Where a step needs an example file this plugin does not carry, the agent writes it into your repository from the skill and its guide, shows it to you before saving it, and links the published example for you to compare.
 - **Tools are installed by you.** Where a workflow needs a tool, the skill checks for it and links to that tool's own install instructions.
 - **Some steps name a command of the full plugin.** A command whose prefix is `platform-skills`, not this plugin's name, belongs to a skill only the full plugin carries. Without the full plugin, skip that step. Those skills are:
-  `ai-governance`, `aws-profile`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
+  `ai-governance`, `aws-profile`, `mcp`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
 - **Pull request comments are posted only when you run the workflow**, with `gh`, as the account you are signed in with.
 
 ## Configuration
@@ -47,11 +47,11 @@ Each skill keeps only `name` and `description` in its frontmatter here, so no ar
 - **Platform GitOps** (`platform-gitops`): argocd, commit, fluxcd, gitops, progressive-delivery, renovate, terraform
 - **Platform Security** (`platform-security`): checkov, compliance, kubescape, kubescape-operator, kyverno, opa, pr-review, runtime-security, secrets, supply-chain, trivy
 - **Platform CI/CD** (`platform-cicd`): composite-actions, github-actions, gitlab-ci, kingfisher, preflight, triage, zizmor
-- **Platform Cloud and Operations** (`platform-cloud-ops`): aws, azure, chaos, datadog, dora, dynatrace, finops, gcp, incident-response, mcp, observability
+- **Platform Cloud and Operations** (`platform-cloud-ops`): aws, azure, chaos, datadog, dora, dynatrace, finops, gcp, incident-response, observability
 - **Platform Developer Experience** (`platform-devex`): awesome-docs, dev-setup, dockerfile, document, product, start
 
 The full handbook as one plugin, with its scripts, examples and the cross-domain router skill, installs from the project's own marketplace. See the source repository for instructions.
 
 ## Source and license
 
-Source, issues and release notes are at https://github.com/nitinjain999/platform-skills. The plugin is licensed under Apache-2.0; see `LICENSE` and `NOTICE`.
+Source, issues and release notes are in the [platform-skills repository](https://github.com/nitinjain999/platform-skills). The plugin collects no data; see the [privacy policy](https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md). It is licensed under Apache-2.0; see `LICENSE` and `NOTICE`.

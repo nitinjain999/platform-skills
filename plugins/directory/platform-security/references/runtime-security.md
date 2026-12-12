@@ -313,7 +313,7 @@ spec:
       the security.platform/falco-alert label before redeploying.
 ```
 
-See `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy with annotations.
+See `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy with annotations.
 
 ---
 

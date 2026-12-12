@@ -586,11 +586,11 @@ Full documentation: `references/composite-actions.md`
 For a security audit of the generated `action.yml` and its test/release workflows — template injection in `run:` steps, unpinned `uses:`, credential persistence, over-broad `permissions:` — run `zizmor --strict-collection .` or use `/platform-cicd:zizmor`. Default collection already picks up `action.yml` alongside the workflows, so no `--collect=` flag is needed; `--collect=all` only adds paths your `.gitignore` excludes, at a real speed cost. Note that composite-action findings cannot be suppressed from `.github/zizmor.yml`; only inline `# zizmor: ignore[rule]` comments work there.
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, secrets flow
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, EKS/AKS/GKE OIDC
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, PR comment
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, annotations
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/pr-comment/` — `github-script`, token scoping
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/setup-env/` — multi-runtime (Node/Python/Go), tutorial baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, secrets flow
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, EKS/AKS/GKE OIDC
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, PR comment
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, annotations
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/pr-comment/` — `github-script`, token scoping
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/setup-env/` — multi-runtime (Node/Python/Go), tutorial baseline

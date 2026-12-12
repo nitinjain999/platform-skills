@@ -451,4 +451,4 @@ For standard Kubernetes debug: `/platform-kubernetes:kubernetes`
 For Argo CD deep debug: `/platform-gitops:argocd debug` (Preview)
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/openshift/` — Route and tenant ResourceQuota/LimitRange baseline patterns
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/openshift/` — Route and tenant ResourceQuota/LimitRange baseline patterns

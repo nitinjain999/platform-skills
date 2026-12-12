@@ -10,34 +10,9 @@ Covers APM, Infrastructure Monitoring, Log Management, Synthetic Monitoring, Das
 
 The official Datadog MCP server lets Claude Code query logs, metrics, traces, monitors, and incidents directly — no manual API calls needed during incident investigation.
 
-### Connect to Claude Code
+### Connect in Claude
 
-Adding the server changes your Claude Code MCP configuration, so run this yourself in your own terminal; the skill does not run it. Datadog's [Set Up the Datadog MCP Server](https://docs.datadoghq.com/mcp_server/setup/) page is the source for the command and for each site's endpoint:
-
-```bash
-# EU1 site (datadoghq.eu)
-claude mcp add --transport http datadog https://mcp.datadoghq.eu/v1/mcp
-
-# US1 site (datadoghq.com)
-claude mcp add --transport http datadog https://mcp.datadoghq.com/v1/mcp
-```
-
-Or add to `.mcp.json` in your project root:
-
-```json
-{
-  "mcpServers": {
-    "datadog": {
-      "type": "http",
-      "url": "https://mcp.datadoghq.eu/v1/mcp"
-    }
-  }
-}
-```
-
-Authentication uses your Datadog session — log in via the browser prompt on first use.
-
-> **Note**: Each Datadog site has its own endpoint: `mcp.` before the site name, then `/v1/mcp`. Check [docs.datadoghq.com/mcp_server/setup/](https://docs.datadoghq.com/mcp_server/setup/) for the endpoint of your site.
+Use Datadog's own listing in the Claude directory: the **Datadog** connector, or the **Datadog** plugin for Claude Code. Datadog publishes both. Connect one, then sign in with your Datadog account when it asks.
 
 ### Available Capabilities
 

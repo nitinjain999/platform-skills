@@ -137,13 +137,12 @@
     {
       "name": "platform-cloud-ops",
       "title": "Platform Cloud and Operations",
-      "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), MCP servers, FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
+      "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
       "keywords": [
         "aws",
         "azure",
         "gcp",
         "gke",
-        "mcp",
         "finops",
         "cost-optimization",
         "observability",
@@ -159,7 +158,6 @@
       ],
       "skills": [
         "aws",
-        "mcp",
         "azure",
         "gcp",
         "finops",
@@ -205,6 +203,7 @@
     "self-improve": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
     "token-optimizer": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
     "ai-governance": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
-    "setup-agents": "It renders agent files from templates and a render script under assets/, which a Markdown-only plugin does not carry. It stays in the full plugin."
+    "setup-agents": "It renders agent files from templates and a render script under assets/, which a Markdown-only plugin does not carry. It stays in the full plugin.",
+    "mcp": "Its job is to build, register and test MCP servers that run on the user's machine, and the directory accepts a local server only from a Verified organization. It stays in the full plugin."
   }
 }

@@ -42,7 +42,7 @@ Then proceed into the relevant mode below.
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.1 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.2 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode: install
 
@@ -101,7 +101,7 @@ Steps:
    - `PODS_AFFECTED_PERC: "50"` for initial runs (safe); increase to 100% for full resilience test
 4. Output: experiment YAML + `kubectl apply` command + expected ChaosResult verdict
 
-See `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/chaos/pod-delete-experiment.yaml` and `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/chaos/network-loss-experiment.yaml` for complete examples.
+See `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/chaos/pod-delete-experiment.yaml` and `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/chaos/network-loss-experiment.yaml` for complete examples.
 
 ## Mode: schedule
 

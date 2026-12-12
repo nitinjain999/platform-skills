@@ -72,7 +72,7 @@ Steps:
 
 **Live incident investigation using the Datadog MCP server.**
 
-Requires the Datadog MCP server connected to Claude Code. See setup in `references/datadog.md` → MCP Server Setup. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-skills:incident-response`.
+Requires Datadog's MCP server in the session. In Claude, connect Datadog's own connector or plugin from the Claude directory; `references/datadog.md` → MCP Server Setup has the details. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-skills:incident-response`.
 
 ### Phase 1 — Triage (what is broken right now?)
 
