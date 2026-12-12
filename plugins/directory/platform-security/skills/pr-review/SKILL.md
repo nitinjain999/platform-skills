@@ -11,7 +11,7 @@ When this skill loads from a plain-language request instead of the typed command
 
 > **AI-authorship policy is a separate, narrower dimension:** for a merge-time check specifically gating protected-path edits regardless of who/what authored them, use `/platform-skills:ai-governance` (a command of the full platform-skills plugin; skip this step if that plugin is not installed). This command's six dimensions don't cover it.
 
-If no PR number or diff is provided, ask the user to paste the diff or provide `gh pr diff <number>` output before proceeding.
+Without a diff, ask the user to paste one before proceeding. The pull request's "Files changed" tab shows it. In the user's checkout of the branch, `git diff <base>...HEAD` prints it, where `<base>` is the up-to-date branch the pull request merges into (for example `origin/main` after `git fetch`).
 
 Show the finished review, and any comment meant for one file or line, here in the conversation, ready for the user to post on the pull request page.
 
