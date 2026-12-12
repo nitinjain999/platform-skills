@@ -132,14 +132,6 @@ When the ACME server can reach the challenge URL but cert-manager cannot (NAT lo
 **Problem:** the DNS provider's access key sits in a Secret next to the issuer. Anyone who can read that Secret can rewrite the zone, and the key never expires.
 
 ```yaml
-# ❌ Static key: a long-lived credential in the cluster
-- dns01:
-    route53:
-      region: eu-west-1
-      accessKeyIDSecretRef:
-        name: route53-credentials
-        key: access-key-id
-
 # ✅ Ambient credentials from workload identity: nothing to store or rotate
 - dns01:
     route53: {}

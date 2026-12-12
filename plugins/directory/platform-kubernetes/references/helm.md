@@ -478,8 +478,9 @@ Rules:
 - Always set `condition:` so subcharts can be disabled without editing Chart.yaml
 - Use `alias:` for multiple instances of the same chart
 
+`helm dependency update mychart/` downloads each dependency from its repository into `charts/` and locks the versions in `Chart.lock`. It fetches charts from outside the repository, so the user runs it in their own terminal.
+
 ```bash
-helm dependency update mychart/   # downloads and locks to charts/
 helm dependency list mychart/     # shows current status and locked versions
 ```
 
