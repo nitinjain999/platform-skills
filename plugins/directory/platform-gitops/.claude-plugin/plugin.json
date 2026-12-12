@@ -1,6 +1,6 @@
 {
   "name": "platform-gitops",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "GitOps and delivery workflows for platform engineers: Flux CD (Flux Operator, OCI delivery, HelmRelease and Kustomization troubleshooting), Argo CD (Application, ApplicationSet, AppProject, sync policy; preview), GitOps repository audits, Flagger progressive delivery, Renovate, Terraform and Conventional Commits. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",

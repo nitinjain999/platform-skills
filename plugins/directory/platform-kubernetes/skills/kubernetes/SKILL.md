@@ -583,7 +583,7 @@ For event-driven autoscaling: `/platform-kubernetes:keda`
 For node provisioning: `/platform-kubernetes:karpenter`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubernetes/deployment-baseline.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubernetes/namespace-baseline.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubernetes/network-policy-default-deny.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubernetes/pod-disruption-budget.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubernetes/deployment-baseline.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubernetes/namespace-baseline.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubernetes/network-policy-default-deny.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubernetes/pod-disruption-budget.yaml`

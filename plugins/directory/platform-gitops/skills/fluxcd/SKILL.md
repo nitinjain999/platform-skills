@@ -151,4 +151,4 @@ Upgrade traps for Flux 2.10 are listed in `/platform-gitops:gitops debug` under 
 | MCP server (AI debug) | `references/fluxcd-mcp.md` |
 | API migration (v2.7/v2.8) | `references/fluxcd-migration.md` |
 | Security audit checklist | `references/fluxcd-security.md` |
-| Working examples | `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/fluxcd/` |
+| Working examples | `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/fluxcd/` |

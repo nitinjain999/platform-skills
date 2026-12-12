@@ -4,7 +4,7 @@
 
 Covers all `/platform-security:kubescape-operator` mode logic: installing the Kubescape operator with Flux, choosing capabilities, continuous posture results, relevancy-filtered vulnerabilities, eBPF runtime threat detection, NetworkPolicies generated from observed traffic, in-cluster exceptions, Prometheus metrics, upgrades, rollback and troubleshooting.
 
-**Verified against:** chart `kubescape-operator` 1.42.0 (operator v0.2.209, storage v0.0.382, node-agent v0.3.310, kubevuln v0.3.578, prometheus-exporter v0.2.27, bundled scanner v4.0.20) with the scanner pinned to v4.0.21. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/kubescape-operator`.
+**Verified against:** chart `kubescape-operator` 1.42.0 (operator v0.2.209, storage v0.0.382, node-agent v0.3.310, kubevuln v0.3.578, prometheus-exporter v0.2.27, bundled scanner v4.0.20) with the scanner pinned to v4.0.21. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/kubescape-operator`.
 
 **How each fact was checked.** Live on docker-desktop (Kubernetes 1.36) through Flux v2.9.6, with chart 1.40.4 and scanner v4.0.16: install, posture and vulnerability results, on-demand scans, `SecurityException`, metrics, server-side validation of every custom resource. Those runs were not repeated on chart 1.42.0. For 1.42.0, every default, rendered object and count below was re-checked against the chart (`helm show values`, `helm template` with the example's values) and against the component source at the versions above; statements marked "measured" are the 1.40.4 runs. Node-agent features (runtime detection, container profiles, relevancy, generated NetworkPolicies) could not run on that cluster (its kernel lacks fanotify permission events, see Preflight); those sections come from the chart and component source and say so. CLI scans and the PR gate: `references/kubescape.md`.
 
@@ -49,7 +49,7 @@ kubectl get crd | grep -E 'kyverno|monitoring.coreos.com'      # admission engin
 
 Want: `CONFIG_FANOTIFY_ACCESS_PERMISSIONS=y`, `CONFIG_DEBUG_INFO_BTF=y`, `CONFIG_BPF_SYSCALL=y`. Docker Desktop's kernel (7.0.14-linuxkit, measured) has `# CONFIG_FANOTIFY_ACCESS_PERMISSIONS is not set`: node-agent crash-loops there, and in kind or minikube running inside Docker Desktop, because they share that kernel. Pick a profile without the node-agent on such nodes.
 
-Namespace: node-agent is a privileged DaemonSet, so `kubescape` needs Pod Security level `privileged` on clusters that enforce it (`https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubescape-operator/flux/namespace.yaml`). Keep every other namespace at `restricted` or `baseline`.
+Namespace: node-agent is a privileged DaemonSet, so `kubescape` needs Pod Security level `privileged` on clusters that enforce it (`https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubescape-operator/flux/namespace.yaml`). Keep every other namespace at `restricted` or `baseline`.
 
 ---
 
@@ -84,7 +84,7 @@ Sizing (chart requests → limits): kubevuln 300m/1000Mi → 1500m/5000Mi (the l
 
 ### Install profiles
 
-| Profile | Use when | Capability changes from `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubescape-operator/flux/helmrelease.yaml` |
+| Profile | Use when | Capability changes from `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubescape-operator/flux/helmrelease.yaml` |
 |---|---|---|
 | **Full** (the example) | Supported kernels, no Falco, no Trivy Operator | none |
 | **Recommended with Falco** | Falco already alerts on these nodes | `runtimeDetection: disable` |
@@ -97,10 +97,10 @@ The no-node-agent profile was installed live on chart 1.40.4: Ready in 87 s, fiv
 
 ## Install with Flux
 
-`$PLATFORM_SKILLS_HOME/examples/kubescape-operator/flux/` (namespace, HelmRepository, HelmRelease; "Where the example files come from" in `skills/kubescape-operator/SKILL.md` explains `$PLATFORM_SKILLS_HOME`). Points that matter:
+`$PLATFORM_SKILLS_HOME/examples/kubescape-operator/flux/` (namespace, HelmRepository, HelmRelease; "Where the example files come from" in `skills/kubescape-operator/SKILL.md` explains `$PLATFORM_SKILLS_HOME/`). Points that matter:
 
 - `version: "1.42.0"` exactly. The Helm index has no pre-release flag: it serves 1.40.5, which GitHub marks a pre-release, next to the stable 1.40.4, 1.41.0 and 1.42.0, so a range such as `1.40.x` installs it: a range cannot tell a pre-release published this way from a stable version.
-- **`kubescape.image.tag: v4.0.21`.** It keeps the in-cluster scanner on the CLI release CI uses (`https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/kubescape/workflows/kubescape.yml`; Renovate moves both in one PR), so the cluster and the PR gate report the same findings. Chart 1.42.0 bundles scanner v4.0.20, which produces results without the override. That was not so on chart 1.40.4: it bundled v4.0.13, whose `all` framework scans fail with `framework 'C-0042' not found` (fixed in v4.0.14, kubescape#3768), and every scheduled and on-demand operator scan uses `all`, so the install was green and produced no results (reproduced with the v4.0.13 CLI; fixed live by the override). The tag and the chart version constrain each other, so change them in one PR:
+- **`kubescape.image.tag: v4.0.21`.** It keeps the in-cluster scanner on the CLI release CI uses (`https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/kubescape/workflows/kubescape.yml`; Renovate moves both in one PR), so the cluster and the PR gate report the same findings. Chart 1.42.0 bundles scanner v4.0.20, which produces results without the override. That was not so on chart 1.40.4: it bundled v4.0.13, whose `all` framework scans fail with `framework 'C-0042' not found` (fixed in v4.0.14, kubescape#3768), and every scheduled and on-demand operator scan uses `all`, so the install was green and produced no results (reproduced with the v4.0.13 CLI; fixed live by the override). The tag and the chart version constrain each other, so change them in one PR:
   - **Never below the chart's bundled tag.** An older scanner can lack what the chart relies on: v4.0.17 and older do not check the service-account tokens chart 1.42.0 sets up (`global.apiAuth`).
   - **v4.0.19 or later only with chart 1.42.0 or later.** From v4.0.19 the scanner exits at start-up (`API auth initialization error`: `POD_NAMESPACE must be set for API auth`) unless the chart sets `POD_NAMESPACE` for it and binds it to `system:auth-delegator`. Chart 1.42.0 is the first that does (rendered; scanner source `httphandler/main.go` at v4.0.21). v4.0.18 is a tag without a release.
 - **On by default since chart 1.42.0:** ingress NetworkPolicies for the components and service-account authentication on their in-cluster APIs (Capabilities). For on-demand scans this means CLI v4.0.19 or later (Posture results).
@@ -386,6 +386,6 @@ Without relevancy, alert on `total` CVEs; the example's fallback alert does that
 - `references/kubescape.md` — CLI scans, frameworks, exceptions file, PR gate, VAP
 - `references/runtime-security.md` — Falco
 - `references/trivy.md` — Trivy Operator
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/references/fluxcd-helmrelease.md` — HelmRelease remediation and drift
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/references/observability.md` — Prometheus and Grafana
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/references/fluxcd-helmrelease.md` — HelmRelease remediation and drift
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/references/observability.md` — Prometheus and Grafana
 - `references/supply-chain.md` — image signing (C-0237)

@@ -163,6 +163,7 @@ The same day, after the notes below were written, each group made three more pas
 - `references/linkerd.md` describes the `SECURED` column as "yes/no"; Linkerd prints a check mark for a secured edge.
 - `references/pr-review.md:403` shows an `nginx` digest that was not checked against the registry.
 - `github-mcp-server` is pinned by tag, not digest, in `references/setup-agents-schemas.md` and `assets/mcp/claude-mcp.json.tmpl`.
+- **Renovate coverage, deferred:** three groups of pins in the Markdown docs are still not seen by Renovate: `helm install --version` flags, pre-commit `rev:` lines inside Markdown, and tag-only images and tool versions in fenced code (about 65 lines). Each needs a `# renovate:` annotation inside the code block, which grows the shipped plugins, and one directory plugin is already at its size gate. Digest-pinned images, SHA-pinned `uses:` and annotated pins are covered. `assets/mcp/claude-mcp.json.tmpl` is JSON and cannot carry an annotation.
 - No corner cases yet in `triage` and the router, and none added to the four Preview commands written the same day (`dockerfile`, `gitlab-ci`, `cert-manager`, `dev-setup`), which carry their own troubleshooting tables.
 
 ### Second review of the final tree

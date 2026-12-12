@@ -4,7 +4,7 @@
 
 Covers all `/platform-kubernetes:backup-dr` mode logic: Velero install and configuration on EKS, schedules and retention, what a backup does and does not contain, restore drills that measure recovery time, cross-cluster restore for disaster recovery, and rollback.
 
-**Verified against:** Velero 1.18 (chart `vmware-tanzu/velero` 12.2.1), velero-plugin-for-aws 1.14.x (the plugin's compatibility table pairs 1.14.x with Velero 1.18.x). Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/backup-dr`.
+**Verified against:** Velero 1.18 (chart `vmware-tanzu/velero` 12.2.1), velero-plugin-for-aws 1.14.x (the plugin's compatibility table pairs 1.14.x with Velero 1.18.x). Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/backup-dr`.
 
 ## Ownership boundary
 
@@ -32,7 +32,7 @@ Covers all `/platform-kubernetes:backup-dr` mode logic: Velero install and confi
 |---|---|---|
 | Credentials | IRSA or EKS Pod Identity, `credentials.useSecret: false` | No long-lived access key in the cluster |
 | IAM | The plugin's actions, S3 scoped to one bucket, `Describe*` limited by `aws:RequestedRegion`, snapshot create, restore and delete limited to snapshots tagged `velero.io/backup` | Only the Describe calls need `"Resource": "*"`. Velero tags every snapshot with `velero.io/backup` and `velero.io/pv`, so a `Null` condition on that tag key stops a compromised role from deleting snapshots it did not take |
-| Bucket | Versioning, a lifecycle that keeps noncurrent versions past the time you need to notice a deletion, and a bucket policy that denies version deletion, versioning suspension, lifecycle and policy changes, and bucket deletion to everyone but a break-glass role (`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/backup-dr/bucket`); in another account for DR. Object Lock in compliance mode is stronger still: run a full backup and restore against it before relying on it | Velero needs `s3:DeleteObject` to expire backups, so ransomware or a compromised cluster credential holds it too. On a versioned bucket that delete only adds a marker, and only the break-glass role can remove the versions behind it |
+| Bucket | Versioning, a lifecycle that keeps noncurrent versions past the time you need to notice a deletion, and a bucket policy that denies version deletion, versioning suspension, lifecycle and policy changes, and bucket deletion to everyone but a break-glass role (`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/backup-dr/bucket`); in another account for DR. Object Lock in compliance mode is stronger still: run a full backup and restore against it before relying on it | Velero needs `s3:DeleteObject` to expire backups, so ransomware or a compromised cluster credential holds it too. On a versioned bucket that delete only adds a marker, and only the break-glass role can remove the versions behind it |
 | Schedule | Nightly for all namespaces, more often for namespaces whose data changes fast | The schedule interval is your recovery point |
 | Retention | `ttl` on the schedule template (`720h` = 30 days) | Velero garbage-collects expired backups |
 | Snapshot region | Same region as the volumes; copy snapshots to a second region for regional DR | An EBS snapshot restores only in its own region |

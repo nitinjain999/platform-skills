@@ -78,7 +78,7 @@ Enter 1–5 or mode name:
 |---|---|---|
 | Critical | Secret in `ARG`, `ENV` or a copied file (build check `SecretsUsedInArgOrEnv`) | `RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN npm ci` |
 | High | No `USER`, or the last `USER` is root (hadolint `DL3002`) | `USER 10001:10001` after the last step that needs root |
-| High | Base image by mutable tag only, or `latest` (hadolint `DL3006`, `DL3007`) | `FROM alpine:3.21@sha256:<digest>` |
+| High | Base image by mutable tag only, or `latest` (hadolint `DL3006`, `DL3007`) | `FROM alpine:3.25@sha256:<digest>` |
 | High | Compiler, package manager cache or source tree in the runtime image | Multi-stage: build in one stage, `COPY --from=build` only the artifact |
 | Medium | `COPY . .` before the dependency install, so every edit reinstalls dependencies | Copy or bind-mount the manifest and lockfile first, then the source |
 | Medium | No `.dockerignore`, or one that lets `.git`, `.env` or `node_modules` into the context | Add the file; see `write` |
@@ -125,7 +125,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=bind,target=. \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /out/server ./cmd/server
 
-FROM alpine:3.21@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 COPY --from=build /out/server /server
 USER 10001:10001
 ENTRYPOINT ["/server"]

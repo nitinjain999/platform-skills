@@ -23,7 +23,7 @@ Covers the Conventional Commits 1.0.0 specification, type classification, scope 
 
 - **type** — required, lowercase, from the allowed list
 - **scope** — optional, lowercase, no spaces, in parentheses: `fix(auth):`, `feat(api):`, `chore(deps):`
-- **`!`** — marks a breaking change; requires a `BREAKING CHANGE:` footer
+- **Exclamation mark** (`feat!: subject`) — marks a breaking change; requires a `BREAKING CHANGE:` footer
 - **subject** — imperative mood, lowercase start, no trailing period, ≤ 72 characters total for the line
 - Focus on **why**, not just what: `fix(auth): reject expired tokens before redirect` not `fix(auth): change token check`
 
@@ -37,7 +37,7 @@ Covers the Conventional Commits 1.0.0 specification, type classification, scope 
 ### Footer Rules
 
 - One blank line between body (or subject, if no body) and footers
-- `BREAKING CHANGE: <description>` — mandatory when `!` is used; describes what breaks and how to migrate
+- `BREAKING CHANGE: <description>` — mandatory when the subject has an exclamation mark; describes what breaks and how to migrate
 - `Fixes #<N>` or `Closes #<N>` — closes GitHub/GitLab issues on merge
 - `Co-authored-by: Name <email>` — credits additional authors
 - Multiple footers allowed, one per line
@@ -231,7 +231,7 @@ jobs:
     steps:
       - uses: amannn/action-semantic-pull-request@v5.5.3
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # provided by GitHub Actions in your CI
         with:
           types: |
             feat
@@ -286,7 +286,7 @@ A commit message is valid when all of the following pass:
 | No trailing period | Subject does not end with `.` |
 | Body separator | Exactly one blank line between subject and body |
 | Body wrap | No body line exceeds 72 characters |
-| Breaking footer | `!` in subject → `BREAKING CHANGE:` footer is present and non-empty |
+| Breaking footer | Exclamation mark in subject → `BREAKING CHANGE:` footer is present and non-empty |
 | Footer format | Footers follow `token: value` or `token #value` format |
 
 ---
@@ -298,5 +298,5 @@ A commit message is valid when all of the following pass:
 | commitlint rejects message | Type not in allow-list | Check `commitlint.config.js` `scope-enum` or `type-enum` |
 | semantic-release creates no release | All commits are `chore`/`docs`/`test` | Use `feat` or `fix` for releasable changes |
 | PR title lint fails | Title doesn't start with a valid type | Rename PR title to `type(scope): subject` format |
-| `!` present but no `BREAKING CHANGE` footer | Footer missing | Add `BREAKING CHANGE: <description>` as footer |
+| Exclamation mark present but no `BREAKING CHANGE` footer | Footer missing | Add `BREAKING CHANGE: <description>` as footer |
 | Scope rejected by commitlint | Scope not in allowed list | Add scope to `scope-enum` in `commitlint.config.js` |

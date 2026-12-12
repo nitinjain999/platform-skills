@@ -87,16 +87,16 @@ Checks worth knowing by name: `SecretsUsedInArgOrEnv`, `JSONArgsRecommended`, `C
 
 ```dockerfile
 # ❌ Mutable: the tag can point to a different image next week
-FROM alpine:3.21
+FROM alpine:3.25
 
 # ✅ Pinned: the tag documents the version, the digest fixes the content
-FROM alpine:3.21@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ```
 
-The digest above is the example in Docker's best-practices page, not a current release. Read the current one:
+The digest above is the one Renovate last set for this guide. Read the current one for the tag you use:
 
 ```bash
-docker buildx imagetools inspect alpine:3.21     # prints Name, MediaType and Digest
+docker buildx imagetools inspect alpine:3.25     # prints Name, MediaType and Digest
 ```
 
 A pinned digest also opts out of automatic fixes, so something must raise the update. Docker's documentation names Dependabot with `package-ecosystem: "docker"`; in this handbook that job belongs to `/platform-gitops:renovate`.
@@ -180,7 +180,7 @@ tmp*
 
 - The file sits in the root of the context. A Dockerfile-specific file named `<Dockerfile name>.dockerignore`, next to that Dockerfile, takes precedence (for example `build.Dockerfile.dockerignore`).
 - Patterns follow Go's `filepath.Match`, plus `**` for any number of directories: `**/*.log`. Leading and trailing slashes are ignored. A line starting with `#` is a comment.
-- `!` makes an exception. The last matching line decides, so put exceptions after the rule they override.
+- A line that starts with an exclamation mark makes an exception. The last matching line decides, so put exceptions after the rule they override.
 - `Dockerfile` and `.dockerignore` may be listed: they are still sent to the builder but can no longer be copied into the image.
 
 ## ENTRYPOINT, signals and HEALTHCHECK
@@ -225,7 +225,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=bind,target=. \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /out/server ./cmd/server
 
-FROM alpine:3.21@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 COPY --from=build /out/server /server
 USER 10001:10001
 ENTRYPOINT ["/server"]
@@ -423,7 +423,7 @@ Token permissions, triggers and runner hardening: `/platform-cicd:github-actions
 
 **Common causes:** a broad pattern such as `*.json` or `dist`; the Dockerfile lives in a subdirectory and is built with `-f` while paths are written relative to the Dockerfile; the file is outside the context.
 
-**Fix:** add a `!` exception after the broad rule, write `COPY` paths relative to the context root, or build from the directory that contains the file: `docker build -f services/payments-api/Dockerfile .`
+**Fix:** add an exception line (an exclamation mark, then the path) after the broad rule, write `COPY` paths relative to the context root, or build from the directory that contains the file: `docker build -f services/payments-api/Dockerfile .`
 
 **Validation:** the build passes the `COPY` step. **Prevention:** keep `.dockerignore` next to the context root and review it with the Dockerfile. **Rollback:** revert the change.
 

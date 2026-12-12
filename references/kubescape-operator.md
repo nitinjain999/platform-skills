@@ -100,7 +100,7 @@ The no-node-agent profile was installed live on chart 1.40.4: Ready in 87 s, fiv
 
 ## Install with Flux
 
-`$PLATFORM_SKILLS_HOME/examples/kubescape-operator/flux/` (namespace, HelmRepository, HelmRelease; "Where the scripts come from" in `skills/kubescape-operator/SKILL.md` explains `$PLATFORM_SKILLS_HOME`). Points that matter:
+`$PLATFORM_SKILLS_HOME/examples/kubescape-operator/flux/` (namespace, HelmRepository, HelmRelease; "Where the scripts come from" in `skills/kubescape-operator/SKILL.md` explains `$PLATFORM_SKILLS_HOME/`). Points that matter:
 
 - `version: "1.42.0"` exactly. The Helm index has no pre-release flag: it serves 1.40.5, which GitHub marks a pre-release, next to the stable 1.40.4, 1.41.0 and 1.42.0, so a range such as `1.40.x` installs it: a range cannot tell a pre-release published this way from a stable version.
 - **`kubescape.image.tag: v4.0.21`.** It keeps the in-cluster scanner on the CLI release CI uses (`examples/kubescape/workflows/kubescape.yml`; Renovate moves both in one PR), so the cluster and the PR gate report the same findings. Chart 1.42.0 bundles scanner v4.0.20, which produces results without the override. That was not so on chart 1.40.4: it bundled v4.0.13, whose `all` framework scans fail with `framework 'C-0042' not found` (fixed in v4.0.14, kubescape#3768), and every scheduled and on-demand operator scan uses `all`, so the install was green and produced no results (reproduced with the v4.0.13 CLI; fixed live by the override). The tag and the chart version constrain each other, so change them in one PR:

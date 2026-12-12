@@ -5,6 +5,30 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-12
+
+Dependency updates that were waiting in Renovate pull requests, and Renovate now covers the version pins in the skills and guides.
+
+### Changed
+
+- **Dependency updates** from Renovate pull requests #297 to #306, in one change:
+  - **GitHub Actions** in this repository's workflows and the examples: `actions/setup-go` v7.1.0, `actions/setup-node` v7.2.0, `anchore/sbom-action` v0.24.4, `aws-actions/configure-aws-credentials` v6.3.2, `bridgecrewio/checkov-action` v12.3150.0, `docker/login-action` v4.8.0, `fluxcd/flux2/action` v2.10.2, `github/codeql-action` v4.39.6, `infracost/actions` v5.0.2, `sigstore/cosign-installer` v4.1.4, `slsa-framework/slsa-github-generator` v2.1.0 and `zizmorcore/zizmor-action` v0.9.2.
+  - **Terraform** 1.17.3 in the workflows and the Terraform CI example.
+  - **Images:** the zizmor image 1.33.1, `nginx` 1.31.10 in the Flux example, `alpine` 3.25 in the Dockerfile guide, and `postgres` 19 in the `db-migrate` composite action test.
+  - **Helm charts and plugins:** Velero chart 12.2.5 with `velero-plugin-for-aws` 1.15.0, and OpenCost 2.5.36.
+  - **Website:** `@types/react` 19.3.3.
+- **Renovate reads the Markdown docs.** Images pinned by digest and actions pinned by commit SHA in `skills/`, `references/`, `docs/`, the example READMEs, `README.md`, `INSTALLATION.md` and the Copilot and Cursor instruction files now get updates, grouped as one weekly "Docs pins" pull request. A `# renovate:` comment above a pin works there too. `tests/renovate-coverage.sh` fails when a Markdown image pinned by digest is not matched. The `kindest/node` table in the dev-setup guide stays as it is: it lists one image per Kubernetes version on purpose. Design notes, plans, CHANGELOGs and eval fixtures are left out, because they record what was true at the time.
+- **Renovate covers three more example manifests and the Checkov pre-commit config:** the hardened Kubescape deployment, the Helm chart's test pod, the fixed Flux demo release and `examples/compliance/.pre-commit-checkov.yaml`.
+- **The Dockerfile skill pins `alpine` 3.25**, the same digest as the guide, and the guide's note on that digest says Renovate keeps it current.
+
+### Fixed
+
+- **Renovate skips the generated directory plugins.** `plugins/directory/**` joined `plugins/platform-skills/**` in `ignorePaths`, so Renovate no longer edits generated files (#307).
+- **No more digest warnings for the Dockerfile guide.** Its `golang`, `node` and `python` lines are `YOUR_*` placeholders, so Renovate no longer looks them up. Its `alpine` pins still get updates.
+- **The SLSA generator stays on its tag.** `slsa-framework/slsa-github-generator` must be called by tag, not by commit SHA, or its provenance check fails. The example is back on `@v2.1.0` with a comment, and Renovate no longer pins it to a digest.
+- **The directory plugins pass the directory's checks.** The `debug` skill no longer has text that reads as inline shell (an exclamation mark before a backtick), and the `commit` skill and four guides spell the exclamation mark out. A folder variable followed by a backtick ends in `/`. The Renovate guide uses `YOUR_TF_REGISTRY_TOKEN` set in CI secrets. The `awesome-docs` skill's MIME check no longer names a file the plugin ships.
+- **The Renovate Gate starts again on Renovate pull requests.** Its compiled lock file matches the workflow source on `main`, and the eight issues that reported a stale lock are closed.
+
 ## [2.0.0] - 2026-12-12
 
 The handbook is now listed in the Claude plugin directory as six Markdown-only plugins, one per domain, and everything the directory refused in 1.45.10 is gone from the skills and guides: credential reads, download-and-run commands and a hook that approved tool calls. Skills now load from a plain request, ask before they change anything, and offer to report a step of their own that proves wrong. The same pass verified the GitHub Copilot install against GitHub's own docs, cut the root docs from 16 files to 9, folded in six open Renovate updates and turned `main` green again.

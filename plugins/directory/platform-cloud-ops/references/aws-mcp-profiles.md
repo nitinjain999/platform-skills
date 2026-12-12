@@ -94,7 +94,7 @@ The skill installs no server and starts none. A config entry names a server prog
 
 ## 4. Profile Type Detection
 
-The profile type decides the auth flow in section 5. Ask the user for it. The aws-profile command in the full platform-skills plugin (from the project's marketplace) detects it from an allowlist of non-secret profile settings (`https://github.com/nitinjain999/platform-skills/blob/v2.0.0/skills/aws-profile/SKILL.md` → Credential boundary). Never open the AWS config or credentials files, or retrieve an access key, to determine the type.
+The profile type decides the auth flow in section 5. Ask the user for it. The aws-profile command in the full platform-skills plugin (from the project's marketplace) detects it from an allowlist of non-secret profile settings (`https://github.com/nitinjain999/platform-skills/blob/v2.0.1/skills/aws-profile/SKILL.md` → Credential boundary). Never open the AWS config or credentials files, or retrieve an access key, to determine the type.
 
 | Type | Detection signal | Example |
 |------|-----------------|---------|
@@ -354,4 +354,4 @@ Curated minimal server sets — use these as the starting point, not the full ca
 | `deploy` | aws-api + serverless | ~3,750 | Serverless CI/CD debugging |
 | `cost` | billing-cost-management | ~1,000 | Cost investigation |
 
-See `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/mcp/aws-multiprofile/starter-kits/` for ready-to-use JSON files.
+See `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/mcp/aws-multiprofile/starter-kits/` for ready-to-use JSON files.

@@ -1,6 +1,6 @@
 {
   "name": "platform-kubernetes",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Kubernetes workflows for platform engineers: baseline and workload hardening, RBAC, debugging, Helm chart review, Karpenter, KEDA, Gateway API (ingress-nginx migration), Linkerd, OpenShift, cert-manager certificates (preview), cluster upgrades, Velero backup and restore drills, and Linux networking. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",

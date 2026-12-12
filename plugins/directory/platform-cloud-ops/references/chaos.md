@@ -24,7 +24,7 @@ Both installs take their Helm values from `$PLATFORM_SKILLS_HOME/examples/chaos`
 
 ### Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.1 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ```bash
 helm repo add litmuschaos https://litmuschaos.github.io/litmus-helm/
@@ -51,7 +51,7 @@ kubectl get pods -n litmus
 helm repo add chaos-mesh https://charts.chaos-mesh.org
 helm repo update
 
-# ($PLATFORM_SKILLS_HOME as set in "Where the example files come from" above)
+# ($PLATFORM_SKILLS_HOME/ as set in "Where the example files come from" above)
 helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
   --namespace chaos-mesh \
   --create-namespace \

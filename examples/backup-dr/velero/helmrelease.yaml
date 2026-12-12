@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: velero
-      version: '12.2.3'  # Velero 1.18.2. Pinned; upgrade is an explicit PR
+      version: '12.2.5'  # Velero 1.18.2. Pinned; upgrade is an explicit PR
       sourceRef:
         kind: HelmRepository
         name: vmware-tanzu
@@ -29,7 +29,7 @@ spec:
     # Velero 1.18.x pairs with velero-plugin-for-aws 1.14.x
     initContainers:
       - name: velero-plugin-for-aws
-        image: velero/velero-plugin-for-aws:v1.14.4
+        image: velero/velero-plugin-for-aws:v1.15.0
         imagePullPolicy: IfNotPresent
         volumeMounts:
           - mountPath: /target

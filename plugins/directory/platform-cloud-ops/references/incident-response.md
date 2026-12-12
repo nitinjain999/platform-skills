@@ -121,7 +121,7 @@ Line types: `observe`, `hypothesis`, `decision`, `action`, `result`, `update`.
 | 14:49Z | result | 5xx ratio at 0.3%. User impact ended | Same panel |
 ```
 
-The complete worked file is `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/incident-response/timeline-template.md`.
+The complete worked file is `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/incident-response/timeline-template.md`.
 
 ---
 
@@ -358,7 +358,7 @@ for how long, and how it was stopped.
 |---|---|---|
 ```
 
-The complete worked file is `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/incident-response/postmortem-template.md`.
+The complete worked file is `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/incident-response/postmortem-template.md`.
 
 ---
 
