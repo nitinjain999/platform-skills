@@ -197,7 +197,7 @@
         "url": "https://github.com/nitinjain999/platform-skills.git",
         "path": "plugins/platform-skills",
         "ref": "main",
-        "sha": "fe062f48bfa95a39597169e7eb8d84ee0dd9e2b3"
+        "sha": "3a710ff78b317016cadadc7da81880638007a473"
       },
       "homepage": "https://github.com/nitinjain999/platform-skills"
     },
@@ -215,7 +215,7 @@
         "url": "https://github.com/nitinjain999/platform-skills.git",
         "path": "plugins/platform-guardrails",
         "ref": "main",
-        "sha": "fe062f48bfa95a39597169e7eb8d84ee0dd9e2b3"
+        "sha": "3a710ff78b317016cadadc7da81880638007a473"
       },
       "homepage": "https://github.com/nitinjain999/platform-skills"
     }
