@@ -8,11 +8,13 @@ Working examples for managing AWS MCP servers across multiple accounts in VS Cod
 
 | File | What it shows |
 |------|--------------|
-| `vscode-global-mcp.json` | `~/.vscode/mcp.json` — 1 always-on docs server, zero account risk |
+| `vscode-global-mcp.json` | VS Code user-profile `mcp.json` (open it with **MCP: Open User Configuration**, or add the server with `code --add-mcp`) — 1 always-on docs server, zero account risk |
 | `vscode-workspace-mcp.json` | `.vscode/mcp.json` — eks-debug kit, hardcoded profile |
 | `vscode-workspace-input-mcp.json` | `.vscode/mcp.json` — interactive profile picker via VS Code inputs |
 | `vscode-mcp.json.template` | Commit this to git — placeholders, not real profile names |
-| `claude-settings-snippet.json` | Paste into `~/.claude/settings.json` under `mcpServers` |
+| `claude-settings-snippet.json` | Claude Code project scope: merge into `.mcp.json` in the project root under `mcpServers`. For all projects, run `claude mcp add-json <name> '<server JSON>' --scope user` per server. Claude Code does not read MCP servers from `~/.claude/settings.json` |
+
+VS Code `mcp.json` files use the top-level `servers` key; Claude Code's `.mcp.json` uses `mcpServers`.
 | `aws-config-credential-process.ini` | Add to `~/.aws/config` — structural fix for stale credentials |
 | `.gitignore.snippet` | Add to your `.gitignore` |
 | `starter-kits/eks-debug.json` | eks + cloudwatch, version-pinned |

@@ -22,6 +22,10 @@ on:
       # Every file of the generated plugin folder, whatever its extension (.tmpl,
       # .py, .rego, the icon): a change there must reach the strict rebuild check.
       - 'plugins/platform-skills/**'
+      - 'plugins/directory/**'
+      - '.claude-plugin/**'
+      - 'LICENSE'
+      - 'NOTICE'
   push:
     branches:
       - main
@@ -43,6 +47,10 @@ on:
       # Every file of the generated plugin folder, whatever its extension (.tmpl,
       # .py, .rego, the icon): a change there must reach the strict rebuild check.
       - 'plugins/platform-skills/**'
+      - 'plugins/directory/**'
+      - '.claude-plugin/**'
+      - 'LICENSE'
+      - 'NOTICE'
 
 concurrency:
   group: validate-${{ github.head_ref || github.ref_name }}

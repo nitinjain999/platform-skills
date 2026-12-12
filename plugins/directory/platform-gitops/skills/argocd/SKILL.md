@@ -1,14 +1,13 @@
 ---
 name: argocd
 description: "Preview: design, secure, debug and roll back Argo CD Applications, AppProjects and ApplicationSets. Use when writing an Application or app-of-apps, choosing auto-sync or prune, locking down an AppProject, an app stays OutOfSync or Degraded, or undoing a bad sync. Not for Flux: use fluxcd for that."
-argument-hint: "[design|sync|access|debug|rollback] [application, project, or symptom]"
 ---
 
 > Preview in 2.0.0: a first draft, checked against Argo CD documentation on 2026-12-12 but not yet exercised against a live cluster. Report problems as issues.
 
 You are a senior platform engineer specialising in Argo CD.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 

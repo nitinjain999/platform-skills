@@ -9,7 +9,7 @@ custom_edit_url: null
 
 You are a senior platform engineer specialising in Flux CD.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -146,7 +146,7 @@ helm template my-app ./charts/my-app --debug | kubeconform -strict -summary
 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
-| `flux migrate -f . --dry-run` fails, or the deprecated API check finds nothing on a repository that still uses old versions | The `flux migrate` form the check uses needs Flux CLI 2.9.0 or later; older clients lack it | `flux version --client` | Use a CLI at 2.9.0 or later before trusting a clean result |
+| `flux migrate -f . --dry-run` fails, or the deprecated API check finds nothing on a repository that still uses old versions | The `flux migrate` form the check uses (`-f` and `--dry-run`) needs Flux CLI 2.8.0 or later; this skill expects 2.9.0 | `flux version --client` | Use a CLI at 2.9.0 or later before trusting a clean result |
 | `flux-schema: command not found` although the schema tool is installed | It can be installed as a Flux plugin, where the command is `flux schema` | `flux schema version` | Run `flux schema discover` and `flux schema validate` in place of `flux-schema` |
 | Validation passes, but some resources were never checked | The default flags include `--skip-missing-schemas`: a resource with no schema is skipped, not validated | The `Skipped:` count in the summary line (`Valid: N, Invalid: N, Skipped: N`) | Report skipped resources as coverage gaps, not as valid |
 | `flux migrate -f .` from a new CLI produces API versions an older cluster does not serve | The target defaults to the version of the CLI | `flux version --client` against the Flux version the cluster runs | Pass the cluster's minor with `--version`, for example `flux migrate -f . --version=2.9` |

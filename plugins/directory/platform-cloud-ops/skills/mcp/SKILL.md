@@ -1,12 +1,11 @@
 ---
 name: mcp
 description: "Build, review and debug MCP (Model Context Protocol) servers and clients. Use when scaffolding an MCP server, a tool is missing in the host, JSON-RPC or schema errors appear, or you want AWS MCP server entries per profile. Not for switching AWS profiles: use aws-profile for that."
-argument-hint: "[create|review|debug] [typescript|python] [description]"
 ---
 
 Build, review, or debug an MCP (Model Context Protocol) server or client.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -261,7 +260,7 @@ Print the JSON for the target host(s); the user places it in the file, the skill
 ```
 
 - **Claude Code:** the user places this in `.mcp.json` in the repository root (project scope), reviews it and commits it; Claude Code asks them to approve a project-scoped server before using it. Do not edit a user-level file: a server for all projects is the user's own `claude mcp add --scope user` step in their terminal.
-- **VS Code:** the user places the server entry in the workspace `.vscode/mcp.json`. Check the top-level key against the [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), which gives `servers` for that file.
+- **VS Code:** the user places the server entry in the workspace `.vscode/mcp.json` under the top-level `servers` key, not `mcpServers` ([VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)). For all workspaces, the user opens the user-profile `mcp.json` with **MCP: Open User Configuration**, or adds the server with `code --add-mcp`.
 
 ### Multi-Account Mode (`--multi-account`)
 

@@ -1,0 +1,5 @@
+# Created in wave 0, before the workloads child (wave 1) deploys into it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: my-app

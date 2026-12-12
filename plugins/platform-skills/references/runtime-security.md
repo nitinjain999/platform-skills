@@ -226,9 +226,10 @@ Sources: Falco documentation, [overriding rules](https://github.com/falcosecurit
 ### Testing rules
 
 ```bash
-# Deploy the official event-generator to trigger known-bad syscall patterns
+# Starts a pod that triggers Falco alerts on purpose (known-bad syscalls):
+# tell whoever watches alerts first, and run only after the user says yes
 kubectl run event-generator \
-  --image=falcosecurity/event-generator \
+  --image=falcosecurity/event-generator:0.13.0 \
   --restart=Never \
   --rm -it -- run syscall
 
@@ -335,8 +336,8 @@ See `examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy wi
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Rule not firing | Wrong condition field or event type | Test with `falco-event-generator`; check Falco startup logs for rule load errors |
-| Rule loaded but no alert | Event not reaching rule condition | Run event-generator; check `falco.priority` threshold |
+| Rule not firing | Wrong condition field or event type | Test with `falco-event-generator` (ask first, see Testing rules); check Falco startup logs for rule load errors |
+| Rule loaded but no alert | Event not reaching rule condition | Run event-generator (ask first); check `falco.priority` threshold |
 | High CPU on Falco pod | Too many low-priority events | Add conditions to narrow scope; raise `falco.priority` to `warning` |
 | Missed events | CPU throttling | Remove `limits.cpu` from Falco DaemonSet |
 | Falcosidekick not receiving | `falcosidekick.enabled` is not set on the Falco release, so the chart never turned on Falco's HTTP output | Set `falcosidekick.enabled: true`: the chart then sets `falco.json_output` and `falco.http_output` and points the URL at the Falcosidekick service. gRPC is not involved |

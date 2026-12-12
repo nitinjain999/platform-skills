@@ -1,12 +1,11 @@
 ---
 name: progressive-delivery
 description: "Canary releases with Flagger on Flux: shift traffic in steps, gate on metrics, promote or roll back automatically. Use when asked to add canary deployments, roll out gradually, set up Flagger, write a Canary or MetricTemplate, or find why a canary is stuck or rolled back."
-argument-hint: "[install|canary|metrics|debug|rollback] [app or namespace]"
 ---
 
 Ship a new version to a slice of real traffic first, promote it only on evidence, and roll it back without a human when the evidence says no.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 

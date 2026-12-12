@@ -114,8 +114,11 @@ which assume 2>/dev/null && echo "Granted installed" || echo "Granted not found"
 
 ## 5. Auth Flows
 
+`aws sso login` and `assume` open a browser sign-in and change the user's credentials cache: print them for the user to run in their own terminal, and never run them yourself. The `aws sts get-caller-identity` checks only read, and can run once the user has signed in.
+
 ### SSO Login
 ```bash
+# The user runs this in their own terminal:
 aws sso login --profile prod-platform-eu
 # Verify:
 aws sts get-caller-identity --profile prod-platform-eu
@@ -123,6 +126,7 @@ aws sts get-caller-identity --profile prod-platform-eu
 
 ### Granted Assume
 ```bash
+# The user runs these in their own terminal:
 assume prod-platform-eu
 # Or with a duration override:
 assume prod-platform-eu --duration 4h  # Granted v0.1.18+; older versions use seconds
@@ -226,7 +230,7 @@ When `prod-platform-eu` has `credential_process` configured, `AWS_PROFILE` in th
 
 | Host | Scope | Path |
 |------|-------|------|
-| VS Code / Copilot | Workspace (current repo) | `.vscode/mcp.json` |
+| VS Code / Copilot | Workspace (current repo) | `.vscode/mcp.json` → `servers` key |
 | Claude Code | Project (current repo) | `.mcp.json` in the project root → `mcpServers` key |
 
 The skill prints the JSON and the user places it in one of these files; the skill does not write them. Put task-specific servers in the workspace or project file.
@@ -312,7 +316,7 @@ aws eks list-clusters --profile <profile> --region eu-west-1
 # Expected: cluster list (empty list is fine, AccessDenied is not)
 ```
 
-If step 1 fails → sign in again (`aws sso login --profile <profile>`, or `assume <profile>` with Granted). If step 2 fails → the server is not installed, or the command in the MCP config is wrong. If step 3 fails → IAM permissions missing.
+If step 1 fails → ask the user to sign in again in their own terminal (`aws sso login --profile <profile>`, or `assume <profile>` with Granted). If step 2 fails → the server is not installed, or the command in the MCP config is wrong. If step 3 fails → IAM permissions missing.
 
 ---
 

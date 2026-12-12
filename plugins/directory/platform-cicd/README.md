@@ -15,7 +15,7 @@ The plugin is skills and the reference guides they read. It ships no hooks, no M
 
 - **Commands go through Claude Code's Bash tool**, so your permission settings apply to each one. Skills run the CLIs you already use, such as `kubectl`, `helm`, `flux`, `terraform`, `gh`, `aws` and `az`, against the context, profile or account you have selected.
 - **Authentication uses the session you already have.** CLIs use their configured profile or login. Skills do not read credential files, print secret values or extract tokens from your machine. Where an example needs a key, it shows a placeholder such as `YOUR_API_KEY`.
-- **No script is shipped, downloaded or run.** Where the full plugin runs a bundled script, this plugin gives the plain commands instead. An example file a step names is linked to its page in the source repository for you to read.
+- **No script is shipped, downloaded or run.** Where the full plugin runs a bundled script, this plugin gives the plain commands instead. Where a step needs an example file this plugin does not carry, the agent writes it into your repository from the skill and its guide, shows it to you before saving it, and links the published example for you to compare.
 - **Tools are installed by you.** Where a workflow needs a tool, the skill checks for it and links to that tool's own install instructions.
 - **Some steps name a command of the full plugin.** A command whose prefix is `platform-skills`, not this plugin's name, belongs to a skill only the full plugin carries. Without the full plugin, skip that step. Those skills are:
   `ai-governance`, `aws-profile`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
@@ -26,6 +26,8 @@ The plugin is skills and the reference guides they read. It ships no hooks, no M
 This plugin asks only for the settings its own skills read, and some of the six ask for none. Each is optional and none is secret: the GitOps engine (`flux`, `argocd` or `none`), the primary cloud, or the tag keys every resource must carry. A skill uses one to choose a default for examples and printed commands. Do not put a secret in a setting.
 
 ## Commands
+
+Each skill keeps only `name` and `description` in its frontmatter here, so no argument hint shows while you type. The arguments each command takes are listed in [COMMANDS.md](https://github.com/nitinjain999/platform-skills/blob/main/COMMANDS.md).
 
 - `/platform-cicd:composite-actions`: Generate, review, harden, test and publish composite GitHub Actions.
 - `/platform-cicd:github-actions`: Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions.

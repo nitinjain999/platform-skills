@@ -142,6 +142,10 @@ my @errors;
 # the example files are instead.
 $text =~ s{^Steps that copy or run a script from the platform-skills repository use `\$PLATFORM_SKILLS_HOME`\. Set it once, before the first such step:\n\n(?:- [^\n]*\n){3}}{This edition ships no scripts and runs none. A step that names a file under `\$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `\$PLATFORM_SKILLS_HOME` one. Give them $repo/tree/v$version to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.\n}mg;
 $text =~ s{Where the scripts come from}{Where the example files come from}g;
+# A reworded source paragraph would slip past the rewrite above and ship the
+# full plugin's instructions; stop the build instead.
+push @errors, "still has the full plugin's \$PLATFORM_SKILLS_HOME setup text (reword it to match the rewrite in build-directory-plugins.sh)"
+  if $text =~ /Set it once, before the first such step|\$\{CLAUDE_PLUGIN_ROOT\}\/examples/;
 
 # Frontmatter: an allowlist for a skill, none for a reference.
 if ($text =~ /\A---\n(.*?\n)---\n/s) {

@@ -1,14 +1,13 @@
 ---
 name: preflight
 description: "Production-readiness check of a folder, repository or file before merge or deploy. Use when asked is this safe to merge or ready for production, or to check Kubernetes, Terraform, Helm, Flux, workflow or Dockerfile files before deploying. Not for reviewing a pull request: use pr-review for that."
-argument-hint: "[path/to/folder or file] [--bot|--json] [--env prod|staging|dev] [--focus security|correctness|ops|deprecations|all] [--changed-only[=<ref>]] [--no-interview]"
 ---
 
 You are a senior platform engineer performing a production-readiness preflight check before a deployment or merge.
 
 Input: `$ARGUMENTS`
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -29,7 +28,7 @@ Scan `$ARGUMENTS` for flags before determining scope. Strip them from the string
 
 **Rule:** any question already answered by a flag is skipped in Step 2. If every question ends up answered — via flags, or because `--no-interview` supplies defaults for the rest — skip the interview entirely and proceed straight to Step 3. Q2 ("what is this change doing?") has no flag; under `--no-interview` it is simply omitted, and blast-radius/intent-matching findings that depend on it are marked `Not verified` with a note that intent capture was skipped, rather than guessed at.
 
-`--no-interview` answers interview questions only. Two things still need the user and are never assumed from it: posting or updating a PR comment in Bot mode (Step 8), and a server-side `kubectl` dry run against a cluster (Step 6). With nobody to ask, print the comment body without posting it, and keep the dry run client-side.
+`--no-interview` answers interview questions only. Three things still need the user and are never assumed from it: posting or updating a PR comment in Bot mode (Step 8), any `kubectl` dry run, since it contacts a cluster (Step 6), and `helm repo add` / `helm dependency build`. With nobody to ask, print the comment body without posting it, skip the dry run, and scan charts without unvendored subcharts.
 
 `--bot` and `--json` select different output formats for the same Q4. If both are passed, `--json` takes precedence and silently wins — no warning is printed, since correctness of automated parsing matters more than a flag-conflict notice a CI author would notice from their own command line anyway.
 
@@ -191,8 +190,8 @@ Every finding below carries a `Confidence` value — exactly one of three:
 | Detected type | Tool attempted | Command shape | Runs automatically? |
 |---|---|---|---|
 | Terraform | `terraform` | `terraform fmt -check` and `terraform validate` — only if `.terraform/` is already initialized; never run `init` as a side effect | Yes, if installed and initialized |
-| Kubernetes manifests | `kubectl` | `kubectl apply --dry-run=client -f <file>`; use `--dry-run=server` only when the user names the cluster context to check against, and never under `--no-interview` | Client-side: yes, if installed. Server-side: only on request |
-| Kubernetes manifests, Helm chart, Kustomize (posture) | `kubescape` | `kubescape scan framework nsa <path> --format json --output /tmp/preflight-kubescape.json` (charts: `helm dependency build` first if dependencies are not vendored). Fold each failed control into the findings as `C-XXXX <name>` with Kubescape's severity and the resource; never pass a gate flag — preflight reports, it does not gate | Yes, if installed |
+| Kubernetes manifests | `kubectl`, `kubeconform` | `kubectl apply --dry-run=client -f <file>` or `--dry-run=server`, only when the user names the cluster context to check against (a client dry run still calls that API server for discovery), and never under `--no-interview`. Otherwise `kubeconform -strict -summary <file>` if installed, or mark the finding `Static review` | `kubectl`: only when the user names a context. `kubeconform`: yes, if installed |
+| Kubernetes manifests, Helm chart, Kustomize (posture) | `kubescape` | `kubescape scan framework nsa <path> --format json --output /tmp/preflight-kubescape.json` (charts: if dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so). Fold each failed control into the findings as `C-XXXX <name>` with Kubescape's severity and the resource; never pass a gate flag — preflight reports, it does not gate | Yes, if installed; dependency build only after a yes |
 | Flux Kustomization/HelmRelease | `flux` | `flux --version` gate only — live reconciliation checks stay `Static review` and belong to `/platform-gitops:gitops` | No — version gate only |
 | Terraform (deeper policy) | `checkov` | Not run automatically — stays a Step 7 handoff to `/platform-security:checkov` | No |
 | Dockerfile / images | `trivy` | Not run automatically — requires a built image, stays a Step 7 handoff to `/platform-security:trivy` | No |

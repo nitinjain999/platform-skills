@@ -509,6 +509,7 @@ When a PR has open review threads from Copilot, GitHub Actions bots, Dependabot,
    - **Valid** — the issue exists in the current file state → fix it
    - **Stale** — the issue was fixed in a later commit → reply and resolve
    - **Invalid** — the comment is technically incorrect → reply with specific reason and resolve
+4. **Ask before posting** — show the user each reply text and the threads to resolve; post and resolve only after they say yes
 
 ### Resolving threads via CLI
 
@@ -528,13 +529,13 @@ gh api graphql -f query='
   }
 }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, path}'
 
-# Reply to a comment thread (include PR number in path; in_reply_to makes it a reply)
+# Only after the user approves the reply text: reply (PR number in path; in_reply_to makes it a reply)
 gh api repos/<owner>/<repo>/pulls/<PR>/comments \
   -X POST \
   -F body="<reply text>" \
   -F in_reply_to=<comment-id>
 
-# Resolve a thread
+# Resolve only the threads the user approved
 gh api graphql -f query='
 mutation {
   resolveReviewThread(input: {threadId: "<thread-id>"}) {

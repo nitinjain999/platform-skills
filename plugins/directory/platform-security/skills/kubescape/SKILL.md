@@ -1,12 +1,11 @@
 ---
 name: kubescape
 description: "Scan Kubernetes manifests, Helm charts or a cluster against NSA, MITRE or CIS with the Kubescape CLI. Use when asked how secure a cluster is, to run a CIS benchmark, or to fail pull requests that add Kubernetes misconfigurations. Not for continuous scanning: use kubescape-operator for that."
-argument-hint: "[scan|cluster|ci|exceptions|fix|vap|image] [path, chart, framework or control]"
 ---
 
 Find out how a Kubernetes change or cluster measures up against a security framework, in plain language, and stop new problems at the pull request.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -141,7 +140,7 @@ One line of "why it matters" per control when the user is new to it (for example
 ## Mode: scan
 
 1. Resolve the target: a path, a chart (`Chart.yaml`), an overlay (`kustomization.yaml`), a git URL, or `-` for stdin.
-2. Helm: when `Chart.yaml` lists `dependencies`, build them first and stop on errors (`helm repo add` each `https://` repository, then `helm dependency build`). Kubescape does not build them (since v4.0.17): when they are missing from `charts/` it only warns and scans without the subcharts. Pass `--kube-version` from the target cluster when known.
+2. Helm: when `Chart.yaml` lists `dependencies`, note that Kubescape does not build them (since v4.0.17): when they are missing from `charts/` it only warns and scans without the subcharts. If dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors. Pass `--kube-version` from the target cluster when known.
 3. Run:
 
 ```bash

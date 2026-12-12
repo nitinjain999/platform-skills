@@ -1,12 +1,11 @@
 ---
 name: chaos
 description: "Design, run and debug chaos experiments on Kubernetes with Litmus Chaos or Chaos Mesh. Use when asked to inject a pod, network, CPU or node fault, test resilience, plan a GameDay, schedule recurring experiments or fix a stuck ChaosEngine. Not for a real outage: use incident-response for that."
-argument-hint: "[install|experiment|schedule|gameday|debug|report] [description or file path]"
 ---
 
 Design, run, and debug Chaos Engineering experiments on Kubernetes.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 

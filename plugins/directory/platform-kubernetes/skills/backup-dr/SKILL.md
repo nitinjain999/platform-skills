@@ -1,12 +1,11 @@
 ---
 name: backup-dr
 description: "Back up and restore Kubernetes workloads with Velero, and prove recovery works with restore drills. Use when asked to set up cluster backups, restore a namespace, test a restore, measure recovery time, plan disaster recovery to another cluster, or fix a failed or partial Velero backup."
-argument-hint: "[install|schedule|drill|restore|dr|debug] [namespace or cluster]"
 ---
 
 A backup is only as good as the last time it was restored. Set up Velero, then prove each namespace comes back and measure how long it takes.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 

@@ -159,7 +159,7 @@ What are you trying to do?
   3. Security — policies, scanning, supply chain, secrets, compliance
   4. CI/CD — GitHub Actions, composite actions, pre-merge checks, secret scanning
   5. Cloud and operations — AWS, Azure, cost, observability, DORA, chaos
-  6. Developer experience — AI agent setup and governance, documentation
+  6. Developer experience — dev environment, Dockerfiles, documentation
 Or describe the problem in your own words.
 ```
 

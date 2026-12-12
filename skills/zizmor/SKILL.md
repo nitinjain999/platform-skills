@@ -9,7 +9,7 @@ custom_edit_url: null
 
 Audit GitHub Actions workflows for security findings — before an attacker reads them for you.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -40,7 +40,7 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, ru
 | Mode | What it does |
 |---|---|
 | `scan` | Default-persona audit of the current repo — the everyday run |
-| `audit` | Deep sweep: `--persona=auditor --min-confidence=low`, all collectors, online |
+| `audit` | Deep sweep: `--persona=auditor --min-confidence=low`, all collectors, `--offline`; the online audits are a command printed for your terminal |
 | `fix` | `--fix=safe` (or `all` on request), show the diff, re-audit what remains |
 | `triage` | Walk existing findings one at a time → fix / inline-ignore / config-ignore / remap / disable |
 | `config` | Generate or repair `.github/zizmor.yml` — pinning policy, allowlists, suppressions |
@@ -57,7 +57,7 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, ru
 
 ```
 What are you trying to find out?
-  1. "Are my workflows safe to merge?"           → scan  (default persona, online)
+  1. "Are my workflows safe to merge?"           → scan  (default persona, offline)
   2. "Give me everything, I'm doing a review."   → audit (auditor persona, low confidence)
   3. "Just fix what can be fixed."               → fix   (--fix=safe, diff-reviewed)
   4. "I have findings — help me decide."         → triage
@@ -81,14 +81,16 @@ Ask only what the chosen mode needs.
 ```
 What should I audit? (press Enter for the recommended value)
 
-  • Path [.]: current repo, or a specific workflow / action / directory.
-    Remote repos work too — enter `owner/repo` or `owner/repo@ref`.
+  • Path [.]: current repo, or a specific workflow / action / directory
+    on this machine. I scan local paths myself, always with `--offline`.
+    A remote `owner/repo` or `owner/repo@ref` is a command I print for
+    your own terminal, because zizmor fetches it with your GitHub token.
 
-  • Online mode [on]: four audits only work online — impostor-commit,
-    known-vulnerable-actions, ref-confusion, stale-action-refs.
-    zizmor uses a GitHub token if one is set in your environment
-    (GH_TOKEN, GITHUB_TOKEN or ZIZMOR_GITHUB_TOKEN); I never read or create
-    one. Enter to accept, or type 'offline' to skip those four.
+  • Online audits [printed for you]: four audits need the GitHub API —
+    impostor-commit, known-vulnerable-actions, ref-confusion,
+    stale-action-refs. My offline scan skips them. Want the online
+    command too? I print it for your terminal, where zizmor uses your own
+    token; I never set, read or ask for one. (y/N)
 
   • Collectors [default]: workflows + actions + dependabot + pre-commit,
     respecting .gitignore. Type 'all' to include gitignored paths (slower),
@@ -97,8 +99,9 @@ What should I audit? (press Enter for the recommended value)
 
 Run these read-only checks without a question; anything that writes a file is asked first:
 
-- Run `zizmor --version`. It is a read-only check, so the wizard has no separate question for it. Not installed → stop, say so, and link zizmor's own installation page (https://docs.zizmor.sh/installation/); continue once `zizmor --version` works. Never install zizmor, and never fetch it through a package runner such as `uvx`.
-- Never look for, read, print or create a GitHub token. zizmor reads `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN` from the environment itself. When its output says it is running in offline mode, state plainly that the four online audits were skipped, and that they run in CI, where the workflow passes the token to zizmor (see the CI template in `references/zizmor.md`).
+- Run `zizmor --version`. It is a read-only check, so the wizard has no separate question for it. Not installed → stop, say so, and link zizmor's own installation page (https://docs.zizmor.sh/installation/); continue once `zizmor --version` works. Never install zizmor or fetch it on the fly.
+- Every scan this command runs itself takes a local path and passes `--offline`, so zizmor makes no network call and uses no token even when one is set in the environment. Offline mode skips the four online audits above and does not fetch remote inputs, and a SHA-pinned `actions/checkout` can report `artipacked` one severity higher than online. State that in the report every time.
+- An online scan, or any scan of a remote `owner/repo`, is a command printed for the user to run in their own terminal, where zizmor reads the user's own token from their environment. Never set, read, print, check or ask for a GitHub token, and never pass `--gh-token`. Ask the user only for the findings summary. The online audits also run in CI, where the workflow passes the token to zizmor (see the CI template in `references/zizmor.md`).
 - Check for `.github/zizmor.yml` or `zizmor.y{a,}ml` at the repo root. Found → say which file will apply. Not found → note that defaults apply, including blanket SHA-pinning for **all** actions.
 - Check whether the target is inside a Git repo. If yes, warn that config discovery starts **and ends** at the repo root, so a `zizmor.yml` in a subdirectory is never read.
 - Compare `zizmor --version` with v1.32.0. From that release collection is root-aware: at a Git repository root only the inputs GitHub Actions would use are collected, so a workflow copy under a vendored directory such as `third_party/<name>/.github/workflows/` is not audited. Name the skipped directory in the report, and pass it as its own path when the user wants it audited (`references/zizmor.md` → "Root-aware collection").
@@ -147,27 +150,32 @@ Ask these only when the situation triggers them:
 | `ci` mode, repo already has a zizmor workflow | "`.github/workflows/<name>.yml` already runs zizmor. Update it in place, or add a second workflow?" |
 | Findings suppressed with no justification found | "N existing suppressions have no reason string. Add justifications now?" |
 
-Two things have a fixed answer, so the wizard has no question for them: output format (default `plain`, `sarif` only in CI), and re-auditing after `fix` (always re-audit). Installing zizmor is not a step of this command at all: when it is missing, stop and link the installation page (Layer 2). Never check for saved GitHub logins or token variables (no `gh auth status`, no inspecting `GH_TOKEN`): zizmor's own output says whether it ran online or offline.
+Two things have a fixed answer, so the wizard has no question for them: output format (default `plain`, `sarif` only in CI), and re-auditing after `fix` (always re-audit). Installing zizmor is not a step of this command at all: when it is missing, stop and link the installation page (Layer 2). Never check for saved GitHub logins or token variables (no `gh auth status`, no inspecting `GH_TOKEN`): every scan this command runs passes `--offline`, so the result does not depend on whether a token happens to be set.
 
 ---
 
 ## Mode: scan
 
-The everyday run. Default persona, online if a token is available, strict collection.
+The everyday run. Default persona, offline, strict collection.
 
 ```bash
-# Recommended local invocation. Online audits run when GH_TOKEN, GITHUB_TOKEN or
-# ZIZMOR_GITHUB_TOKEN is set in your environment; zizmor reads it itself.
-zizmor --strict-collection .
-
-# Explicitly offline — the four online audits are skipped
+# What this command runs itself: a local path, no network, no token used.
+# The four online audits are skipped.
 zizmor --strict-collection --offline .
+```
+
+When the user wants the online audits, or the target is a remote `owner/repo`, print this for their own terminal and do not run it. zizmor reads their `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN` there:
+
+```bash
+# Run in your own terminal. Online mode needs a GitHub token in that shell.
+zizmor --strict-collection .
+zizmor --strict-collection owner/repo@ref   # remote repository
 ```
 
 Report in this order:
 
 1. **Verdict** — one line: clean, advisory-only, or blocking.
-2. **Mode actually used** — online or offline, persona, config file applied. This is not decoration: an offline "clean" result did not check impostor commits or known-vulnerable actions, and the user must know that.
+2. **Mode actually used** — offline for any scan this command ran (online only for a summary the user reports back from their own terminal), persona, config file applied. This is not decoration: an offline "clean" result did not check impostor commits or known-vulnerable actions, and the user must know that.
 3. **Findings grouped by severity**, highest first, each with `file:line`, the audit id, and one sentence on why it matters *in this repo*.
 4. **Auto-fixable subset** — call out which findings `--fix=safe` would resolve, with the count.
 5. **Next step** — a single concrete command, not a menu.
@@ -180,12 +188,15 @@ Deep sweep for a human security review. Not a gate.
 
 ```bash
 zizmor --strict-collection \
+  --offline \
   --persona=auditor \
   --min-confidence=low \
   --collect=all \
   --no-ignores \
   .
 ```
+
+For the four online audits, print the same command without `--offline` for the user's own terminal, as in `scan`.
 
 `--no-ignores` (v1.25.0+) re-surfaces everything currently suppressed by `zizmor.yml` and inline comments. That is the point of an audit: suppressions rot, and a review that trusts them is not a review.
 
@@ -199,21 +210,21 @@ State up front that the auditor persona is documented to include likely false po
 # Refuse to proceed on a dirty tree — the diff is the review artifact
 git status --porcelain | grep -q . && { echo "commit or stash first"; exit 1; }
 
-zizmor --fix=safe .
+zizmor --offline --fix=safe .
 git --no-pager diff
-zizmor --strict-collection .   # what remains needs a human
+zizmor --offline --strict-collection .   # what remains needs a human
 ```
 
 Blast radius to state before running:
 
 - **In-place edits, no dry-run.** A clean working tree is the only rollback.
-- **Some fixes need the network.** `unpinned-uses` detects offline but needs a token to resolve the SHA it pins to. Fixing offline silently fixes less.
+- **Some fixes need the network.** `unpinned-uses` detects offline but needs a token to resolve the SHA it pins to. Fixing offline silently fixes less. An online `zizmor --fix=safe .` is a command printed for the user's own terminal, never run here.
 - **`--fix` masks exit codes.** If everything is fixed, zizmor exits 0. Never put `--fix` in a gate.
 - **`--fix=all` includes unsafe fixes** that can change behaviour and require hunk-by-hunk review.
 
-Rollback: `git checkout -- .` (or `git restore .`) before committing.
+Rollback: `git checkout -- .` (or `git restore .`) before committing. Ask before running it; it discards every uncommitted change.
 
-If `unpinned-uses` is among the findings, confirm the pinning policy first (Layer 3). `--fix` pins to a SHA — the recommended outcome — but that is a repo-wide convention change, so it should be a stated decision rather than a side effect of running a fixer. Fixing `unpinned-uses` also needs a token to resolve each ref to its SHA; offline it silently fixes fewer findings.
+If `unpinned-uses` is among the findings, confirm the pinning policy first (Layer 3). `--fix` pins to a SHA — the recommended outcome — but that is a repo-wide convention change, so it should be a stated decision rather than a side effect of running a fixer. Fixing `unpinned-uses` also needs a token to resolve each ref to its SHA; offline it silently fixes fewer findings, so name the ones left and either pin them by hand (`/platform-skills:github-actions`) or print the online fix command for the user's terminal.
 
 After fixing, hand off to `/platform-skills:commit` for the commit message, and to `/platform-skills:renovate` so the freshly pinned SHAs do not rot into `stale-action-refs`.
 

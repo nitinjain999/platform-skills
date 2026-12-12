@@ -43,7 +43,7 @@ Two resources define the integration:
 
 ### ExternalSecret — provider-agnostic structure
 
-All ESO manifests here use `external-secrets.io/v1`, which needs ESO v0.16.0 or later. ESO's main branch has dropped `v1beta1`, so move older manifests to `v1`. The fields used below have the same names in both versions.
+All ESO manifests here use `external-secrets.io/v1`, which needs ESO v0.16.0 or later. Current ESO releases (checked at chart 2.15.0) no longer serve `v1beta1`, so move older manifests to `v1`. The fields used below have the same names in both versions.
 
 The `ExternalSecret` structure is the same regardless of provider:
 

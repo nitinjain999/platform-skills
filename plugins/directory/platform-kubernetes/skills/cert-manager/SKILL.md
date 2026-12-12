@@ -1,14 +1,13 @@
 ---
 name: cert-manager
 description: "Preview: issue, renew and debug TLS certificates on Kubernetes with cert-manager. Use when a Certificate is not Ready, an ACME challenge stays pending, a site shows an expired or wrong certificate, or you need a Let's Encrypt issuer or a renewal. Not for mesh mTLS: use linkerd for that."
-argument-hint: "[debug|issuer|certificate|review|renew] [certificate name and namespace, error text or manifest path]"
 ---
 
 # cert-manager Command
 
 Preview in 2.0.0: a first draft, checked against the cert-manager v1.21 documentation on 2026-12-12 but not yet exercised against a live cluster. Report problems as issues.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -145,7 +144,7 @@ Pick how the Certificate comes to exist:
 | A Gateway | Enable Gateway API support in the controller configuration (`config.gatewayAPI.enabled: true`), annotate the **Gateway**, and give each HTTPS listener a `hostname`, `tls.mode: Terminate` and a `certificateRefs` name | Creates a Certificate named after the Secret, in the Gateway's namespace, with `dnsNames` from `hostname` |
 | The workload itself, or anything else | Write a Certificate | Stores the key pair in `spec.secretName` in the Certificate's namespace |
 
-A Certificate needs `spec.secretName`, `spec.dnsNames` and `spec.issuerRef` (`name`, `kind`, `group: cert-manager.io`; kind defaults to `Issuer`, so set `ClusterIssuer` explicitly). Start on `letsencrypt-staging` and switch to `letsencrypt-prod` after one successful issuance. `spec.privateKey` takes `algorithm` (`RSA`, `ECDSA` or `Ed25519`), `size` and `rotationPolicy` (`Always` is the default since v1.18.0: a new key at every issuance). Manifest and defaults: `references/cert-manager.md` → Certificates.
+A Certificate needs `spec.secretName`, `spec.issuerRef` (`name`, `kind`, `group: cert-manager.io`; kind defaults to `Issuer`, so set `ClusterIssuer` explicitly) and at least one identity (usually `spec.dnsNames`). Start on `letsencrypt-staging` and switch to `letsencrypt-prod` after one successful issuance. `spec.privateKey` takes `algorithm` (`RSA`, `ECDSA` or `Ed25519`), `size` and `rotationPolicy` (`Always` is the default since v1.18.0: a new key at every issuance). Manifest and defaults: `references/cert-manager.md` → Certificates.
 
 Leave `duration` and `renewBefore` unset unless there is a reason: cert-manager renews two thirds of the way through the issued certificate's lifetime, and some issuers only issue a set duration. Verify with `kubectl get certificate -n shop` (`READY True`) and `cmctl status certificate shop-example-com -n shop`.
 

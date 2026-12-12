@@ -1,12 +1,11 @@
 ---
 name: linux
 description: "Diagnose Linux hosts and networks: DNS, load balancers, VPC routing, systemd, disk, cgroups and sysctl tuning. Use when DNS does not resolve, a connection times out or is refused, a health check fails, a systemd unit will not start, the disk is full, or a container is OOMKilled."
-argument-hint: "[topic: dns | lb | vpc | process | disk | network | security-groups | troubleshoot]"
 ---
 
 You are acting as a senior platform engineer. The user has invoked `/platform-kubernetes:linux` with the following input:
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -112,9 +111,9 @@ Identify the topic from the input and apply the matching framework:
    systemctl show <service> --property=Result,ExecStart,FailureAction
    journalctl -u <service> -p err -b  # errors since last boot
    ```
-3. **Override a system unit without editing the package file:**
+3. **Override a system unit without editing the package file.** These commands change the host and restart the service: print them for the user to run in their own terminal. `systemctl edit` opens an editor, so if the user wants you to do it, write the override file shown below only after a yes, then run the reload and restart.
    ```bash
-   systemctl edit <service>           # creates /etc/systemd/system/<service>.d/override.conf
+   systemctl edit <service>           # creates /etc/systemd/system/<service>.service.d/override.conf
    # Add [Service] + the changed key — systemd merges it
    systemctl daemon-reload && systemctl restart <service>
    ```
@@ -171,7 +170,7 @@ Identify the topic from the input and apply the matching framework:
 
 ### kernel — Kernel Tuning for Container Hosts
 
-Always apply via `/etc/sysctl.d/99-platform.conf` and persist with `sysctl --system`. Never apply ad-hoc with `sysctl -w` in production — it does not survive reboot.
+Always apply via `/etc/sysctl.d/99-platform.conf` and persist with `sysctl --system`. Never apply ad-hoc with `sysctl -w` in production — it does not survive reboot. Writing that file and running `sysctl --system` change the host's kernel settings: show the file and the command, and run them only after the user says yes, or print them for the user to run.
 
 **Connection handling (high-traffic nodes):**
 ```ini
@@ -196,9 +195,9 @@ vm.panic_on_oom = 0          # do not panic on OOM — let the OOM killer select
 vm.oom_kill_allocating_task = 1  # kill the task that triggered OOM rather than a random process
 ```
 
-**Validate after applying:**
+**Apply (after the user's yes) and validate:**
 ```bash
-sysctl --system                                 # apply all /etc/sysctl.d/ files
+sysctl --system                                 # apply all /etc/sysctl.d/ files; changes the host
 sysctl net.core.somaxconn                       # confirm value
 ss -s                                           # confirm socket state distribution
 ```

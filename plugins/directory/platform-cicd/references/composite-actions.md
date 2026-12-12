@@ -196,8 +196,10 @@ Actions have vastly different release cadences → per-action repos
 
 ### Floating tag strategy (applies to both)
 
+The skill prints these commands for the maintainer to run in their own terminal and does not run them: a force push of `v1` changes the code every `@v1` consumer runs.
+
 ```bash
-# On release of v1.2.3:
+# Run in your own terminal. On release of v1.2.3:
 git tag v1.2.3
 git tag -f v1             # update floating major tag
 git push origin v1.2.3
@@ -1877,9 +1879,10 @@ gh api repos/{owner}/{repo}/git/refs/tags/v1.2.0 | jq .object.sha
 # Both should return the same SHA after a successful release
 ```
 
-**Fix manually:**
+**Fix manually** (print for the maintainer's own terminal; do not run it: the force push moves `v1` for every consumer):
 
 ```bash
+# Run in your own terminal.
 git fetch --tags
 git tag -f v1 v1.2.0
 git push origin v1 --force

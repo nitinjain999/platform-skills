@@ -9,7 +9,7 @@ custom_edit_url: null
 
 Run Kubescape inside the cluster: posture that updates itself, CVEs ranked by whether they load, alerts on behaviour a container never showed, and NetworkPolicies drafted from real traffic.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -60,7 +60,7 @@ Four modes need it, each for files under `$PLATFORM_SKILLS_HOME/examples/kubesca
 
 ---
 
-## Step 0 — detect before asking (silent)
+## Step 0 — detect before asking (read-only)
 
 ```bash
 kubectl config current-context
@@ -72,14 +72,16 @@ kubectl get ds -A | grep -iE 'falco|tetragon'                       # another eB
 kubectl get deploy -A | grep -i trivy-operator                      # another CVE operator
 ```
 
-Then, only if a node-agent profile is in play, run the kernel preflight from the reference on one node per node image (`CONFIG_FANOTIFY_ACCESS_PERMISSIONS`, `CONFIG_DEBUG_INFO_BTF`). Tell the user what you found in one short block before the first question, for example:
+Tell the user what you found in one short block before the first question, for example:
 
 ```
 Cluster: prod-eu-west-1 (EKS, Kubernetes 1.33, 3 node images)
 Flux: yes · Prometheus Operator: yes · Falco: yes (daemonset falco) · Trivy Operator: no
-Kernel: fanotify permissions ✔ on all node images
+Kernel: 6.1 on all node images · fanotify preflight: not run
 Kubescape: not installed
 ```
+
+If a node-agent profile is in play, offer the kernel preflight from the reference, one node per node image (`CONFIG_FANOTIFY_ACCESS_PERMISSIONS`, `CONFIG_DEBUG_INFO_BTF`). It starts a privileged debug pod on the node, so run it only after the user says yes; otherwise give them the commands.
 
 ## Interactive wizard
 
@@ -114,7 +116,7 @@ Which profile?
   d. Posture only — Trivy Operator keeps CVEs                                  [recommended: Trivy Operator detected]
 ```
 
-State why the recommended one fits, in one line. Never offer a node-agent profile on nodes that failed the kernel preflight: the install would fail and Flux would uninstall the release.
+State why the recommended one fits, in one line. Never offer a node-agent profile on nodes that failed the kernel preflight: the install would fail and Flux would uninstall the release. If the preflight was not run, mark a and b "kernel unchecked" and offer the preflight again before install.
 
 ### Layer 3 — Only the settings that can hurt
 

@@ -34,7 +34,7 @@ Add to your MCP client config (Claude Code, Cursor, etc.). Start read-only:
 ```
 
 - Replace `YOUR_KUBECONFIG_PATH` with the absolute path of a kubeconfig whose user can read Flux resources, ideally one made for this server rather than a cluster-admin config. `~` and `$HOME` do not expand in JSON config.
-- `--read-only` disables the tools that change cluster state (reconcile, suspend, resume, apply, delete). Drop it only on a non-production cluster where you want the assistant to act.
+- `--read-only` disables the tools that change cluster state (reconcile, suspend, resume, apply, delete), so the assistant can read Flux resources but not change them.
 - Secret values are masked by default (`--mask-secrets` defaults to `true`). Never set `--mask-secrets=false`: it sends Secret values to the assistant.
 - To cap the server below your own rights, add `--kube-as=system:serviceaccount:<namespace>:<service-account>` for a view-only service account. Your kubeconfig user needs permission to impersonate it.
 
@@ -96,6 +96,8 @@ After switching cluster contexts, run `get_flux_instance` before anything else.
 
 ### Force reconciliation
 
+Reconciling changes the cluster: show the command and the current context, and run it only after the user says yes, or print it for the user to run in their own terminal.
+
 ```
 # Reconcile source first, then the applier
 flux reconcile source oci fleet-manifests -n flux-system
@@ -118,13 +120,13 @@ flux reconcile kustomization apps --with-source -n flux-system
 
 ## Applying manifests
 
-Applying needs a server started without `--read-only`.
+Applying changes the cluster. The `--read-only` server above has no apply tool, so give the user the manifest to apply themselves. Where the user's server has one:
 
 1. Verify field names from `get_kubernetes_api_versions`
 2. Generate YAML using the verified schema
-3. Call `apply_kubernetes_manifest`
+3. Show the user the full manifest and the target context, and call `apply_kubernetes_manifest` only after the user says yes
 
-If the resource is Flux-managed, the `overwrite: true` flag is required — but warn the user:
+If the resource is Flux-managed, the `overwrite: true` flag is required — say so, with this warning, before the user answers:
 
 > Flux will revert changes on next reconciliation unless you also update the source.
 

@@ -100,16 +100,16 @@ The Claude Code plugin also ships `agents/platform-bulk-reader.md`, a read-only 
 What runs on your machine:
 
 - The CLIs you already use, such as `kubectl`, `helm`, `flux`, `terraform`, `gh`, `aws` and `az`, against the context or profile you have selected. In Claude Code each command goes through the Bash tool, so your permission settings apply.
-- `triage` runs a bundled helper, `examples/triage/scripts/triage_helper.py`, with your `python3`.
-- `triage` and `pr-review` reply on pull request threads with `gh`, as the account you are signed in with, and only when you run them.
+- In the full plugin, some skills copy or run a bundled file through `$PLATFORM_SKILLS_HOME`: the `triage` helper `examples/triage/scripts/triage_helper.py` with your `python3`, the Flux audit scripts, the Gateway API layout check and the Velero restore drill among them. Each asks before a step that changes anything. The directory plugins run none of them.
+- `triage` and `pr-review` reply on pull request threads with `gh`, as the account you are signed in with, and only after you agree to the reply.
 
 What never happens:
 
-- The plugin has no hooks and no MCP servers. It starts no background process and changes no agent setting.
+- The plugin itself registers no hooks and no MCP servers, and loading it starts no background process and changes no agent setting. Three skills, `ai-governance`, `token-optimizer` and `self-improve`, write hook settings for Claude Code or GitHub Copilot when you run them and agree; they are not in the directory plugins.
 - Nothing is downloaded or installed when it loads.
 - Skills do not read credential caches or print secret values. They use the session your CLIs already have.
 
-Hooks exist only in `platform-guardrails`, a separate optional plugin in the same marketplace. It adds self-improve capture and the ai-governance policy gate, and you install it only if you want them.
+Ready-made hooks ship only in `platform-guardrails`, a separate optional plugin in the same marketplace. It adds self-improve capture and the ai-governance policy gate, and you install it only if you want them.
 
 The agent sees your cluster only through commands you let it run or output you paste. Tool APIs change, so check the tool's own documentation for the version you run.
 

@@ -58,8 +58,9 @@ jobs:
           echo "✅ Tagged commit is reachable from origin/main"
 
       - name: Validate version format
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION=${{ steps.version.outputs.version }}
           if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "❌ Invalid version format: ${VERSION}"
             echo "Version must follow semver: MAJOR.MINOR.PATCH"
@@ -68,9 +69,10 @@ jobs:
           echo "✅ Version format valid: ${VERSION}"
 
       - name: Check marketplace.json version matches tag
+        env:
+          TAG_VERSION: ${{ steps.version.outputs.version }}
         run: |
           MARKETPLACE_VERSION=$(jq -r '.plugins[0].version' .claude-plugin/marketplace.json)
-          TAG_VERSION=${{ steps.version.outputs.version }}
 
           if [ "$MARKETPLACE_VERSION" != "$TAG_VERSION" ]; then
             echo "❌ Version mismatch!"
@@ -135,8 +137,9 @@ jobs:
 
       - name: Check CHANGELOG.md has entry for this version
         if: steps.check.outputs.changelog_exists == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION=${{ steps.version.outputs.version }}
           if ! grep -q "## \[${VERSION}\]" CHANGELOG.md; then
             echo "⚠️  Warning: No CHANGELOG entry found for version ${VERSION}"
             echo "Consider adding release notes to CHANGELOG.md"
@@ -272,6 +275,9 @@ jobs:
     name: Create GitHub Release
     runs-on: ubuntu-latest
     needs: [validate, quality-checks]
+    env:
+      # Passed through the environment, never expanded into a script (zizmor template-injection).
+      RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     permissions:
       contents: write       # gh release create publishes the release for the tag
     steps:
@@ -291,7 +297,7 @@ jobs:
       - name: Extract changelog for this version
         id: changelog
         run: |
-          VERSION=${{ needs.validate.outputs.version }}
+          VERSION="${RELEASE_VERSION}"
 
           # Extract section for this version from CHANGELOG.md
           if grep -q "## \[${VERSION}\]" CHANGELOG.md; then
@@ -312,28 +318,28 @@ jobs:
           echo "" >> release-notes.md
           echo "---" >> release-notes.md
           echo "" >> release-notes.md
-          echo "**Full Changelog**: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md" >> release-notes.md
+          echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md" >> release-notes.md
           echo "" >> release-notes.md
           echo "**Claude Code:**" >> release-notes.md
           echo "\`\`\`bash" >> release-notes.md
-          echo "claude plugin marketplace add ${{ github.repository }}" >> release-notes.md
-          echo "claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}" >> release-notes.md
+          echo "claude plugin marketplace add ${GITHUB_REPOSITORY}" >> release-notes.md
+          echo "claude plugin install ${SKILL_NAME}@${SKILL_NAME}" >> release-notes.md
           echo "\`\`\`" >> release-notes.md
           echo "" >> release-notes.md
           echo "**GitHub Copilot (from a clone):**" >> release-notes.md
           echo "\`\`\`bash" >> release-notes.md
-          echo "git clone https://github.com/${{ github.repository }}.git" >> release-notes.md
-          echo "cd platform-skills && git checkout v${{ needs.validate.outputs.version }}" >> release-notes.md
+          echo "git clone https://github.com/${GITHUB_REPOSITORY}.git" >> release-notes.md
+          echo "cd platform-skills && git checkout v${RELEASE_VERSION}" >> release-notes.md
           echo "./install.sh --skills --copilot --target /path/to/your-project" >> release-notes.md
           echo "\`\`\`" >> release-notes.md
           echo "" >> release-notes.md
-          echo "Cursor, Codex, updates and uninstall: [INSTALLATION.md](https://github.com/${{ github.repository }}/blob/v${{ needs.validate.outputs.version }}/INSTALLATION.md)." >> release-notes.md
+          echo "Cursor, Codex, updates and uninstall: [INSTALLATION.md](https://github.com/${GITHUB_REPOSITORY}/blob/v${RELEASE_VERSION}/INSTALLATION.md)." >> release-notes.md
 
       - name: Create GitHub Release (idempotent)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="v${{ needs.validate.outputs.version }}"
+          VERSION="v${RELEASE_VERSION}"
           if gh release view "$VERSION" > /dev/null 2>&1; then
             echo "✅ Release $VERSION already exists — skipping create"
           else
@@ -345,38 +351,38 @@ jobs:
 
       - name: Generate release summary
         run: |
-          RELEASE_URL="https://github.com/${{ github.repository }}/releases/tag/v${{ needs.validate.outputs.version }}"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${RELEASE_VERSION}"
           cat << EOF >> $GITHUB_STEP_SUMMARY
-          ## 🚀 Release v${{ needs.validate.outputs.version }} Created
+          ## 🚀 Release v${RELEASE_VERSION} Created
 
-          **Tag**: \`v${{ needs.validate.outputs.version }}\`
+          **Tag**: \`v${RELEASE_VERSION}\`
           **Release URL**: ${RELEASE_URL}
 
           ### 📦 Installation
 
           **GitHub Copilot, from a clone:**
           \`\`\`bash
-          git clone https://github.com/${{ github.repository }}.git
-          cd platform-skills && git checkout v${{ needs.validate.outputs.version }}
+          git clone https://github.com/${GITHUB_REPOSITORY}.git
+          cd platform-skills && git checkout v${RELEASE_VERSION}
           ./install.sh --skills --copilot --target /path/to/your-project
           \`\`\`
 
           **From marketplace:**
           \`\`\`bash
-          claude plugin marketplace add ${{ github.repository }}
-          claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}
+          claude plugin marketplace add ${GITHUB_REPOSITORY}
+          claude plugin install ${SKILL_NAME}@${SKILL_NAME}
           \`\`\`
 
           **For Codex:**
           \`\`\`bash
           mkdir -p "\${CODEX_HOME:-\$HOME/.codex}/skills"
-          git clone https://github.com/${{ github.repository }}.git "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills"
-          cd "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills" && git checkout v${{ needs.validate.outputs.version }}
+          git clone https://github.com/${GITHUB_REPOSITORY}.git "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills"
+          cd "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills" && git checkout v${RELEASE_VERSION}
           \`\`\`
 
           **For Cursor:**
           \`\`\`bash
-          git clone https://github.com/${{ github.repository }}.git
+          git clone https://github.com/${GITHUB_REPOSITORY}.git
           cp platform-skills/.cursorrules your-project/.cursorrules
           mkdir -p your-project/.cursor/rules
           cp platform-skills/.cursor/rules/*.mdc your-project/.cursor/rules/
@@ -394,9 +400,9 @@ jobs:
 
           ### 📚 Documentation
 
-          - [README](https://github.com/${{ github.repository }}/blob/v${{ needs.validate.outputs.version }}/README.md)
-          - [CHANGELOG](https://github.com/${{ github.repository }}/blob/v${{ needs.validate.outputs.version }}/CHANGELOG.md)
-          - [Examples](https://github.com/${{ github.repository }}/tree/v${{ needs.validate.outputs.version }}/examples)
+          - [README](https://github.com/${GITHUB_REPOSITORY}/blob/v${RELEASE_VERSION}/README.md)
+          - [CHANGELOG](https://github.com/${GITHUB_REPOSITORY}/blob/v${RELEASE_VERSION}/CHANGELOG.md)
+          - [Examples](https://github.com/${GITHUB_REPOSITORY}/tree/v${RELEASE_VERSION}/examples)
 
           EOF
 
@@ -404,6 +410,9 @@ jobs:
     name: Publish to Claude Marketplace
     runs-on: ubuntu-latest
     needs: [validate, quality-checks, create-release]
+    env:
+      # Passed through the environment, never expanded into a script (zizmor template-injection).
+      RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     # Only run on main repository (not forks)
     if: github.repository == 'nitinjain999/platform-skills'
     permissions:
@@ -416,12 +425,12 @@ jobs:
         run: |
           echo "📢 Ready for marketplace publication"
           echo ""
-          echo "Version: v${{ needs.validate.outputs.version }}"
-          echo "Repository: https://github.com/${{ github.repository }}"
+          echo "Version: v${RELEASE_VERSION}"
+          echo "Repository: https://github.com/${GITHUB_REPOSITORY}"
           echo ""
           echo "To publish to Claude Code marketplace:"
           echo "1. Ensure you have the claude CLI installed"
-          echo "2. Run: claude plugin marketplace add ${{ github.repository }}"
+          echo "2. Run: claude plugin marketplace add ${GITHUB_REPOSITORY}"
           echo "3. Directory listing: submit each folder under plugins/directory/ at https://claude.ai/directory/manage (run Validate first)"
           echo ""
           echo "The marketplace will validate:"
@@ -457,33 +466,33 @@ jobs:
 
           1. **GitHub Copilot, from a clone:**
              \`\`\`bash
-             git clone https://github.com/${{ github.repository }}
+             git clone https://github.com/${GITHUB_REPOSITORY}
              cd platform-skills
-             git checkout v${{ needs.validate.outputs.version }}
+             git checkout v${RELEASE_VERSION}
              ./install.sh --skills --copilot --target /path/to/your-project
              \`\`\`
 
           2. **Install from marketplace:**
              \`\`\`bash
-             claude plugin marketplace add ${{ github.repository }}
-             claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}
+             claude plugin marketplace add ${GITHUB_REPOSITORY}
+             claude plugin install ${SKILL_NAME}@${SKILL_NAME}
              \`\`\`
 
           3. **Claude plugin directory:**
              - Visit: https://claude.ai/directory/manage
-             - Submit each folder under plugins/directory/ as its own plugin, at tag v${{ needs.validate.outputs.version }}
+             - Submit each folder under plugins/directory/ as its own plugin, at tag v${RELEASE_VERSION}
              - Run the portal's Validate step before submitting
 
           4. **Codex skill install:**
              \`\`\`bash
              mkdir -p "\${CODEX_HOME:-\$HOME/.codex}/skills"
-             git clone https://github.com/${{ github.repository }}.git "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills"
-             cd "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills" && git checkout v${{ needs.validate.outputs.version }}
+             git clone https://github.com/${GITHUB_REPOSITORY}.git "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills"
+             cd "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills" && git checkout v${RELEASE_VERSION}
              \`\`\`
 
           5. **Cursor rules install:**
              \`\`\`bash
-             git clone https://github.com/${{ github.repository }}.git
+             git clone https://github.com/${GITHUB_REPOSITORY}.git
              cp platform-skills/.cursorrules your-project/.cursorrules
              mkdir -p your-project/.cursor/rules
              cp platform-skills/.cursor/rules/*.mdc your-project/.cursor/rules/
@@ -491,7 +500,7 @@ jobs:
 
           ### Marketplace Checklist
 
-          - [x] Version tagged (v${{ needs.validate.outputs.version }})
+          - [x] Version tagged (v${RELEASE_VERSION})
           - [x] GitHub Release created
           - [x] Quality checks passed
           - [ ] Published to marketplace (manual step)
@@ -503,12 +512,15 @@ jobs:
     name: Post-Release Notifications
     runs-on: ubuntu-latest
     needs: [validate, create-release, publish-marketplace]
+    env:
+      # Passed through the environment, never expanded into a script (zizmor template-injection).
+      RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     if: always()
     steps:
       - name: Release summary
         run: |
           cat << EOF >> $GITHUB_STEP_SUMMARY
-          ## 🎉 Release v${{ needs.validate.outputs.version }} Complete
+          ## 🎉 Release v${RELEASE_VERSION} Complete
 
           ### Status
 
@@ -519,7 +531,7 @@ jobs:
 
           ### Next Steps
 
-          1. **Verify GitHub Release**: Check [releases page](https://github.com/${{ github.repository }}/releases)
+          1. **Verify GitHub Release**: Check [releases page](https://github.com/${GITHUB_REPOSITORY}/releases)
           2. **Publish to Marketplace**: Follow marketplace publication steps
           3. **Announce Release**: Share with community
           4. **Monitor Issues**: Watch for user feedback
@@ -529,22 +541,22 @@ jobs:
           Once marketplace publication is complete, users can install:
 
           \`\`\`bash
-          claude plugin marketplace add ${{ github.repository }}
-          claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}
+          claude plugin marketplace add ${GITHUB_REPOSITORY}
+          claude plugin install ${SKILL_NAME}@${SKILL_NAME}
           \`\`\`
 
           Codex users can install the released skill with:
 
           \`\`\`bash
           mkdir -p "\${CODEX_HOME:-\$HOME/.codex}/skills"
-          git clone https://github.com/${{ github.repository }}.git "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills"
-          cd "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills" && git checkout v${{ needs.validate.outputs.version }}
+          git clone https://github.com/${GITHUB_REPOSITORY}.git "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills"
+          cd "\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills" && git checkout v${RELEASE_VERSION}
           \`\`\`
 
           Cursor users can install project rules with:
 
           \`\`\`bash
-          git clone https://github.com/${{ github.repository }}.git
+          git clone https://github.com/${GITHUB_REPOSITORY}.git
           cp platform-skills/.cursorrules your-project/.cursorrules
           mkdir -p your-project/.cursor/rules
           cp platform-skills/.cursor/rules/*.mdc your-project/.cursor/rules/
@@ -552,9 +564,9 @@ jobs:
 
           ### Documentation
 
-          - **README**: https://github.com/${{ github.repository }}/blob/v${{ needs.validate.outputs.version }}/README.md
-          - **Changelog**: https://github.com/${{ github.repository }}/blob/v${{ needs.validate.outputs.version }}/CHANGELOG.md
-          - **Examples**: https://github.com/${{ github.repository }}/tree/v${{ needs.validate.outputs.version }}/examples
-          - **Release Notes**: https://github.com/${{ github.repository }}/releases/tag/v${{ needs.validate.outputs.version }}
+          - **README**: https://github.com/${GITHUB_REPOSITORY}/blob/v${RELEASE_VERSION}/README.md
+          - **Changelog**: https://github.com/${GITHUB_REPOSITORY}/blob/v${RELEASE_VERSION}/CHANGELOG.md
+          - **Examples**: https://github.com/${GITHUB_REPOSITORY}/tree/v${RELEASE_VERSION}/examples
+          - **Release Notes**: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${RELEASE_VERSION}
 
           EOF

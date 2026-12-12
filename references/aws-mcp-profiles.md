@@ -158,8 +158,11 @@ If this file does not exist, the aws-profile command's `discover` mode (in the f
 
 ## 5. Auth Flows
 
+`aws sso login` and `assume` open a browser sign-in and change the user's credentials cache: print them for the user to run in their own terminal, and never run them yourself. The `aws sts get-caller-identity` checks only read, and can run once the user has signed in.
+
 ### SSO Login
 ```bash
+# The user runs this in their own terminal:
 aws sso login --profile prod-platform-eu
 # Verify:
 aws sts get-caller-identity --profile prod-platform-eu
@@ -167,6 +170,7 @@ aws sts get-caller-identity --profile prod-platform-eu
 
 ### Granted Assume
 ```bash
+# The user runs these in their own terminal:
 assume prod-platform-eu
 # Or with a duration override:
 assume prod-platform-eu --duration 4h  # Granted v0.1.18+; older versions use seconds
@@ -289,7 +293,7 @@ When `prod-platform-eu` has `credential_process` configured, `AWS_PROFILE` in th
 
 | Host | Scope | Path |
 |------|-------|------|
-| VS Code / Copilot | Workspace (current repo) | `.vscode/mcp.json` |
+| VS Code / Copilot | Workspace (current repo) | `.vscode/mcp.json` → `servers` key |
 | Claude Code | Project (current repo) | `.mcp.json` in the project root → `mcpServers` key |
 
 The skill prints the JSON and the user places it in one of these files; the skill does not write them. Put task-specific servers in the workspace or project file.
@@ -302,17 +306,17 @@ Scopes outside the repository:
 
 | Host | Scope | Path |
 |------|-------|------|
-| VS Code / Copilot | Global (all workspaces) | `~/.vscode/mcp.json` |
+| VS Code / Copilot | User profile (all workspaces) | User-profile `mcp.json` → `servers` key; open it with **MCP: Open User Configuration**, or add a server with `code --add-mcp` |
 | Claude Code | User (all projects) | `~/.claude.json`, written by `claude mcp add --scope user` |
 
 **Rule:** Put 0–1 servers in global config (docs lookup only). Put task-specific servers in workspace `.vscode/mcp.json`. Never put prod-credential-backed servers in global config.
 
 Claude Code keeps local- and user-scoped servers in `~/.claude.json`; do not edit it.
 
-**Always-on global example (`~/.vscode/mcp.json`):**
+**Always-on global example (VS Code user-profile `mcp.json`):**
 ```json
 {
-  "mcpServers": {
+  "servers": {
     "aws-docs": {
       "command": "uvx",
       "args": ["awslabs.aws-documentation-mcp-server==1.1.24"],
@@ -348,7 +352,7 @@ VS Code supports interactive profile selection via `${input:variableId}` in `mcp
       "default": "eu-west-1"
     }
   ],
-  "mcpServers": {
+  "servers": {
     "eks": {
       "command": "uvx",
       "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "${input:awsRegion}"],
@@ -383,7 +387,7 @@ Never commit `mcp.json` with real profile names to git — profile names leak ac
 ```json
 {
   "_setup": "Copy to .vscode/mcp.json and replace AWS_PROFILE and AWS_REGION placeholders",
-  "mcpServers": {
+  "servers": {
     "eks": {
       "command": "uvx",
       "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "${AWS_REGION}"],
@@ -509,7 +513,7 @@ aws eks list-clusters --profile <profile> --region eu-west-1
 # Expected: cluster list (empty list is fine, AccessDenied is not)
 ```
 
-If step 1 fails → sign in again (`aws sso login --profile <profile>`, or `assume <profile>` with Granted). If step 2 fails → the server is not installed, or the command in the MCP config is wrong. If step 3 fails → IAM permissions missing.
+If step 1 fails → ask the user to sign in again in their own terminal (`aws sso login --profile <profile>`, or `assume <profile>` with Granted). If step 2 fails → the server is not installed, or the command in the MCP config is wrong. If step 3 fails → IAM permissions missing.
 
 [//]: # (full-plugin-only)
 

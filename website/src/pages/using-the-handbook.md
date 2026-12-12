@@ -117,7 +117,7 @@ Type the command when:
 
 ### What the argument hints mean
 
-A command has an argument hint: one line that shows what you can type after the name. The Arguments column in [COMMANDS.md](https://github.com/nitinjain999/platform-skills/blob/main/COMMANDS.md) lists the hints. Three of them:
+A command has an argument hint: one line that shows what you can type after the name. Claude Code shows it as you type in the full plugin; the directory plugins leave it out, so use this list there. The Arguments column in [COMMANDS.md](https://github.com/nitinjain999/platform-skills/blob/main/COMMANDS.md) lists the hints. Three of them:
 
 ```text
 /platform-skills:kubernetes [baseline|rbac|workload|debug] [namespace or manifest path]
@@ -232,11 +232,12 @@ This returns the Deployment to the previous revision. If the manifest lives in G
 
 ## What a skill asks before it does
 
-A skill asks before the first step that:
+A skill asks before each step that:
 
 - commits or pushes
 - posts to a pull request or an issue
-- changes a cluster
+- deletes something
+- changes a cluster or a host
 - changes a cloud account
 - changes agent settings
 
@@ -246,7 +247,7 @@ What else to know:
 
 - Skills run the CLIs you already use, such as `kubectl`, `helm`, `flux`, `terraform`, `gh`, `aws` and `az`, against the context or profile you have selected. Check which one is selected before you say yes.
 - In Claude Code each command goes through the Bash tool, so your permission settings apply.
-- `triage` and `pr-review` reply on pull request threads with `gh`, as the account you are signed in with, and only when you run them. To see what `triage` would do without publishing anything, add `--dry-run`.
+- `triage` and `pr-review` reply on pull request threads with `gh`, as the account you are signed in with, and only after you agree to the reply. To see what `triage` would do without publishing anything, add `--dry-run`.
 - Skills do not read credential caches or print secret values.
 - The plugin has no hooks and no MCP servers. It starts no background process and changes no agent setting.
 

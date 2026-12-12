@@ -76,7 +76,7 @@ When the hint and the signals disagree (an `aws://` cluster without `-eks-`), or
 | Target | Command | Notes |
 |---|---|---|
 | Manifest directory | `kubescape scan framework nsa k8s/` | Recurses; YAML and JSON |
-| Helm chart | `kubescape scan framework nsa charts/web-service --kube-version 1.33` | Kubescape does not build chart dependencies: since v4.0.17 it scans only what is vendored under `charts/`. When declared dependencies are missing it only **warns** (`Helm dependencies are missing from charts/; scanning only vendored content`), scans the chart without those subcharts and exits 0. Build them yourself first and stop on errors (`helm repo add` each `https://` repository, then `helm dependency build`; the CI workflow does this). `--kube-version` sets `.Capabilities.KubeVersion`; without it Kubescape renders for the newest version the chart's `kubeVersion` allows, or v1.20 when the chart declares none |
+| Helm chart | `kubescape scan framework nsa charts/web-service --kube-version 1.33` | Kubescape does not build chart dependencies: since v4.0.17 it scans only what is vendored under `charts/`. When declared dependencies are missing it only **warns** (`Helm dependencies are missing from charts/; scanning only vendored content`), scans the chart without those subcharts and exits 0. If dependencies are not vendored, show the `helm repo add` (each `https://` repository) / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. The CI workflow builds them and stops on errors. `--kube-version` sets `.Capabilities.KubeVersion`; without it Kubescape renders for the newest version the chart's `kubeVersion` allows, or v1.20 when the chart declares none |
 | Kustomize | `kubescape scan framework nsa overlays/production/` | Directory with `kustomization.yaml` |
 | Git URL | `kubescape scan framework nsa https://github.com/acme/payments-platform` | Clones first |
 | Stdin | `helm template … \| kubescape scan framework nsa -` | |
@@ -376,7 +376,7 @@ Air-gapped runners: `kubescape download artifacts --output .kubescape/artifacts`
 ### Helm chart scan shows few or no resources
 - **Evidence:** `Helm dependencies are missing from charts/; scanning only vendored content` warning in the scan log; subchart workloads missing from the report.
 - **Cause:** the chart declares dependencies that are not vendored under `charts/`. Kubescape does not build them (since v4.0.17) and scans the parent chart only. v4.0.16 and older tried the build and warned `Failed to build chart dependencies` when it failed.
-- **Fix:** build dependencies before scanning and fail on errors: `helm repo add` each `https://` repository from `Chart.yaml` (a fresh Helm config with a `Chart.lock` otherwise fails with `no repository definition`), then `helm dependency build <chart>`; set `--kube-version` when templates branch on it.
+- **Fix:** after the user's yes, build dependencies before scanning and fail on errors: `helm repo add` each `https://` repository from `Chart.yaml` (a fresh Helm config with a `Chart.lock` otherwise fails with `no repository definition`), then `helm dependency build <chart>`; set `--kube-version` when templates branch on it.
 
 ### CIS cluster scan skips about 40% of controls
 - **Evidence:** `skipped` with `missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo` (or `ControlPlaneInfo`, `CNIInfo`, `KubeProxyInfo`).

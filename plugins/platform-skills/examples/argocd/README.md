@@ -24,6 +24,8 @@ See [projects/platform-project.yaml](projects/platform-project.yaml) for the com
 
 See [app-of-apps/application.yaml](app-of-apps/application.yaml) for a root application that manages child Argo CD `Application` resources declaratively.
 The child applications live under `app-of-apps/applications/` and separate production infrastructure from production workloads.
+Every Application reads from the `main` branch of this repository. The children sync two placeholder Kustomize folders: `app-of-apps/infrastructure/production` (wave 0, the `my-app` Namespace) and `app-of-apps/apps/production` (wave 1, one ConfigMap in it).
+To use the pattern for real, change `repoURL` and `path` in all three Applications to your own GitOps repository, and add that repository to `sourceRepos` in the AppProject.
 
 **Usage:**
 ```bash

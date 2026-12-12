@@ -37,10 +37,12 @@ Check before enabling anything that needs the node-agent:
 kubectl version                          # chart needs Kubernetes >= 1.28
 kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"  "}{.status.nodeInfo.kernelVersion}{"  "}{.status.nodeInfo.containerRuntimeVersion}{"\n"}{end}'
 
-# Kernel options node-agent needs, per node image (one node per image is enough)
+# Kernel options node-agent needs, per node image (one node per image is enough).
+# Starts a privileged debug pod on the node: ask first. kubectl prints its name.
 kubectl debug node/<node> --image=busybox:1.37 --profile=sysadmin -- \
   sh -c 'zcat /proc/config.gz | grep -E "CONFIG_FANOTIFY_ACCESS_PERMISSIONS|CONFIG_DEBUG_INFO_BTF|CONFIG_BPF_SYSCALL"'
-kubectl delete pod -l app.kubernetes.io/managed-by=kubectl-debug --ignore-not-found   # or delete the node-debugger-* pod
+kubectl logs node-debugger-<node>-<suffix>         # the grep output
+kubectl delete pod node-debugger-<node>-<suffix>   # only the pod created above
 
 # Already running?
 kubectl get ds -A | grep -iE 'falco|node-agent|tetragon'      # another eBPF agent
@@ -323,7 +325,7 @@ Without relevancy, alert on `total` CVEs; the example's fallback alert does that
 
 ### node-agent CrashLoopBackOff: "no container runtime can be monitored with fanotify"
 - **Evidence:** `kubectl -n kubescape logs ds/node-agent --previous | grep fanotify`; the message lists the runc paths it tried.
-- **Cause A — runc elsewhere:** `kubectl debug node/<node> … -- find /host -name runc -type f`. Fix: `global.overrideRuntimePath: <path>`.
+- **Cause A — runc elsewhere:** `kubectl debug node/<node> … -- find /host -name runc -type f` (a debug pod as in Preflight: ask first, delete it after). Fix: `global.overrideRuntimePath: <path>`.
 - **Cause B — kernel without fanotify permission events:** the preflight grep shows `# CONFIG_FANOTIFY_ACCESS_PERMISSIONS is not set` (Docker Desktop 7.0.14-linuxkit, measured; runc was at the standard `/usr/bin/runc`). No value fixes it: use the no-node-agent profile on those nodes, or a node image built with the option.
 
 ### Install green, no scan results

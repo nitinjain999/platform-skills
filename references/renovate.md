@@ -674,8 +674,3 @@ This replaces the semver tag with the commit SHA:
 rev: 45.30.3  # frozen: sha256:<digest>
 ```
 
-### Skipping the hook for a single commit
-
-```bash
-SKIP=renovate-config-validator git commit -m "wip: draft config"
-```

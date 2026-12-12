@@ -1,14 +1,13 @@
 ---
 name: secrets
 description: "Set up, debug, rotate and audit Kubernetes secrets with External Secrets or Sealed Secrets. Use when an ExternalSecret shows SecretSyncError, a SecretStore is NotReady, kubeseal says no key could decrypt secret, or a password needs rotating. Not for leaked secrets: use kingfisher for that."
-argument-hint: "[design|eso|sealed|rotate|audit] [namespace or manifest path]"
 ---
 
 # Secrets Command
 
 Structured guidance for secrets strategy, External Secrets Operator, Sealed Secrets, rotation, and Kubernetes-side secrets audit.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -95,7 +94,7 @@ Read `references/secrets.md` → External Secrets Operator section before respon
 
 ### ExternalSecret scaffold (provider-agnostic)
 
-All ESO manifests here use `external-secrets.io/v1`, which needs ESO v0.16.0 or later. ESO's main branch has dropped `v1beta1`, so move older manifests to `v1`. The fields used below have the same names in both versions.
+All ESO manifests here use `external-secrets.io/v1`, which needs ESO v0.16.0 or later. Current ESO releases (checked at chart 2.15.0) no longer serve `v1beta1`, so move older manifests to `v1`. The fields used below have the same names in both versions.
 
 ```yaml
 apiVersion: external-secrets.io/v1

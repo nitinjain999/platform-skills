@@ -9,7 +9,7 @@ custom_edit_url: null
 
 Build, review, or debug an MCP (Model Context Protocol) server or client.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -201,7 +201,7 @@ Generate one named instance per production profile? (multi-account mode)
 ```
 VS Code config scope?
   1. Workspace — .vscode/mcp.json (this project only)
-  2. Global    — applies to all VS Code windows
+  2. Global    — user-profile mcp.json, all VS Code windows
 
 Enter 1 or 2:
 ```
@@ -306,16 +306,16 @@ Print the JSON for the target host(s); the user places it in the file, the skill
 ```
 
 - **Claude Code:** the user places this in `.mcp.json` in the repository root (project scope), reviews it and commits it; Claude Code asks them to approve a project-scoped server before using it. Do not edit a user-level file: a server for all projects is the user's own `claude mcp add --scope user` step in their terminal.
-- **VS Code:** the user places the server entry in the workspace `.vscode/mcp.json`. Check the top-level key against the [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), which gives `servers` for that file.
+- **VS Code:** the user places the server entry in the workspace `.vscode/mcp.json` under the top-level `servers` key, not `mcpServers` ([VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)). For all workspaces, the user opens the user-profile `mcp.json` with **MCP: Open User Configuration**, or adds the server with `code --add-mcp`.
 
 [//]: # (full-plugin-only)
 
 The config can instead start the server through `uvx`, which the MCP client runs itself. Always version-pin.
 
-**VS Code (`.vscode/mcp.json`):**
+**VS Code (`.vscode/mcp.json`, top-level `servers` key):**
 ```json
 {
-  "mcpServers": {
+  "servers": {
     "eks-prod-eu": {
       "command": "uvx",
       "args": ["awslabs.eks-mcp-server==VERSION", "--region", "eu-west-1"],

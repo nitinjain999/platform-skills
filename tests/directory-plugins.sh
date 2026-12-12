@@ -201,7 +201,7 @@ check_plugin() {
   outside="$(grep -nHE '(^|[[:space:];&|(`])(bash|sh|zsh|python3?|pwsh|node)[[:space:]]+(-[A-Za-z]+[[:space:]]+)*"?\$\{?(PLATFORM_SKILLS_HOME|SCRIPTS|HELPER|skill_dir)|full-plugin-only|core\.hooksPath|hooks disabled' $md | sed "s|^$DIR/||" || true)"
   if [ -n "$outside" ]; then
     fail "$name: runs a script from outside the plugin, skips git hooks, or carries a build marker; in the source, wrap the step in full-plugin-only markers and give plain commands outside them:"
-    printf '%s\\n' "$outside" | cut -c1-200 | sed 's|^|     |'
+    printf '%s\n' "$outside" | cut -c1-200 | sed 's|^|     |'
   fi
 
   # A command cannot take the link the build writes for a path the plugin does

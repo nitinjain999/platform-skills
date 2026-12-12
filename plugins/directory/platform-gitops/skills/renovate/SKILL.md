@@ -1,10 +1,9 @@
 ---
 name: renovate
 description: "Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, choosing automerge and schedule, or adding private registry hostRules."
-argument-hint: "[generate|workflow|precommit|all]"
 ---
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -202,7 +201,7 @@ Generate a `renovate.json` containing only the managers detected in Step 1.
     "enabled": true,
     "title": "Renovate Dependency Dashboard"
   },
-  "timezone": "<ask the user for their timezone, or detect from TZ env var / timedatectl>",
+  "timezone": "<ask the user for their IANA timezone, for example Europe/Stockholm>",
   "labels": ["dependencies", "renovate"],
   "prConcurrentLimit": 5,
   "prCreation": "not-pending",
@@ -667,14 +666,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: '24.22.3'  # Renovate 45 needs Node ^24.22.3 or ^26.13.1
-
+      # Every Renovate distribution ships renovate-config-validator; the image
+      # is pinned by digest, so the validator that runs is the one reviewed.
       - name: Run renovate-config-validator
         run: |
-          npx --package=renovate@45.30.3 --yes renovate-config-validator renovate.json
+          docker run --rm -v "$PWD:/usr/src/app" -w /usr/src/app \
+            ghcr.io/renovatebot/renovate:45.30.3@sha256:5dacf9cbea381b9861468c9f23198b7067ceef6d15e74c1667f7120b7ec5751f \
+            renovate-config-validator renovate.json
           echo "✅ Config validation passed"
 
   validate-coverage:

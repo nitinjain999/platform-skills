@@ -106,7 +106,7 @@ zizmor ../example.yml ../other-repo/ example/example
 **Constraints that bite:**
 
 - `-` (stdin) **cannot** be combined with other inputs, and `--fix` is unsupported with stdin.
-- Remote slugs require online mode and a GitHub token.
+- Remote slugs require online mode and a GitHub token, so a remote scan is a command printed for the user to run in their own terminal. The skill scans only local paths itself, with `--offline`.
 - `--collect=` only governs *indirect* collection from repository sources. `zizmor --collect=actions workflow.yml` still audits `workflow.yml`, because it was passed explicitly.
 
 ### `--collect=`
@@ -159,16 +159,16 @@ Three modes, and the default is **inferred from the environment** — this is th
 | 2a | ...plus `ZIZMOR_NO_ONLINE_AUDITS` set | Online, fetch only, online audits skipped |
 | 3 | None of the above | Offline |
 
-Make the mode explicit when it matters. Neither the skill nor these commands read or create a token: zizmor reads one from the environment variables above, which you set in your own shell.
+Make the mode explicit. Every scan the skill runs itself passes `--offline` on a local path: zizmor then makes no network call, fetches no remote input and uses no token, even when one is set. The online commands below are printed for the user to run in their own terminal, where zizmor reads the user's own token from the environment variables above. The skill never sets, reads or asks for a token and never passes `--gh-token`.
 
 ```bash
-# Force offline even if a token is present
+# What the skill runs: force offline even if a token is present
 zizmor --offline .
 
-# Online — with GH_TOKEN, GITHUB_TOKEN or ZIZMOR_GITHUB_TOKEN set in your environment
+# Run in your own terminal. Online, with a GitHub token in that shell
 zizmor .
 
-# Fetch remote inputs (needs that token too), but run only offline audits
+# Run in your own terminal. Fetch remote inputs (needs that token too), but run only offline audits
 zizmor --no-online-audits example/example
 ```
 
@@ -177,7 +177,8 @@ zizmor --no-online-audits example/example
 **Offline mode also changes severities on audits that do run.** Since v1.17.0 `artipacked` downgrades its finding when `actions/checkout` is v6.0.0 or newer, because v6 moved the persisted credential to `$RUNNER_TEMP`. Resolving a SHA pin to a version needs the network, so a SHA-pinned `actions/checkout@<sha>  # v7.0.1` reports **medium** offline (zizmor assumes the pre-v6 worst case) and **low** online (zizmor confirms v7). In a repo that SHA-pins every checkout, that single difference moves every `artipacked` finding between severity buckets. Do not compare a local `--offline` total against a CI total and conclude something regressed — reproduce CI's mode first:
 
 ```bash
-# Reproduce what CI sees, including severity assignment (with a token in your environment, as in CI)
+# Run in your own terminal. Reproduces what CI sees, including severity assignment
+# (needs a GitHub token in that shell, as CI has)
 zizmor --persona=regular .
 ```
 
@@ -406,10 +407,12 @@ Auto-fixable findings carry a `= note: this finding has an auto-fix` line in pla
 
 ```bash
 git status --porcelain | grep -q . && { echo "commit or stash first"; exit 1; }
-zizmor --fix=safe .        # online fixes need a token in your environment
-git --no-pager diff        # review every hunk
-zizmor .                   # re-audit: what remains needs a human
+zizmor --offline --fix=safe .   # what the skill runs: no network, no token used
+git --no-pager diff             # review every hunk
+zizmor --offline .              # re-audit: what remains needs a human
 ```
+
+The online fix (`zizmor --fix=safe .`, which pins `unpinned-uses` to resolved SHAs) needs a GitHub token, so the skill prints it for the user's own terminal and does not run it.
 
 ---
 
@@ -922,7 +925,7 @@ Never suppress without a reason string. A bare ignore is indistinguishable from 
 
 | Mistake | Consequence | Fix |
 |---|---|---|
-| Running offline and calling the repo clean | `impostor-commit`, `known-vulnerable-actions`, `ref-confusion`, `stale-action-refs` never ran | Export `GH_TOKEN` (or `GITHUB_TOKEN`, `ZIZMOR_GITHUB_TOKEN`) in your shell, as CI sets it; zizmor reads it itself |
+| Running offline and calling the repo clean | `impostor-commit`, `known-vulnerable-actions`, `ref-confusion`, `stale-action-refs` never ran | Name the four skipped audits in the report. Print the online command for the user's own terminal, where zizmor reads their token, or rely on the CI run that passes one; the skill never sets or reads a token |
 | Gating on `--format=sarif` exit status | Exit codes 11+ suppressed; job green with high findings | Separate SARIF upload from a non-SARIF gating run |
 | Using `--fix` inside a CI gate | Every finding is fixed, exit code masked, gate always passes | `--fix` locally only; gate re-audits |
 | Omitting `--strict-collection` | Malformed workflows skipped with a warning; "0 findings" means "0 audited" | Add `--strict-collection` to every CI invocation |

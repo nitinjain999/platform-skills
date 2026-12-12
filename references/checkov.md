@@ -225,7 +225,7 @@ All interactive prompts are skipped when the corresponding flag is provided. Thi
 
 | Flag | Effect |
 |---|---|
-| `--yes` | Skip all confirmation prompts (workspace, file write, apply fixes). Does not skip warnings — they are printed but execution continues. |
+| `--yes` | Skip all confirmation prompts (workspace, file write, apply fixes). Does not skip warnings — they are printed but execution continues. Never skips the init, remote-module or `.gitignore` asks. |
 | `--no-precommit` | Skip pre-commit hook detection and generation entirely. |
 | `--keep-plan` | Do not delete `tfplan.binary` / `tfplan.json` after scan. |
 | `--output <format>` | `cli` (default), `json`, `sarif`, `junitxml`, `all`. Skips the output format prompt. |
@@ -257,7 +257,7 @@ When `--yes` is set and the workspace confirmation would have blocked, execution
 
 ### Pre-flight: gitignore output files
 
-Run before any scan (static or plan):
+Before any scan, show these lines; append only after a yes:
 
 ```bash
 for entry in "tfplan.json" "*.tfplan" "tfplan.binary" "checkov-results.sarif" "checkov-results.json" "checkov-results.xml"; do
@@ -270,12 +270,13 @@ done
 ```bash
 checkov -d <root> \
   --framework terraform \
-  --download-external-modules true \
   --compact \
   --quiet \
   $([ -d "custom-checks" ] && echo "--external-checks-dir custom-checks") \
   -o cli -o <format> --output-file-path console,<file>
 ```
+
+If module sources are remote (`git::`, registry, `https://`), ask once: "Remote modules found: fetch them with your git credentials? (y/N)". Only on a yes add `--download-external-modules true`; else scan without them and name the skipped modules.
 
 With `.checkov.yaml` present, flags are read from config automatically — only `-d` and `-o` are needed.
 
@@ -296,6 +297,8 @@ With `.checkov.yaml` present, flags are read from config automatically — only 
 # Use plain terraform init (not --upgrade) — a security scan must not mutate
 # .terraform.lock.hcl or upgrade providers behind the developer's back.
 # Pass --upgrade only when the user explicitly invokes plan --upgrade.
+# If missing, run only after a yes (it fetches providers and modules with the
+# user's credentials); on no, stop: <root> is not initialized.
 if [ ! -d "<root>/.terraform" ]; then
   terraform -chdir=<root> init
 fi
@@ -518,11 +521,12 @@ For repos containing more than Terraform — GitHub Actions workflows, Dockerfil
 ```bash
 checkov -d . \
   --framework terraform,github_actions,dockerfile,kubernetes,helm \
-  --download-external-modules true \
   --compact \
   --quiet \
   -o cli -o json --output-file-path console,checkov-results.json
 ```
+
+Remote modules: ask as in static mode.
 
 **Available frameworks (subset most relevant to platform repos):**
 
@@ -585,7 +589,6 @@ Key checks: `USER root`, missing `HEALTHCHECK`, `ADD` instead of `COPY`, no `--n
 # Run terraform (source) + secrets + github_actions + dockerfile in one pass
 checkov -d . \
   --framework terraform,secrets,github_actions,dockerfile \
-  --download-external-modules true \
   --skip-framework sca_package,sca_image \
   --compact --quiet \
   -o cli -o sarif --output-file-path console,checkov-results.sarif
@@ -848,14 +851,14 @@ Check ID convention: `CKV_<ORG_ABBREVIATION>_<NUMBER>` (e.g. `CKV_MYCO_1`).
 
 | Mistake | Impact | Prevention |
 |---|---|---|
-| Committing `tfplan.json` or `checkov-results.*` | Secrets / resource details leak in git | Command auto-adds all output files to `.gitignore` before scanning |
+| Committing `tfplan.json` or `checkov-results.*` | Secrets / resource details leak in git | Command offers to add all output files to `.gitignore` before scanning |
 | Running plan mode without `jq` | All findings at line 0, useless | Command checks for `jq` first and aborts plan mode with a link to its download page; it installs nothing |
 | Using `--soft-fail` in CI | Gate never blocks merges | Command warns; `--soft-fail` only offered for local explore mode |
 | Baseline-suppressing HIGH/CRITICAL on first run | Silences real findings permanently | Command shows count and prompts review before committing |
 | Wrong Terraform workspace | Plan scans wrong state | Command shows workspace list and prompts confirmation |
 | Missing cloud credentials | Plan fails with cryptic auth error | Command runs `aws sts get-caller-identity` / `az account show` / `gcloud auth list --filter=status:ACTIVE` first; none of them prints a credential |
 | Checkov exit code 2 treated as CLEAN | Tool error silently passes gate | Command checks exit code; exit 2 → ERROR result |
-| Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and runs `terraform init` if absent (pass `--upgrade` explicitly to also upgrade providers) |
+| Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and asks before running `terraform init` if absent (pass `--upgrade` explicitly to also upgrade providers) |
 | Wrong or missing `-var-file` | Plan uses wrong variable values | Command detects `*.tfvars` and prompts selection before planning |
 | `--check HIGH` as a CLI filter without `--bc-api-key` | Silently runs zero checks; scan exits 0 and reports CLEAN | Use check IDs to filter (`--check CKV_AWS_19,CKV_AWS_21`); severity names as filter args require a Prisma Cloud API key. The `severity` field in JSON output works fine without an API key — most built-in checks have it baked in |
 | `--use-enforcement-rules` without Prisma Cloud API key | Silently no-ops — every check passes | Only valid with `--bc-api-key` pointing to a Prisma Cloud tenant; document this clearly in CI config |

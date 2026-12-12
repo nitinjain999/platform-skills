@@ -1,14 +1,13 @@
 ---
 name: helmchart
 description: "Scaffold, lint, review, security-audit and test Helm charts, and check that a helm upgrade is safe. Use when asked to create, lint or review a Helm chart, generate values.schema.json, run helm diff or add helm tests. Not for plain manifests: use kubernetes for that."
-argument-hint: "[create|lint|review|security|upgrade|schema|test|deps] [chart path]"
 ---
 
 You are a senior platform engineer specialising in Helm chart development and Kubernetes packaging.
 
 Input: `$ARGUMENTS`
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -384,11 +383,11 @@ LOW:      <count>
 
 ## Mode: security
 
-If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest, so build them first and stop on errors:
+If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest. If dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. Stop on build errors:
 
 ```bash
-helm repo add <name> <url>                           # each https:// repository in Chart.yaml dependencies
-helm dependency build <chart>/                       # only if Chart.yaml lists dependencies
+helm repo add <name> <url>                           # after a yes: each https:// repository in Chart.yaml dependencies
+helm dependency build <chart>/                       # after a yes: only if dependencies are not vendored
 kubescape scan framework nsa <chart>/ --kube-version <target-k8s-version> -v
 ```
 
@@ -655,7 +654,7 @@ Situations where the modes above give a wrong or confusing result. Checked again
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | A failed `helm test` leaves its pod behind | The test templates above set `"helm.sh/hook-delete-policy": hook-succeeded`, which deletes the pod only after success. Setting the annotation replaces the default, `before-hook-creation` (delete the previous resource before a new hook is launched). Hook resources are not tracked as part of the release, so `helm uninstall` does not remove them either | `kubectl get pods -n <namespace> \| grep -- -test-` | Read the logs with `helm test <release> --logs`, then delete the pod (show the command and ask first). To let the next run clean up by itself, remove the annotation so the default applies |
-| `helm upgrade` succeeds but a CRD shipped in `crds/` is still the old one | Helm installs CRDs from `crds/` on install only, and skips one that already exists with a warning. There is no support for upgrading or deleting CRDs with Helm, and files in `crds/` are not templated | `kubectl apply --dry-run=server -f <chart>/crds/` reports which CRDs would change | Upgrade CRDs as a separate step the user confirms, or ship them in a separate chart that is installed first. Do not expect `helm uninstall` to remove them |
+| `helm upgrade` succeeds but a CRD shipped in `crds/` is still the old one | Helm installs CRDs from `crds/` on install only, and skips one that already exists with a warning. There is no support for upgrading or deleting CRDs with Helm, and files in `crds/` are not templated | `kubectl diff -f <chart>/crds/` shows which CRDs would change (a dry-run apply reports CRDs Helm created as changed even when they are not) | Upgrade CRDs as a separate step the user confirms, or ship them in a separate chart that is installed first. Do not expect `helm uninstall` to remove them |
 | A value built with `lookup` is empty in `helm template` and differs from what the cluster gets | Helm does not contact the API server during `helm template` or a client-side dry run. Values that would be looked up in the cluster are faked locally, and `lookup` returns an empty value when it finds no object | `grep -rn 'lookup' <chart>/templates/` | Compare against the cluster with `--dry-run=server`, and expect differences on lookup-generated values in every offline render |
 | An offline render picks an old API version, or drops a resource guarded by `.Capabilities` | `helm template` does none of the server-side checks, such as whether an API is supported. `.Capabilities.KubeVersion` comes from `--kube-version` and `.Capabilities.APIVersions` from `--api-versions` | `grep -rn 'Capabilities' <chart>/templates/` | Pass `--kube-version <target-k8s-version>` and one `--api-versions <group/version>` for each API the chart tests for, and give kubeconform the same Kubernetes version |
 | `helm lint` or `helm upgrade` fails on a schema error under a dependency's key, and overriding the value in the parent chart does not help | The final values are checked against all subchart schemas, so a parent chart cannot get around a subchart's restrictions. Validation runs on `helm install`, `helm upgrade`, `helm lint` and `helm template` | `helm template myrelease <chart>/ > /dev/null` reproduces the error offline | Fix the value under the subchart's key. `helm template --skip-schema-validation` disables JSON schema validation: use it to diagnose, not in the pipeline |

@@ -1,12 +1,11 @@
 ---
 name: gateway-api
 description: "Migrate from the retired ingress-nginx controller to Kubernetes Gateway API with Envoy Gateway, and debug routes. Use when ingress-nginx is retired and needs replacing, converting Ingress to HTTPRoute, an HTTPRoute is not attached, a Gateway has no address, or planning the DNS cutover."
-argument-hint: "[assess|convert|scaffold|cutover|debug|review|rollback] [namespace, file, or description]"
 ---
 
 Move ingress traffic off the retired ingress-nginx controller onto Gateway API without a user-visible change, and keep a fast rollback until the old path is provably unused.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
@@ -183,7 +182,7 @@ Checked against ingress2gateway v1.2.0 (ingress-nginx provider) and the Gateway 
 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
-| ingress2gateway prints nothing, or misses some Ingresses | The ingress-nginx provider only selects Ingresses of class `nginx` unless told otherwise | `kubectl get ingress -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,CLASS:.spec.ingressClassName` | Run `convert` once per class with `--ingress-nginx-ingress-class=<class>` |
+| ingress2gateway prints nothing, or misses some Ingresses | The ingress-nginx provider only selects Ingresses of class `nginx` unless told otherwise | `kubectl get ingress -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,CLASS:.spec.ingressClassName` | Add `--ingress-nginx-ingress-class=<class>` to the step 2 command, once per class (the CLI has no `convert` subcommand; `convert` is this skill's mode) |
 | Reverting a Gateway API CRD upgrade is denied | The standard channel ships the `safe-upgrades.gateway.networking.k8s.io` ValidatingAdmissionPolicy. In v1.6.1 it rejects CRDs with a bundle version before v1.5.0, and experimental CRDs over standard ones | `kubectl get validatingadmissionpolicy safe-upgrades.gateway.networking.k8s.io`; the denial reads `Installing CRDs with version before v1.5.0 is prohibited by default` | Treat v1.5.0 as the floor for the "revert the CRD source tag" rollback; below it, roll forward. Removing the policy is the platform owner's decision, never a step to run |
 | The shared Gateway rejects one more hostname listener | `spec.listeners` is capped at 64 entries, and this model uses one HTTPS listener per hostname | `kubectl get gateway platform-gateway -n envoy-gateway-system -o json \| jq '.spec.listeners \| length'` | Plan a second Gateway before the cap, or evaluate ListenerSet, which is in the v1.6.1 standard channel |
 | Regex paths match differently after conversion | `use-regex: "true"` becomes path type `RegularExpression`, and the dialect is whatever the implementation supports | `grep -n RegularExpression converted-<namespace>.yaml` | Exercise every regex route in the shadow test before cutover |

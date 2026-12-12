@@ -5,9 +5,7 @@
   "maxFiles": 512,
   "skillFrontmatter": [
     "name",
-    "description",
-    "when_to_use",
-    "argument-hint"
+    "description"
   ],
   "plugins": [
     {

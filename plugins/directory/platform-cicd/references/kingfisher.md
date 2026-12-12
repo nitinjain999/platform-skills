@@ -55,7 +55,7 @@ The guide covers Homebrew, mise, PyPI, Linux packages, Cargo, release binaries, 
 - **Pin a version** (the examples here use `2.13.0`). The scanner's rule catalogue and validators change between releases, so an unpinned install can change what a gate reports without any change on your side.
 - **Prefer a package or a release binary to the guide's install scripts.** Those scripts are fetched from `main`, so the one that runs is whatever that branch holds at the time.
 - **Verify a release binary before you extract or run it**, as the guide's "Verifying Release Artifacts" section shows.
-- **The PyPI package is `kingfisher-bin`**; the command it installs is `kingfisher`. Install it as a tool rather than running it through `uvx`, which downloads and runs it in one step.
+- **The PyPI package is `kingfisher-bin`**; the command it installs is `kingfisher`. Install it as a tool with your Python tool manager (the user does this, following the Kingfisher install docs).
 
 ### Docker
 
@@ -562,9 +562,9 @@ These are the user's steps: `/platform-cicd:kingfisher` prints the commands and 
 echo 'kingfisher scan . --staged --quiet --redact --no-update-check' >> .husky/pre-commit
 ```
 
-Upstream's `scripts/install-husky.sh` writes the same line when run with no options. Don't pass `--auto-install` or `--use-docker`. `--auto-install` writes a hook that pipes `kingfisher-pre-commit-auto.sh` from `main` into `bash` on every commit, so each contributor runs whatever that branch holds. `--use-docker` runs `ghcr.io/mongodb/kingfisher:latest`.
+Upstream's `scripts/install-husky.sh` writes the same line when run with no options. Don't pass `--auto-install` or `--use-docker`. `--auto-install` writes a hook that fetches a script from the upstream `main` branch and executes it on every commit, so each contributor runs whatever that branch holds. `--use-docker` runs the unpinned `latest` image.
 
-**State the caveat when installing any of these:** these hooks run locally and cannot enforce anything on a contributor who commits with `--no-verify` or on a clone that skipped hook install — the CI gate (below) is the actual control; the hook is a fast, friendly first line.
+**State the caveat when installing any of these:** these hooks run locally and cannot enforce anything on a contributor who bypasses local hooks or on a clone that skipped hook install — the CI gate (below) is the actual control; the hook is a fast, friendly first line.
 
 ---
 

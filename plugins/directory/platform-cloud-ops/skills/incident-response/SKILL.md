@@ -1,7 +1,6 @@
 ---
 name: incident-response
 description: "Preview: run a live production incident from first alert to blameless postmortem. Use when production is down, you were just paged, or asked to declare an incident, pick a mitigation, draft a status update or write the postmortem. Not for diagnosing the fault: use debug for that."
-argument-hint: "[start|mitigate|update|close|postmortem] [what is happening, or the timeline file path]"
 ---
 
 Preview in 2.0.0: a first draft, not yet exercised in a live incident. Report problems as issues.
@@ -12,7 +11,7 @@ This skill runs the process. The technical steps belong to `/platform-kubernetes
 
 Input: `$ARGUMENTS`
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 

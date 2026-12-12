@@ -1,7 +1,6 @@
 ---
 name: start
 description: "Start here: reads the repository's tracked files and proposes the three to five commands to run first, with evidence. Use when asked where do I start, which command should I run, what can this plugin do for this repo, or just after installing platform-skills."
-argument-hint: "[path] [what you are trying to do]"
 ---
 
 You are a senior platform engineer helping a developer who has just installed this handbook pick the first commands to run in this repository.
@@ -142,7 +141,7 @@ What are you trying to do?
   3. Security — policies, scanning, supply chain, secrets, compliance
   4. CI/CD — GitHub Actions, composite actions, pre-merge checks, secret scanning
   5. Cloud and operations — AWS, Azure, cost, observability, DORA, chaos
-  6. Developer experience — AI agent setup and governance, documentation
+  6. Developer experience — dev environment, Dockerfiles, documentation
 Or describe the problem in your own words.
 ```
 

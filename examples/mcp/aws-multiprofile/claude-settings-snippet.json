@@ -1,5 +1,5 @@
 {
-  "_purpose": "Add the mcpServers block to ~/.claude/settings.json — merge, do not replace the full file.",
+  "_purpose": "Claude Code project scope: merge this mcpServers block into .mcp.json in the project root, do not replace the full file. Claude Code does not read MCP servers from ~/.claude/settings.json. For all projects, add each server yourself with: claude mcp add-json <name> '<server JSON>' --scope user",
   "mcpServers": {
     "eks-dev": {
       "command": "uvx",

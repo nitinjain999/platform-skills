@@ -103,6 +103,8 @@ The helper fails when deprecated versions are found or the Flux CLI fails. See `
 
 Use when managing Flux via `flux bootstrap`.
 
+Each step below rewrites files, pushes to Git or changes the cluster: show each command, with the current kube context for cluster commands, and run it only after the user says yes.
+
 ### Step 1 — Migrate Git manifests
 
 Run from the root of your local checkout of the GitOps repository:
@@ -114,8 +116,8 @@ flux migrate -f .
 # Review the diff
 git diff
 
-# Commit and push
-git add -A
+# Commit and push only the files flux migrate rewrote (the ones git diff lists)
+git add <each file git diff lists>
 git commit -m "chore: migrate Flux APIs to v2.8+ versions"
 git push
 
@@ -157,7 +159,7 @@ flux check
 
 ## Migration path — Flux Operator-based (3 steps)
 
-Use when managing Flux via `FluxInstance`.
+Use when managing Flux via `FluxInstance`. As in the CLI path, show each command or change and make it only after the user says yes.
 
 ### Step 1 — Upgrade Flux Operator
 
@@ -246,6 +248,6 @@ The step needs the Flux CLI on the runner; see the [install docs](https://fluxcd
 | Symptom | Cause | Fix |
 |---|---|---|
 | `no matches for kind "HelmRelease" in version "helm.toolkit.fluxcd.io/v2beta2"` | YAML not migrated | Run `flux migrate -f .` |
-| Resources stuck after `flux migrate` | Cached schema in kubeconfig | Run `rm -rf ~/.kube/cache` |
+| Resources stuck after `flux migrate` | Stale API discovery cache in `~/.kube/cache` | Ask the user to run `rm -rf ~/.kube/cache/discovery` in their own terminal; kubectl rebuilds it on the next call |
 | `flux check` shows outdated components | Components not upgraded | Regenerate `gotk-components.yaml` (CLI Step 3) or update FluxInstance version |
-| `flux migrate` shows no changes but errors persist | In-cluster resources not migrated | Run `flux migrate` (without `-f .`) to update etcd |
+| `flux migrate` shows no changes but errors persist | In-cluster resources not migrated | Run `flux migrate` (without `-f .`) to update etcd, after the user says yes: it changes the cluster |
