@@ -39,7 +39,9 @@ Derive the action name from the description (kebab-case, under 30 chars). Confir
 > 1. **New dedicated repo** — best for shared/public actions (Marketplace-publishable)
 > 2. **Existing repo** — internal action, placed under `.github/actions/<name>/` or `actions/<name>/`
 
-If **existing repo**: ask for `owner/repo`. Verify it exists with `gh repo view owner/repo`. Then ask:
+If **existing repo**: ask for `owner/repo` and for the path of the user's own checkout of it (`<checkout>`, where PR creation below works). Check that the checkout is that repository: `git -C <checkout> remote get-url origin` names `owner/repo`.
+
+Then ask:
 > Which subdirectory? (default: `.github/actions/<action-name>`)
 
 If the repo exists and is accessible, the action is created on a branch in the user's own checkout; the commit and the push are each asked first (see PR creation).
@@ -49,7 +51,7 @@ If the repo exists and is accessible, the action is created on a branch in the u
 > 1. **SHA pinning** *(recommended — supply chain secure, immutable)*
 > 2. **Semver floating tag** *(e.g. `@v4` — easier to maintain, lower security)*
 
-Resolve SHAs for all external actions used via `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'` if SHA pinning is chosen. Write the action's owner and repository out: `gh api` replaces a literal `{owner}` or `{repo}` with the current repository. This route returns the commit for annotated tags too.
+If SHA pinning is chosen, resolve every external action's tag to its commit SHA with `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`, the action's owner and repository written out. It reads the public repository and needs no GitHub login. A lightweight tag prints one line, the commit. An annotated tag prints a second line ending in `^{}`: pin that SHA, the commit, not the first line's tag object.
 
 **Step 4 — Inputs**
 > What inputs does this action need? For each input, collect:
@@ -375,7 +377,7 @@ Report format:
 
 Fix an existing `action.yml` in place. Apply all CRITICAL and WARNING fixes automatically:
 
-1. **Resolve SHA pins** — for each `uses:` with a mutable tag, call `gh api` to resolve to the current SHA and add the version as a comment
+1. **Resolve SHA pins** — for each `uses:` with a mutable tag, resolve the tag to its current commit SHA as generate mode's Step 3 (pinning strategy) does, and add the version as a comment
 2. **Add `shell: bash`** — to every `run:` step missing it
 3. **Move inputs to `env:` blocks** — replace `${{ inputs.* }}` in `run:` with env variable references
 4. **Add `::add-mask::`** — on every step that reads a secret input
@@ -532,11 +534,7 @@ git tag -f v1
 git push origin v1 --force
 ```
 
-Once the user has pushed, you may check that the release workflow ran (action.yml check and SHA pinning check); this only reads:
-
-```bash
-gh run list --workflow release.yml --limit 5
-```
+Once the user has pushed, ask them whether the release workflow ran and passed (the action.yml check and the SHA pinning check): its latest runs are listed at `https://github.com/<owner>/<repo>/actions/workflows/release.yml`.
 
 ### Step 4 — Submit to Marketplace
 
@@ -581,11 +579,11 @@ Full documentation: `references/composite-actions.md`
 For a security audit of the generated `action.yml` and its test/release workflows — template injection in `run:` steps, unpinned `uses:`, credential persistence, over-broad `permissions:` — run `zizmor --strict-collection .` or use `/platform-cicd:zizmor`. Default collection already picks up `action.yml` alongside the workflows, so no `--collect=` flag is needed; `--collect=all` only adds paths your `.gitignore` excludes, at a real speed cost. Note that composite-action findings cannot be suppressed from `.github/zizmor.yml`; only inline `# zizmor: ignore[rule]` comments work there.
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, secrets flow
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, EKS/AKS/GKE OIDC
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, PR comment
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, annotations
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/pr-comment/` — `github-script`, token scoping
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/github-actions/composite-actions/setup-env/` — multi-runtime (Node/Python/Go), tutorial baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, secrets flow
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, EKS/AKS/GKE OIDC
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, PR comment
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, annotations
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/pr-comment/` — `github-script`, token scoping
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/github-actions/composite-actions/setup-env/` — multi-runtime (Node/Python/Go), tutorial baseline

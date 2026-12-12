@@ -121,7 +121,7 @@ When the input is a directory or glob:
 ### `--changed-only` diff base resolution
 
 1. If `--changed-only=<ref>` is given, use `<ref>` directly as the base.
-2. If `--changed-only` is given with no value, detect the repo's default branch — `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, falling back to `git symbolic-ref refs/remotes/origin/HEAD` if `gh` is unavailable or unauthenticated — and use `origin/<default-branch>`.
+2. If `--changed-only` is given with no value, detect the repo's default branch from the local checkout — `git symbolic-ref refs/remotes/origin/HEAD` prints `refs/remotes/origin/<default-branch>` — and use `origin/<default-branch>`. If that ref is not set (a checkout made without `git clone` can lack it), ask the user for the default branch name.
 3. Run `git diff --name-only <base-ref>...HEAD` to get the changed-file list. Intersect it with the files Step 3 item 1 would otherwise discover, and proceed with only that intersection.
 4. If not inside a git repository, or the base ref doesn't resolve, fall back to full folder-mode discovery and print a one-line note that `--changed-only` was ignored and why.
 
