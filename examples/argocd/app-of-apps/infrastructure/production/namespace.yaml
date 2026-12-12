@@ -1,4 +1,8 @@
-# Created in wave 0, before the workloads child (wave 1) deploys into it.
+# Synced by the wave 0 child. The waves order the child Applications, but the parent
+# waits for this child to become healthy before starting wave 1 only if Argo CD has the
+# argoproj.io/Application health check (resource.customizations.health.argoproj.io_Application
+# in argocd-cm; it was removed in Argo CD 1.8, see references/argocd.md). Without it,
+# the workloads child (wave 1) can sync before this Namespace exists.
 apiVersion: v1
 kind: Namespace
 metadata:

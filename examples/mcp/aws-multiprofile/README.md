@@ -13,8 +13,6 @@ Working examples for managing AWS MCP servers across multiple accounts in VS Cod
 | `vscode-workspace-input-mcp.json` | `.vscode/mcp.json` — interactive profile picker via VS Code inputs |
 | `vscode-mcp.json.template` | Commit this to git — placeholders, not real profile names |
 | `claude-settings-snippet.json` | Claude Code project scope: merge into `.mcp.json` in the project root under `mcpServers`. For all projects, run `claude mcp add-json <name> '<server JSON>' --scope user` per server. Claude Code does not read MCP servers from `~/.claude/settings.json` |
-
-VS Code `mcp.json` files use the top-level `servers` key; Claude Code's `.mcp.json` uses `mcpServers`.
 | `aws-config-credential-process.ini` | Add to `~/.aws/config` — structural fix for stale credentials |
 | `.gitignore.snippet` | Add to your `.gitignore` |
 | `starter-kits/eks-debug.json` | eks + cloudwatch, version-pinned |
@@ -22,6 +20,8 @@ VS Code `mcp.json` files use the top-level `servers` key; Claude Code's `.mcp.js
 | `starter-kits/knowledge.json` | docs + bedrock-kb |
 | `starter-kits/deploy.json` | aws-api + serverless |
 | `starter-kits/cost.json` | billing (cost-management) |
+
+VS Code `mcp.json` files use the top-level `servers` key; Claude Code's `.mcp.json` uses `mcpServers`.
 
 ## Quickstart
 

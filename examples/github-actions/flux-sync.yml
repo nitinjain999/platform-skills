@@ -111,7 +111,7 @@ jobs:
 
       - name: Run Conftest policy checks
         run: |
-          docker run --rm -v "$(pwd):/project" openpolicyagent/conftest test \
+          docker run --rm -v "$(pwd):/project" openpolicyagent/conftest:v0.71.1@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0 test \
             --policy policy/ \
             infrastructure/production \
             apps/production || true
