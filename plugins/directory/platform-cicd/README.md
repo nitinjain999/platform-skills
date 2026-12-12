@@ -1,6 +1,6 @@
 # Platform CI/CD
 
-CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage, pre-merge preflight checks and Kingfisher secret scanning. Every answer includes blast radius, validation steps and a rollback plan.
+CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage and pre-merge preflight checks. Every answer includes blast radius, validation steps and a rollback plan.
 
 This is one of six plugins that split the platform-skills handbook by domain for the Claude plugin directory.
 
@@ -18,7 +18,7 @@ The plugin is skills and the reference guides they read. It ships no hooks, no M
 - **No script is shipped, downloaded or run.** Where the full plugin runs a bundled script, this plugin gives the plain commands instead. Where a step needs an example file this plugin does not carry, the agent writes it into your repository from the skill and its guide, shows it to you before saving it, and links the published example for you to compare.
 - **Tools are installed by you.** Where a workflow needs a tool, the skill checks for it and links to that tool's own install instructions.
 - **Some steps name a command of the full plugin.** A command whose prefix is `platform-skills`, not this plugin's name, belongs to a skill only the full plugin carries. Without the full plugin, skip that step. Those skills are:
-  `ai-governance`, `aws-profile`, `mcp`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
+  `ai-governance`, `aws-profile`, `datadog`, `dynatrace`, `kingfisher`, `mcp`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
 - **Pull request comments are posted only when you run the workflow**, with `gh`, as the account you are signed in with.
 
 ## Configuration
@@ -32,7 +32,6 @@ Each skill keeps only `name` and `description` in its frontmatter here, so no ar
 - `/platform-cicd:composite-actions`: Generate, review, harden, test and publish composite GitHub Actions.
 - `/platform-cicd:github-actions`: Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions.
 - `/platform-cicd:gitlab-ci`: Preview: write, review, secure and debug GitLab CI/CD pipelines in .gitlab-ci.yml.
-- `/platform-cicd:kingfisher`: Find leaked secrets with Kingfisher, show which are still live and guide revoking them.
 - `/platform-cicd:preflight`: Production-readiness check of a folder, repository or file before merge or deploy.
 - `/platform-cicd:triage`: Triage review comments on a pull request: classify each, fix the valid ones, reply and resolve.
 - `/platform-cicd:zizmor`: Audit GitHub Actions workflows for security findings with zizmor, then fix, triage or gate them in CI.
@@ -42,7 +41,7 @@ Each skill keeps only `name` and `description` in its frontmatter here, so no ar
 - **Platform Kubernetes** (`platform-kubernetes`): backup-dr, cert-manager, cluster-upgrade, debug, gateway-api, helmchart, karpenter, keda, kubernetes, linkerd, linux, openshift
 - **Platform GitOps** (`platform-gitops`): argocd, commit, fluxcd, gitops, progressive-delivery, renovate, terraform
 - **Platform Security** (`platform-security`): checkov, compliance, kubescape, kubescape-operator, kyverno, opa, pr-review, runtime-security, secrets, supply-chain, trivy
-- **Platform Cloud and Operations** (`platform-cloud-ops`): aws, azure, chaos, datadog, dora, dynatrace, finops, gcp, incident-response, observability
+- **Platform Cloud and Operations** (`platform-cloud-ops`): aws, azure, chaos, dora, finops, gcp, incident-response, observability
 - **Platform Developer Experience** (`platform-devex`): awesome-docs, dev-setup, dockerfile, document, product, start
 
 The full handbook as one plugin, with its scripts, examples and the cross-domain router skill, installs from the project's own marketplace. See the source repository for instructions.

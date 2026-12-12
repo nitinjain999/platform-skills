@@ -11,7 +11,9 @@ Nothing. The plugins are instructions that your AI agent reads: skills, referenc
 ## What runs on your machine
 
 - **The six directory plugins** hold Markdown only. They ship no scripts and no hooks.
-- **`platform-skills`** also ships examples and a few scripts. A script runs only as a step of a skill, on your machine, and none of them sends data anywhere.
+- **`platform-skills`** also ships examples and a few scripts. A script runs only as a step of a skill, on your machine, and none of them sends anything to this project. Some reach your own services when a step needs it, after you say yes:
+  - the PR triage helper reads review comments and posts your replies to your pull request through `gh`;
+  - with `--upload-sarif`, the Trivy image scan and the Checkov plan scan upload their results to your repository's code scanning through `gh`.
 - **`platform-guardrails`** adds hooks that run on your machine. In a project that commits `.ai-governance.yaml`, one checks each tool call against that policy. The other keeps a learnings log in `~/.claude/.learnings` or in the project's `.learnings` folder. Both stay local.
 
 ## Commands that reach your own services

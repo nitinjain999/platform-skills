@@ -9,6 +9,9 @@
   },
   "homepage": "https://github.com/nitinjain999/platform-skills",
   "repository": "https://github.com/nitinjain999/platform-skills",
+  "documentationUrl": "https://nitinjain999.github.io/platform-skills/",
+  "supportUrl": "https://github.com/nitinjain999/platform-skills/issues",
+  "privacyPolicyUrl": "https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md",
   "license": "Apache-2.0",
   "keywords": ["hooks", "governance", "self-improve", "guardrails"]
 }

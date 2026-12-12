@@ -21,7 +21,7 @@ Use Datadog's own listing in the Claude directory: the **Datadog** connector, or
 
 ### Connect by hand
 
-For GitHub Copilot, Cursor or Codex, or a Claude Code setup that does not use the directory, add the server yourself. Adding the server changes your MCP configuration, so run this yourself in your own terminal; the skill does not run it. Datadog's [Set Up the Datadog MCP Server](https://docs.datadoghq.com/mcp_server/setup/) page is the source for the command and for each site's endpoint:
+To add the server yourself, for example in a Claude Code setup that does not use the directory, use the commands below. They configure Claude Code only. GitHub Copilot, Cursor and Codex each keep their own MCP configuration: add the same server URL there, following that tool's MCP documentation. Adding the server changes your MCP configuration, so run this yourself in your own terminal; the skill does not run it. Datadog's [Set Up the Datadog MCP Server](https://docs.datadoghq.com/mcp_server/setup/) page is the source for the command and for each site's endpoint:
 
 ```bash
 # EU1 site (datadoghq.eu)

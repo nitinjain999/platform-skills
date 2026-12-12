@@ -137,8 +137,6 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the
 
 Questions go to [GitHub Discussions](https://github.com/nitinjain999/platform-skills/discussions), bugs and gaps to [GitHub Issues](https://github.com/nitinjain999/platform-skills/issues).
 
-When a step in a skill turns out wrong or out of date, the skill says so and offers to report it: it drafts an issue for this repository with your project's names, paths and secrets left out, shows it to you, tells you it is public and posted from your GitHub account, and files it only if you agree.
-
 Contributors ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->

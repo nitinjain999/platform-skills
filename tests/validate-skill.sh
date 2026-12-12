@@ -324,11 +324,12 @@ for skill_file in skills/*/SKILL.md; do
       fi
       ;;
   esac
-  if grep -q '^If a step in this skill proves wrong or out of date' "$skill_file" \
-    && grep -q 'only after the user says yes' "$skill_file"; then
-    pass "$skill_file offers to report a wrong step, and asks first"
+  # The directory refuses a plugin that posts data to a fixed outside place,
+  # such as an issue on this repository from the user's GitHub account.
+  if grep -qE 'gh issue create|offer once to report it' "$skill_file"; then
+    fail "$skill_file offers to post an issue to this repository; remove it (the directory refuses a plugin that sends data to a fixed outside place)"
   else
-    fail "$skill_file has no 'If a step in this skill proves wrong or out of date' paragraph (copy it from another skill)"
+    pass "$skill_file posts nothing to this repository"
   fi
 done
 if [ "$desc_total" -le "$DESC_TOTAL_MAX" ]; then

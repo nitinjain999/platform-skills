@@ -2,7 +2,7 @@
   "name": "platform-cloud-ops",
   "displayName": "Platform Cloud and Operations",
   "version": "2.0.2",
-  "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
+  "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), FinOps (Infracost, cost tags, OpenCost), observability, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",
     "email": "5239798+nitinjain999@users.noreply.github.com",
@@ -24,8 +24,6 @@
     "observability",
     "prometheus",
     "opentelemetry",
-    "datadog",
-    "dynatrace",
     "dora-metrics",
     "chaos-engineering",
     "incident-response",

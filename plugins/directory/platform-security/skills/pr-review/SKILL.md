@@ -9,8 +9,6 @@ Input: `$ARGUMENTS` — one of the modes below, optionally followed by a PR numb
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 > **AI-authorship policy is a separate, narrower dimension:** for a merge-time check specifically gating protected-path edits regardless of who/what authored them, use `/platform-skills:ai-governance` (a command of the full platform-skills plugin; skip this step if that plugin is not installed). This command's six dimensions don't cover it.
 
 If no PR number or diff is provided, ask the user to paste the diff or provide `gh pr diff <number>` output before proceeding.
@@ -43,7 +41,7 @@ Then proceed into the selected mode.
 
 Identify changes in the diff that will increase or decrease cloud spend.
 
-When the repository runs Infracost (or the user can run it), prefer its number over an estimate: `infracost diff --path=. --compare-to=<base.json>` gives the monthly delta per resource. Missing cost tags are a cost finding too: a resource without `owner` / `cost-center` cannot be attributed. For setting up Infracost, OpenCost or tag enforcement, hand off to `/platform-cloud-ops:finops`.
+When the repository runs Infracost in CI, prefer the monthly delta per resource in its pull request comment over an estimate. Missing cost tags are a cost finding too: a resource without `owner` / `cost-center` cannot be attributed. For setting up Infracost, OpenCost or tag enforcement, hand off to `/platform-cloud-ops:finops`.
 
 ### What to check
 

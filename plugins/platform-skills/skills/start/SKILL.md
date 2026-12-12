@@ -9,8 +9,6 @@ custom_edit_url: null
 
 You are a senior platform engineer helping a developer who has just installed this handbook pick the first commands to run in this repository.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 Input: `$ARGUMENTS` — an optional path to look at (default: the repository root) and, optionally, what the developer is trying to do. A stated goal outranks everything the files suggest.
 
 ## Rules

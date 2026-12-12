@@ -7,8 +7,6 @@ Scan for vulnerabilities, secrets, and license violations — from local dev to 
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 Read `references/trivy.md` before responding. It contains all mode logic, bootstrap steps, severity gating, output formats, `.trivyignore` patterns, and the Trivy Operator install via Flux HelmRelease.
 
 ## Ownership boundary (enforced at the menu)
@@ -20,7 +18,7 @@ Read `references/trivy.md` before responding. It contains all mode logic, bootst
 | "How do I sign my image / generate an SBOM?" | `/platform-security:supply-chain` |
 | "Is this image safe to ship?" | **this command** |
 | "Are there secrets in this repo?" (fast, offline pattern match) | **this command** |
-| "Is that secret still live? What can it reach? Revoke it." | `/platform-cicd:kingfisher` |
+| "Is that secret still live? What can it reach? Revoke it." | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) |
 | "What CVEs are running in my cluster?" | **this command** (`k8s` / Operator) |
 | "Which of those CVEs are in packages that actually load?" (cluster runs Kubescape) | `/platform-security:kubescape-operator vulns` — run one CVE operator per cluster, not both |
 | "Does this manifest / cluster meet NSA, MITRE, CIS or SOC2?" | `/platform-security:kubescape` |
@@ -261,4 +259,4 @@ Situations where the normal path gives a wrong or confusing result. Commands for
 - `/platform-security:kyverno` — Kubernetes admission policy; `kyverno apply` for manifest posture scanning
 - `/platform-security:supply-chain` — image signing (Cosign), SBOM generation and attestation (Syft), SLSA provenance
 - `/platform-security:runtime-security` — Falco syscall-level threat detection (complements CVE scanning)
-- `/platform-cicd:kingfisher` — live validation, blast-radius mapping, and revocation for anything this command's `secrets` mode flags as a pattern match; also covers platform-wide scanning (GitHub org, S3, Slack, Jira) this command does not
+- `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) — live validation, blast-radius mapping, and revocation for anything this command's `secrets` mode flags as a pattern match; also covers platform-wide scanning (GitHub org, S3, Slack, Jira) this command does not

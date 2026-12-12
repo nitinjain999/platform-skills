@@ -161,7 +161,7 @@ docker build --secret id=npm_token,env=YOUR_ENV_VAR_NAME .
 
 Secret contents are not part of the build cache: changing a secret does not rerun the step. Git over SSH uses `RUN --mount=type=ssh` with `docker buildx build --ssh default .`.
 
-**Blast radius of getting it wrong:** every registry and every machine that pulled the image holds the secret. Rebuilding does not remove it from tags already pushed. **Rollback:** rotate the credential, rebuild, and have the registry owner delete the affected tags. Finding and revoking leaked credentials: `/platform-cicd:kingfisher`.
+**Blast radius of getting it wrong:** every registry and every machine that pulled the image holds the secret. Rebuilding does not remove it from tags already pushed. **Rollback:** rotate the credential, rebuild, and have the registry owner delete the affected tags. Finding and revoking leaked credentials: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed).
 
 ## The build context and .dockerignore
 

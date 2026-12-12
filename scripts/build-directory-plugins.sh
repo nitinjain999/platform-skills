@@ -147,6 +147,12 @@ $text =~ s{Where the scripts come from}{Where the example files come from}g;
 push @errors, "still has the full plugin's \$PLATFORM_SKILLS_HOME setup text (reword it to match the rewrite in build-directory-plugins.sh)"
   if $text =~ /Set it once, before the first such step|\$\{CLAUDE_PLUGIN_ROOT\}\/examples/;
 
+# The directory sends a plugin that posts data to a fixed outside place, such
+# as an issue on this repository from the user's GitHub account, to a person
+# for approval. Nothing in this edition may offer that.
+push @errors, "offers to post an issue to this repository; remove it from the source"
+  if $text =~ /gh issue create|offer once to report it/;
+
 # Frontmatter: an allowlist for a skill, none for a reference.
 if ($text =~ /\A---\n(.*?\n)---\n/s) {
   my $front = $1;
