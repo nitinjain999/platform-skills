@@ -68,7 +68,7 @@ When a composite action lives in a private repo (not the same repo as the caller
 ```yaml
 # Caller workflow in the same repo as the action
 steps:
-  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: ./.github/actions/my-action    # relative path — resolves to the checked-out repo
 ```
 
@@ -94,7 +94,7 @@ jobs:
           permission-contents: read   # without it the token gets every permission the installation has
 
       # 2. Check out the actions repo so the runner can find action.yml
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: org/actions
           ref: v1
@@ -116,7 +116,7 @@ jobs:
 ### Pattern 3 — personal access token (avoid in production)
 
 ```yaml
-- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   with:
     repository: org/actions
     token: ${{ secrets.ORG_ACTIONS_PAT }}   # fine-grained PAT, Contents:Read
@@ -300,7 +300,7 @@ runs:
   steps:
     - name: Restore npm cache
       id: cache
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: ~/.npm
         key: ${{ runner.os }}-node-${{ inputs.node_version }}-${{ hashFiles('**/package-lock.json') }}
@@ -664,7 +664,7 @@ az role assignment create \
 
 ```yaml
 - name: Authenticate to GCP
-  uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed  # v2.1.13
+  uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3
   with:
     workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/github
     service_account: YOUR_DEPLOYER_SA_EMAIL
@@ -676,7 +676,7 @@ az role assignment create \
 
 ```yaml
 - name: Get GKE credentials
-  uses: google-github-actions/get-gke-credentials@64bc7249bbcf78056bb92f14d3cedc2da193946c  # v2.3.5
+  uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395  # v3
   with:
     cluster_name: my-cluster
     location: us-central1
@@ -816,7 +816,7 @@ outputs:
 - uses: actions/checkout@v4
 
 # ✅ SHA — immutable, tied to the exact code reviewed; add version as comment
-- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 ```
 
 Use [pinact](https://github.com/suzuki-shunsuke/pinact) to resolve and update SHAs automatically.
@@ -1100,7 +1100,7 @@ Add `id:` to every step whose result is referenced by a later step or exposed as
 # Always run — e.g., upload logs, write summary
 - name: Upload logs
   if: always()
-  uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+  uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
   with:
     name: build-logs-${{ github.run_id }}
     path: '*.log'
@@ -1369,7 +1369,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Run action with default inputs
         id: result
@@ -1388,7 +1388,7 @@ jobs:
       matrix:
         node_version: ['18.x', '20.x', '22.x']
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: ./actions/setup-env
         with:
           node_version: ${{ matrix.node_version }}
@@ -1668,7 +1668,7 @@ runs:
   using: 'composite'
   steps:
     - name: Configure AWS
-      uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
+      uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
       with:
         role-to-assume: ${{ inputs.role_arn }}
         aws-region: ${{ inputs.aws_region }}
@@ -1831,7 +1831,7 @@ Error: Can't find 'action.yml', 'action.yaml', or 'Dockerfile'
 
 ```yaml
 steps:
-  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: ./.github/actions/my-action   # matches the directory where action.yml lives
 ```
 
