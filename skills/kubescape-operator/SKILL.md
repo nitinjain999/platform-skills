@@ -151,7 +151,7 @@ Build it from `kubectl get workloadconfigurationscansummaries -A`, `vulnerabilit
 5. If runtime capabilities are on, ask before restarting workloads once, so profiles reach `complete`.
 6. Print the status card, the blast radius (privileged DaemonSet per node, fail-open admission webhook, kubevuln memory) and the rollback (`flux suspend`, `git revert`).
 
-Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (`helm show values … | yq '.kubescape.image.tag'`). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
+Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (`helm show values kubescape/kubescape-operator --version <new version> | yq '.kubescape.image.tag'`). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
 
 ## Mode: vulns
 
@@ -205,7 +205,7 @@ Classify, then follow the matching troubleshooting entry in the reference:
 | HelmRelease gone / InstallFailed | `kubectl -n kubescape get hr kubescape -o jsonpath='{.status.conditions}'` | node-agent not Ready → Flux uninstall remediation |
 | APIService unavailable | `kubectl get apiservice v1beta1.spdx.softwarecomposition.kubescape.io` | storage starting or out of memory |
 | Profiles stay `partial` | `kubectl get containerprofiles -n <ns>` annotations | pods older than node-agent → restart |
-| No metrics | port-forward the exporter, `curl /metrics` | ServiceMonitor selection, or scans failing |
+| No metrics | `kubectl -n kubescape port-forward svc/prometheus-exporter 18080:8080`, then open `localhost:18080/metrics` | ServiceMonitor selection, or scans failing |
 
 Use the systematic order: evidence first, one hypothesis, smallest test, then the fix with verification and rollback.
 

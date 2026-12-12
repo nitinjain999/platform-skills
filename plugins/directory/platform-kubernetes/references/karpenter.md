@@ -812,10 +812,10 @@ When you upgrade the EKS control plane, worker nodes must be rotated to the new 
     (no manual action needed, but watch disruption budgets)
 
 3b. If using pinned AMI ID:
-    Find the new EKS-optimised AMI for the new version:
-    aws ssm get-parameter \
-      --name /aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/image_id \
-      --query Parameter.Value --output text
+    Find the new EKS-optimised AMI for the new version. AWS publishes its ID in this
+    public SSM parameter (an AWS-owned value, not a secret, nothing to decrypt):
+      /aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/image_id
+    The read command is on https://docs.aws.amazon.com/eks/latest/userguide/retrieve-ami-id.html
     Update EC2NodeClass amiSelectorTerms[].id → commit/merge → Karpenter drifts nodes
 
 4. Monitor replacement progress

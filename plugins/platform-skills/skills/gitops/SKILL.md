@@ -136,8 +136,10 @@ kubectl get helmrelease <name> -n <namespace> \
 #   kustomize.toolkit.fluxcd.io/name  → parent Kustomization
 #   resourceset.fluxcd.io/name        → parent ResourceSet
 
-# Step 3: Check valuesFrom ConfigMaps / Secrets
-kubectl get configmap,secret -n <namespace>
+# Step 3: Check valuesFrom ConfigMaps / Secrets (names and keys, never values)
+kubectl get helmrelease <name> -n <namespace> -o jsonpath='{.spec.valuesFrom}' | jq
+kubectl get configmap -n <namespace>
+kubectl describe secret <secret-name> -n <namespace>   # key names and sizes only
 
 # Step 4: Check chart source
 flux get sources oci -A
@@ -178,9 +180,9 @@ kubectl get all -A -l kustomize.toolkit.fluxcd.io/name=<name>
 kubectl get kustomization -A \
   -o jsonpath='{range .items[*]}{.metadata.name}{" dependsOn: "}{.spec.dependsOn}{"\n"}{end}'
 
-# Step 4: Check substituteFrom references
-kubectl get configmap,secret -n flux-system \
-  -l reconcile.fluxcd.io/watch=Enabled
+# Step 4: Check substituteFrom references (names and keys, never values)
+kubectl get configmap -n flux-system -l reconcile.fluxcd.io/watch=Enabled
+kubectl describe secret -n flux-system -l reconcile.fluxcd.io/watch=Enabled
 
 # Step 5: Check source
 flux get sources git -A

@@ -27,6 +27,10 @@ Dependency updates that were waiting in Renovate pull requests, and Renovate now
 - **No more digest warnings for the Dockerfile guide.** Its `golang`, `node` and `python` lines are `YOUR_*` placeholders, so Renovate no longer looks them up. Its `alpine` pins still get updates.
 - **The SLSA generator stays on its tag.** `slsa-framework/slsa-github-generator` must be called by tag, not by commit SHA, or its provenance check fails. The example is back on `@v2.1.0` with a comment, and Renovate no longer pins it to a digest.
 - **The directory plugins pass the directory's checks.** The `debug` skill no longer has text that reads as inline shell (an exclamation mark before a backtick), and the `commit` skill and four guides spell the exclamation mark out. A folder variable followed by a backtick ends in `/`. The Renovate guide uses `YOUR_TF_REGISTRY_TOKEN` set in CI secrets. The `awesome-docs` skill's MIME check no longer names a file the plugin ships.
+- **Fewer directory warnings.** Examples that read like a credential leaving the machine, or like downloading and running code, are rewritten without losing the step:
+  - Secret checks show key names only (`kubectl describe secret`), never values. Variables such as `KEY`, `$PWD` and a computed `--source` become named variables or `YOUR_*` placeholders, and the AWS MCP template uses `YOUR_AWS_PROFILE` and `YOUR_AWS_REGION`.
+  - The `openssl s_client` checks save the served certificate to a file before reading it. The OpenShift connectivity check uses `oc rsh` in a running pod instead of starting a pod from an image. The mise activation table links the exact line in the mise docs instead of showing `eval`.
+  - The Karpenter guide names the public EKS AMI parameter and links AWS's command for reading it. The Flux migration guide refreshes kubectl's discovery cache with `kubectl api-resources` instead of deleting it.
 - **The Renovate Gate starts again on Renovate pull requests.** Its compiled lock file matches the workflow source on `main`, and the eight issues that reported a stale lock are closed.
 
 ## [2.0.0] - 2026-12-12

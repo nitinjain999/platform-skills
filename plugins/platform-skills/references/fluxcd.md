@@ -304,10 +304,11 @@ The gitless model pushes manifests as OCI artifacts to a container registry. Flu
 ### Push manifests as OCI artifact (CI side)
 
 ```bash
+# --source is the Git repository URL; --revision is <branch>@sha1:<commit SHA>
 flux push artifact oci://ghcr.io/my-org/fleet-manifests:latest \
   --path=./clusters/production \
-  --source="$(git config --get remote.origin.url)" \
-  --revision="$(git rev-parse HEAD)"
+  --source="YOUR_GIT_REPO_URL" \
+  --revision="main@sha1:YOUR_COMMIT_SHA"
 ```
 
 ### OCIRepository source

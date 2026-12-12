@@ -211,7 +211,7 @@ kubectl describe secretstore -n app-team my-secret-store
 |---|---|---|
 | `SecretSyncError: unauthorized` / `AccessDenied` | Identity missing the required permission | Check provider access policy; verify IRSA/Workload Identity annotation |
 | `SecretSyncError: not found` | Secret path wrong or deleted in provider | Verify `remoteRef.key` matches the exact name in the backend |
-| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync: `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) --overwrite -n app-team` |
+| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync: `kubectl annotate externalsecret database-credentials force-sync=YOUR_TIMESTAMP --overwrite -n app-team` (any value that differs from the last one) |
 | `SecretStore` shows `NotReady` | Provider unreachable or auth misconfigured | Check network connectivity to the provider; re-validate identity setup |
 | Pod can't read the Secret | Pod references wrong Secret name or key | Verify `envFrom`/`secretKeyRef` in pod spec matches `target.name` and `secretKey` |
 
@@ -387,8 +387,9 @@ az keyvault secret set \
 kubectl get secret database-credentials -n app-team \
   -o jsonpath='{.metadata.annotations.reconcile\.external-secrets\.io/data-hash}{"\n"}'
 
+# YOUR_TIMESTAMP: any value that differs from the last one, such as the current Unix time
 kubectl annotate externalsecret database-credentials \
-  force-sync=$(date +%s) --overwrite \
+  force-sync=YOUR_TIMESTAMP --overwrite \
   -n app-team
 ```
 
@@ -429,7 +430,7 @@ kubectl exec -n app-team deploy/<name> -- \
   sh -c 'wget -qO- http://localhost:8080/healthz || curl -sf http://localhost:8080/healthz'
 # For a database: test the connection, not the credential value
 kubectl exec -n app-team deploy/<name> -- \
-  sh -c 'pg_isready -h $DB_HOST -p $DB_PORT' 2>/dev/null || echo "adjust command for your backend"
+  pg_isready -h YOUR_DB_HOST -p 5432 2>/dev/null || echo "adjust command for your backend"
 ```
 
 ---

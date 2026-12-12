@@ -100,9 +100,10 @@ Steps:
 4. Verify on what users see, not only on `Ready=True`: the certificate the endpoint serves.
 
    ```bash
-   # Read-only: names, issuer and dates of the certificate the endpoint serves
-   openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null \
-     | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+   # Read-only: save what the endpoint serves to a local file, then read the
+   # certificate's names, issuer and dates from that file
+   openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null > served-cert.txt
+   openssl x509 -in served-cert.txt -noout -subject -issuer -dates -ext subjectAltName
    ```
 
 → **Next:** routing, listener and HTTPRoute faults go to `/platform-kubernetes:gateway-api`; DNS resolution and reachability checks to `/platform-kubernetes:linux`; anything outside certificates to `/platform-kubernetes:debug`.

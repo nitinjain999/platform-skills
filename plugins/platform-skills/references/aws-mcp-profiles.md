@@ -203,7 +203,7 @@ If step 1 fails, fix the source profile before debugging the target.
 ### Static profile (warn and migrate)
 ```
 ⚠ Static access keys are long-lived and do not expire cleanly.
-  Rotate to SSO: configure IAM Identity Center and update ~/.aws/config.
+  Rotate to SSO: configure IAM Identity Center and update the profile in your AWS config file.
   A configured session duration does not expire a long-lived access key.
 ```
 
@@ -241,7 +241,7 @@ The identity check is documented in [GetCallerIdentity](https://docs.aws.amazon.
 
 `credential_process` is the structural fix for stale credentials. Instead of the SDK reading credentials from a static file, it delegates to an external binary — invoked when credentials are needed or have expired, then cached in-memory until the next refresh boundary.
 
-**Configure in `~/.aws/config`:**
+**Configure in your AWS config file** (the shared `config` file, not `credentials`; the [AWS SDKs and Tools guide](https://docs.aws.amazon.com/sdkref/latest/guide/file-location.html) gives its location). The user edits it; the agent does not open it:
 
 **Option A — SSO via Granted (recommended if you use Granted):**
 ```ini
@@ -379,29 +379,29 @@ These are separate patterns — not interchangeable.
 
 ## 10. Team Sharing Pattern
 
-Never commit `mcp.json` with real profile names to git — profile names leak account structure. Use a template: commit `.vscode/mcp.json.template` with `${AWS_PROFILE}` and `${AWS_REGION}` placeholders in each server's `env` block, and keep the filled `.vscode/mcp.json` out of git.
+Never commit `mcp.json` with real profile names to git — profile names leak account structure. Use a template: commit `.vscode/mcp.json.template` with `YOUR_AWS_PROFILE` and `YOUR_AWS_REGION` placeholders in each server's `env` block, and keep the filled `.vscode/mcp.json` out of git.
 
 [//]: # (full-plugin-only)
 
 **`.vscode/mcp.json.template`** (commit this):
 ```json
 {
-  "_setup": "Copy to .vscode/mcp.json and replace AWS_PROFILE and AWS_REGION placeholders",
+  "_setup": "Copy to .vscode/mcp.json and replace the YOUR_AWS_PROFILE and YOUR_AWS_REGION placeholders",
   "servers": {
     "eks": {
       "command": "uvx",
-      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "${AWS_REGION}"],
+      "args": ["awslabs.eks-mcp-server==0.1.31", "--region", "YOUR_AWS_REGION"],
       "env": {
-        "AWS_PROFILE": "${AWS_PROFILE}",
-        "AWS_REGION": "${AWS_REGION}"
+        "AWS_PROFILE": "YOUR_AWS_PROFILE",
+        "AWS_REGION": "YOUR_AWS_REGION"
       }
     },
     "cloudwatch": {
       "command": "uvx",
       "args": ["awslabs.cloudwatch-mcp-server==0.2.1"],
       "env": {
-        "AWS_PROFILE": "${AWS_PROFILE}",
-        "AWS_REGION": "${AWS_REGION}"
+        "AWS_PROFILE": "YOUR_AWS_PROFILE",
+        "AWS_REGION": "YOUR_AWS_REGION"
       }
     }
   }
