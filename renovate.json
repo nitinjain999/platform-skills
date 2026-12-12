@@ -207,6 +207,8 @@
     "examples/triage/**",
     "examples/demo/**/bad.*",
     "assets/*.template.*",
-    "plugins/platform-skills/**"
+    "plugins/platform-skills/**",
+    "plugins/directory/**",
+    "references/dockerfile.md"
   ]
 }
