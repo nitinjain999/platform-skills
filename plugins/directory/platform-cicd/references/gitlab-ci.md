@@ -242,7 +242,7 @@ The `namespace_id` and `project_id` condition keys exist only for the `gitlab.co
 | Visibility **Masked and hidden** | Also cannot be revealed in the settings page again | Only when creating the variable (GitLab 17.6; instance variables 19.0) |
 | File type | The job gets a path to a file holding the value | Keeps the value out of a listing of the job's environment |
 
-GitLab states that masking is not a guaranteed way to stop malicious users reading a value. Where to keep secrets and how to rotate them: `/platform-security:secrets`. A value that reached a log or a commit: `/platform-cicd:kingfisher`.
+GitLab states that masking is not a guaranteed way to stop malicious users reading a value. Where to keep secrets and how to rotate them: `/platform-security:secrets`. A value that reached a log or a commit: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed).
 
 ## Job token
 
@@ -357,4 +357,4 @@ Move one workflow at a time and validate each with CI Lint. Issue new secrets on
 - [Validate GitLab CI/CD configuration](https://docs.gitlab.com/ci/yaml/lint/) and [CI Lint API](https://docs.gitlab.com/api/lint/)
 - [Merge request pipelines](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/) and [Debugging CI/CD pipelines](https://docs.gitlab.com/ci/debugging/)
 - [Migrate from GitHub Actions](https://docs.gitlab.com/ci/migration/github_actions/)
-- Related handbook commands: `/platform-cicd:github-actions`, `/platform-security:secrets`, `/platform-security:supply-chain` and `/platform-cicd:kingfisher`
+- Related handbook commands: `/platform-cicd:github-actions`, `/platform-security:secrets`, `/platform-security:supply-chain` and `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed)

@@ -39,6 +39,8 @@ AWS Organizations tag policies and service control policies can enforce tags at 
 
 `infracost/actions/diff` checks out base and head, estimates both, and posts one PR comment it keeps updated. It needs an `INFRACOST_API_KEY` secret. Pin the action to its commit SHA, give the job only `contents: read` and `pull-requests: write`, and check out with `persist-credentials: false`; `examples/finops/workflows/infracost.yml` does all three.
 
+[//]: # (full-plugin-only)
+
 Locally, to see the cost change before you push:
 
 ```bash
@@ -46,6 +48,8 @@ infracost auth login   # once: browser sign-in; the CLI stores its own API key
 infracost breakdown --path=. --format=json --out-file=/tmp/infracost-base.json   # on the base branch
 infracost diff --path=. --compare-to=/tmp/infracost-base.json                     # on your branch
 ```
+
+[//]: # (/full-plugin-only)
 
 Leave the PR comment to CI. The action posts it with the job's own `github.token`, so no token passes through a shell. In another CI system, `infracost comment github` takes the token through its `--github-token` flag; fill it from that system's secret store.
 

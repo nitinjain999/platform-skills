@@ -5,6 +5,38 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-12
+
+The six directory plugins get proper names and working links in their listings. They no longer tell anyone to add an MCP server the plugin does not declare, and they no longer post or sign in anywhere on Claude's own initiative. The project now has a privacy policy.
+
+### Added
+
+- **A privacy policy.** [PRIVACY.md](PRIVACY.md) covers what the plugins collect (nothing), what runs on your machine, and which tools reach their own vendor's service: Infracost's pricing API, Trivy's database download and Kingfisher's secret validation. Every plugin manifest links it as `privacyPolicyUrl`.
+
+### Changed
+
+- **Official connectors first.** The Datadog and Dynatrace skills and guides now send you to each vendor's own listing in the Claude directory to connect its MCP server: the Datadog connector or plugin, and the Dynatrace connector and skills. The guides note that the older "Dynatrace MCP Server" desktop extension is deprecated. The `claude mcp add` steps remain, for GitHub Copilot, Cursor, Codex, or Claude Code without the directory. The AWS MCP guide points to AWS's own listings first: **AWS MCP** and `aws-core`.
+- **The directory edition leaves out local MCP servers.** The directory refused `platform-gitops` 2.0.1 because the Flux guide told users to add the Flux Operator MCP server, which runs on their machine. The directory accepts a local server only from a Verified organization. The directory edition therefore drops:
+  - the Flux Operator MCP guide;
+  - the by-hand Datadog and Dynatrace setup;
+  - the `mcp` skill, which builds and registers servers. It moves from `platform-cloud-ops` to the full plugin, and `platform-cloud-ops` no longer lists "MCP servers".
+
+  The full plugin and the Copilot, Cursor and Codex installs keep all of it. The directory build now ships a guide only when a skill names it outside a `full-plugin-only` block.
+- **The directory edition sends nothing to an outside service on Claude's own initiative.** The directory refused five plugins in 2.0.1 with "Needs a person's approval". That finding covers a plugin that signs in with a key or account, or sends data elsewhere. Besides removing the report step below, the directory edition makes three changes:
+  - The `datadog` and `dynatrace` skills leave `platform-cloud-ops`, because each vendor publishes its own listing in the Claude directory. The two skills sign in to the vendor's service, with the `pup` CLI, an API key or a token. They stay in the full plugin.
+  - The FinOps guide and the PR review skill leave the cost estimate to the Infracost CI action. The local `infracost auth login` and `infracost diff` steps stay in the full plugin.
+  - The `kingfisher` skill leaves `platform-cicd`. It checks whether a leaked secret is still live by sending it to the service that issued it, and revokes it there. Trivy in `platform-security` still scans for secrets offline. Kingfisher stays in the full plugin.
+- **Cluster upgrades no longer look things up on the web.** The `cluster-upgrade` add-ons check reads installed versions from the cluster and the EKS API. It asks the user to confirm each project's compatibility matrix, where before it told the agent to read those pages itself. The directory policy does not allow a skill to pull instructions from outside sources while it runs.
+
+### Removed
+
+- **Skills no longer offer to report a wrong step.** Every skill offered to post a public issue about a wrong step to this repository with `gh issue create`, from the user's GitHub account. The directory counts that as sending data to a fixed outside place, which needs a person's approval. It is the one behavior on that list that all five refused plugins shared. The paragraph is gone from all 60 skills in every edition. `tests/validate-skill.sh` and the directory build now fail if a skill offers it again. To report a wrong step, open an issue at https://github.com/nitinjain999/platform-skills/issues.
+
+### Fixed
+
+- **Directory listings show the domain names.** Each directory plugin sets `displayName` from its title. The directory now shows "Platform CI/CD", "Platform GitOps" and "Platform Developer Experience" instead of names built from the folder, such as "Platform Cicd".
+- **The listing links work.** The manifests set `supportUrl` to the issue tracker and `documentationUrl` to the docs site. Before, the directory took the support link from the last sentence of the README, full stop included, so the link was broken. The README footer now uses a Markdown link.
+
 ## [2.0.1] - 2026-12-12
 
 Dependency updates that were waiting in Renovate pull requests, and Renovate now covers the version pins in the skills and guides.

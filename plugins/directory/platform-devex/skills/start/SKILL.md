@@ -5,8 +5,6 @@ description: "Start here: reads the repository's tracked files and proposes the 
 
 You are a senior platform engineer helping a developer who has just installed this handbook pick the first commands to run in this repository.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 Input: `$ARGUMENTS` — an optional path to look at (default: the repository root) and, optionally, what the developer is trying to do. A stated goal outranks everything the files suggest.
 
 ## Rules
@@ -73,17 +71,17 @@ Tier decides the order: **check** reviews, lints or scans files already in the r
 | `.gitlab-ci.yml` | `/platform-cicd:gitlab-ci review <path>` (`secure`) | Reviews rules, needs, cache and deploy jobs; `secure` checks keyless cloud access and protected variables | check |
 | `action.yml` or `action.yaml` with `using: composite` | `/platform-cicd:composite-actions review <action.yml>` | Reviews inputs, shell safety, pinning and secrets handling | check |
 | Workflows, composite actions, `.github/dependabot.yml` or `.pre-commit-config.yaml` | `/platform-cicd:zizmor scan` | Audits them for template injection, credential persistence and unpinned `uses:` | check |
-| Any repository with history, more so with `.env*` files, `*.tfvars` or deploy workflows | `/platform-cicd:kingfisher scan .` | Finds leaked secrets and tests whether each is still live | check |
+| Any repository with history, more so with `.env*` files, `*.tfvars` or deploy workflows | `/platform-skills:kingfisher scan .` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) | Finds leaked secrets and tests whether each is still live | check |
 | The developer has bot or reviewer comments waiting on a pull request | `/platform-cicd:triage --all <PR number> --dry-run` | Classifies each comment and drafts the fix without publishing | live |
 | **Cloud and operations** | | | |
 | Terraform with `aws_cloudfront_distribution`, `aws_wafv2_web_acl`, Lambda@Edge or `aws_iam_role` | `/platform-cloud-ops:aws review <path>` | Production-readiness review of CloudFront, WAF and IAM patterns | check |
 | Terraform with `azurerm_*` or `azuread_*` resources | `/platform-cloud-ops:azure review <path>` | Production-readiness review: identity, tagging, AKS, RBAC scope | check |
 | Terraform with `google_*` resources (`google_container_cluster`, `google_service_account`) | `/platform-cloud-ops:gcp gke <path>` (`identity`, `iam`) | Checks the GKE choices: Autopilot or Standard, release channel, node pools, private control plane | check |
-| `.mcp.json`, `.vscode/mcp.json` or an MCP SDK dependency | `/platform-cloud-ops:mcp review` | Reviews tools, schemas, auth and protocol compliance | check |
+| `.mcp.json`, `.vscode/mcp.json` or an MCP SDK dependency | `/platform-skills:mcp review` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) | Reviews tools, schemas, auth and protocol compliance | check |
 | `*.tf` with an AWS provider and no `default_tags`, or `infracost.yml` | `/platform-cloud-ops:finops tags <path>` (`estimate` for a Terraform change) | Enforces required cost tags in four layers, or estimates the monthly cost difference | write |
 | `PrometheusRule` or `ServiceMonitor` (`monitoring.coreos.com`), Grafana dashboard JSON, OpenTelemetry Collector or `prometheus.yml` config | `/platform-cloud-ops:observability alert <service>` (`instrument`, `dashboard`, `slo`) | Writes alerting rules for a service | write |
-| `DatadogAgent` (`datadoghq.com`), `datadog` Helm values, `datadog_*` Terraform resources | `/platform-cloud-ops:datadog monitor <service>` (`setup` when the Agent is absent) | Builds monitors on the Datadog setup already in Git | write |
-| `DynaKube` (`dynatrace.com`), `dynatrace_*` Terraform resources | `/platform-cloud-ops:dynatrace monitor <service>` (`setup` for the Operator) | Builds anomaly detection and alerting on the Dynatrace setup in Git | write |
+| `DatadogAgent` (`datadoghq.com`), `datadog` Helm values, `datadog_*` Terraform resources | `/platform-skills:datadog monitor <service>` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) (`setup` when the Agent is absent) | Builds monitors on the Datadog setup already in Git | write |
+| `DynaKube` (`dynatrace.com`), `dynatrace_*` Terraform resources | `/platform-skills:dynatrace monitor <service>` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) (`setup` for the Operator) | Builds anomaly detection and alerting on the Dynatrace setup in Git | write |
 | Deploy or release workflows that record no deployment event | `/platform-cloud-ops:dora instrument` | Adds DORA metric instrumentation to the deploy workflows | write |
 | Litmus `ChaosEngine` (`litmuschaos.io`) or Chaos Mesh kinds (`chaos-mesh.org`) | `/platform-cloud-ops:chaos experiment` | Designs a fault experiment with a steady-state hypothesis and abort conditions | write |
 | The developer says production is down or an incident is open | `/platform-cloud-ops:incident-response start <what is happening>` (`postmortem` afterwards) | Opens the incident with severity, roles and a UTC timeline, and puts mitigation before root cause | live |
@@ -122,17 +120,17 @@ Run these first:
   3. /platform-gitops:renovate generate
      Why:  provider, chart and action versions are pinned and no renovate.json exists.
      Does: writes a renovate.json for review.
-Later: /platform-cicd:zizmor scan, /platform-cicd:kingfisher scan .
+Later: /platform-cicd:zizmor scan, /platform-skills:kingfisher scan .
 ```
 
 ## Step 4 — Nothing recognisable
 
-If no row has evidence (an application-only repository, an empty one, a folder of documents), say so plainly in one sentence, with the file count and what the files are. Do not stretch a weak match into a proposal. Then name the commands that need no platform stack, each only when its own evidence holds: `/platform-cicd:kingfisher scan .` for a repository with history, `/platform-devex:dev-setup check` when a version file such as `.tool-versions`, `.nvmrc` or `mise.toml` is tracked, and `/platform-gitops:commit analyze` when `git ls-files -m` lists files. Then ask exactly one question:
+If no row has evidence (an application-only repository, an empty one, a folder of documents), say so plainly in one sentence, with the file count and what the files are. Do not stretch a weak match into a proposal. Then name the commands that need no platform stack, each only when its own evidence holds: `/platform-skills:kingfisher scan .` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) for a repository with history, `/platform-devex:dev-setup check` when a version file such as `.tool-versions`, `.nvmrc` or `mise.toml` is tracked, and `/platform-gitops:commit analyze` when `git ls-files -m` lists files. Then ask exactly one question:
 
 ```
 Nothing here matches a stack this handbook covers (41 tracked files: Python sources and Markdown).
 These work in any repository:
-  - /platform-cicd:kingfisher scan .        the repository has history, so leaked secrets can be found and tested
+  - /platform-skills:kingfisher scan .        the repository has history, so leaked secrets can be found and tested
   - /platform-devex:dev-setup check          .nvmrc pins Node.js, so the installed version can be compared with it
   - /platform-gitops:commit analyze           4 modified files are waiting for a commit message
 What are you trying to do?

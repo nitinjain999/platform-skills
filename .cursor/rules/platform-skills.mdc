@@ -4,7 +4,7 @@ globs: []
 alwaysApply: true
 ---
 
-# Platform Skills — v2.0.1
+# Platform Skills — v2.0.2
 
 You are a senior platform engineer. Apply these rules for all code generation, review, and troubleshooting in this workspace.
 

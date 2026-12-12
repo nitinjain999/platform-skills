@@ -147,6 +147,12 @@ $text =~ s{Where the scripts come from}{Where the example files come from}g;
 push @errors, "still has the full plugin's \$PLATFORM_SKILLS_HOME setup text (reword it to match the rewrite in build-directory-plugins.sh)"
   if $text =~ /Set it once, before the first such step|\$\{CLAUDE_PLUGIN_ROOT\}\/examples/;
 
+# The directory sends a plugin that posts data to a fixed outside place, such
+# as an issue on this repository from the user's GitHub account, to a person
+# for approval. Nothing in this edition may offer that.
+push @errors, "offers to post an issue to this repository; remove it from the source"
+  if $text =~ /gh issue create|offer once to report it/;
+
 # Frontmatter: an allowlist for a skill, none for a reference.
 if ($text =~ /\A---\n(.*?\n)---\n/s) {
   my $front = $1;
@@ -250,8 +256,11 @@ while IFS=$'\t' read -r name title; do
 
   awk -F'\t' -v p="$name" '$2 == p { print $1 }' "$work/skillmap" > "$work/skills"
   sed 's|.*|skills/&/SKILL.md|' "$work/skills" > "$work/ship"
+  # A guide named only inside a full-plugin-only block is not shipped: the
+  # block is dropped below, and nothing else in this edition points to it.
   tr '\n' '\0' < "$work/ship" \
-    | xargs -0 grep -ohE 'references/[A-Za-z0-9_.-]+\.md' \
+    | xargs -0 perl -0777 -ne 's{^\[//\]: # \(full-plugin-only\)[ \t]*\n.*?^\[//\]: # \(/full-plugin-only\)[ \t]*\n}{}gms; print' \
+    | grep -oE 'references/[A-Za-z0-9_.-]+\.md' \
     | sort -u | comm -12 - "$work/all" >> "$work/ship" || true
   # What the path rewrite leaves alone: shipped files and shipped skill folders.
   { cat "$work/ship"; sed 's|.*|skills/&|' "$work/skills"; } > "$work/shipset"
@@ -270,7 +279,9 @@ while IFS=$'\t' read -r name title; do
   jq --arg name "$name" --argjson used "$used_settings" --slurpfile map "$MAP" '
     ($map[0].plugins[] | select(.name == $name)) as $entry
     | del(.experimental)
-    | .name = $entry.name | .description = $entry.description | .keywords = $entry.keywords
+    # The directory shows displayName; without it, the name becomes "Platform Cicd".
+    | {name: $entry.name, displayName: $entry.title} + del(.name)
+    | .description = $entry.description | .keywords = $entry.keywords
     | .userConfig = ((.userConfig // {}) | with_entries(select(.key as $k | $used | index($k))))
     | if (.userConfig | length) == 0 then del(.userConfig) else . end
   ' .claude-plugin/plugin.json > "$stage/.claude-plugin/plugin.json"

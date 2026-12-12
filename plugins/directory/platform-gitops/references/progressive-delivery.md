@@ -4,7 +4,7 @@
 
 Covers all `/platform-gitops:progressive-delivery` mode logic: canary releases with Flagger on Flux, traffic shifting through Gateway API (Envoy Gateway for north-south, Linkerd for east-west), metric-based promotion and automatic rollback, and how it interacts with GitOps.
 
-**Verified against:** Flagger 1.45.0 (chart `oci://ghcr.io/fluxcd/charts/flagger`, Canary `flagger.app/v1beta1`), Flux 2.9. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/progressive-delivery`.
+**Verified against:** Flagger 1.45.0 (chart `oci://ghcr.io/fluxcd/charts/flagger`, Canary `flagger.app/v1beta1`), Flux 2.9. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/progressive-delivery`.
 
 ## Ownership boundary
 
@@ -48,7 +48,7 @@ Flagger generates the `HTTPRoute`. Remove any hand-written route for the same ho
 
 ## Metrics
 
-The metric decides promotion, so it must measure the canary pods only. Linkerd's proxy metrics do that with `deployment=~"{{ target }}"` and `direction="inbound"` (see `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/progressive-delivery/app/metrictemplates.yaml`). With an ingress-only setup, use the gateway's per-backend metrics instead; whatever the source, confirm the query returns data for the canary before relying on it. A query that returns no data fails every check and rolls back every release.
+The metric decides promotion, so it must measure the canary pods only. Linkerd's proxy metrics do that with `deployment=~"{{ target }}"` and `direction="inbound"` (see `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/progressive-delivery/app/metrictemplates.yaml`). With an ingress-only setup, use the gateway's per-backend metrics instead; whatever the source, confirm the query returns data for the canary before relying on it. A query that returns no data fails every check and rolls back every release.
 
 ## GitOps interplay
 

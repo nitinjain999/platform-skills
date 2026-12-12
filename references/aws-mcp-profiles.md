@@ -7,6 +7,8 @@ custom_edit_url: null
 
 Deep-dive guide for managing AWS MCP servers across VS Code (GitHub Copilot) and Claude Code with multiple AWS accounts.
 
+In Claude, check AWS's own listings in the Claude directory first: **AWS MCP**, published by Amazon Web Services, and the `aws-core` plugin from `aws/agent-toolkit-for-aws`. Use the per-profile setup below when you need one server per account or profile, or work in an agent without the directory.
+
 ## Contents
 
 1. [When MCP vs CLI](#1-when-mcp-vs-cli)

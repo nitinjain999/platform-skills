@@ -9,8 +9,6 @@ Generate production-ready composite GitHub Actions or audit existing ones agains
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 ## Activation
 
 ```
@@ -586,11 +584,11 @@ Full documentation: `references/composite-actions.md`
 For a security audit of the generated `action.yml` and its test/release workflows — template injection in `run:` steps, unpinned `uses:`, credential persistence, over-broad `permissions:` — run `zizmor --strict-collection .` or use `/platform-cicd:zizmor`. Default collection already picks up `action.yml` alongside the workflows, so no `--collect=` flag is needed; `--collect=all` only adds paths your `.gitignore` excludes, at a real speed cost. Note that composite-action findings cannot be suppressed from `.github/zizmor.yml`; only inline `# zizmor: ignore[rule]` comments work there.
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, secrets flow
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, EKS/AKS/GKE OIDC
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, PR comment
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, annotations
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/pr-comment/` — `github-script`, token scoping
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/github-actions/composite-actions/setup-env/` — multi-runtime (Node/Python/Go), tutorial baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/docker-build-push/` — GHCR push, OIDC, multi-platform
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/notify-slack/` — Slack webhook, secrets flow
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/k8s-deploy/` — kubectl, EKS/AKS/GKE OIDC
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/terraform-plan/` — Terraform plan, PR comment
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/security-scan/` — Trivy, severity gate, annotations
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/release-tag/` — semver bump, `$GITHUB_OUTPUT` chaining
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/pr-comment/` — `github-script`, token scoping
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/github-actions/composite-actions/setup-env/` — multi-runtime (Node/Python/Go), tutorial baseline

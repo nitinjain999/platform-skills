@@ -7,8 +7,6 @@ Measure, benchmark, and instrument DORA metrics for production engineering teams
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 Names: this skill keeps the four-metric names. [dora.dev](https://dora.dev/guides/dora-metrics/) now defines five: deployment frequency, change lead time (here Lead Time for Changes), change fail rate (here Change Failure Rate), failed deployment recovery time (it replaced time to restore service, here MTTR, in 2023 and counts only failures a deployment caused, while the MTTR rule here takes every incident it is sent) and deployment rework rate (added in 2024, not measured here). The definitions, formulas and bands below are unchanged.
 
 ## Mode: instrument
@@ -120,7 +118,7 @@ Reference: `references/dora.md` → DORA performance bands
 
 ### Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.1 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.2 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode: benchmark
 

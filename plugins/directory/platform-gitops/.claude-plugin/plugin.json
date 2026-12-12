@@ -1,6 +1,7 @@
 {
   "name": "platform-gitops",
-  "version": "2.0.1",
+  "displayName": "Platform GitOps",
+  "version": "2.0.2",
   "description": "GitOps and delivery workflows for platform engineers: Flux CD (Flux Operator, OCI delivery, HelmRelease and Kustomization troubleshooting), Argo CD (Application, ApplicationSet, AppProject, sync policy; preview), GitOps repository audits, Flagger progressive delivery, Renovate, Terraform and Conventional Commits. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",
@@ -9,6 +10,9 @@
   },
   "homepage": "https://github.com/nitinjain999/platform-skills",
   "repository": "https://github.com/nitinjain999/platform-skills",
+  "documentationUrl": "https://nitinjain999.github.io/platform-skills/",
+  "supportUrl": "https://github.com/nitinjain999/platform-skills/issues",
+  "privacyPolicyUrl": "https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md",
   "license": "Apache-2.0",
   "keywords": [
     "gitops",

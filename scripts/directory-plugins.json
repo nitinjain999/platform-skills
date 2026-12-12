@@ -109,7 +109,7 @@
     {
       "name": "platform-cicd",
       "title": "Platform CI/CD",
-      "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage, pre-merge preflight checks and Kingfisher secret scanning. Every answer includes blast radius, validation steps and a rollback plan.",
+      "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage and pre-merge preflight checks. Every answer includes blast radius, validation steps and a rollback plan.",
       "keywords": [
         "ci-cd",
         "github-actions",
@@ -119,8 +119,6 @@
         "sha-pinning",
         "triage",
         "pr-comment-triage",
-        "kingfisher",
-        "secret-scanning",
         "gitlab-ci",
         "platform-engineering"
       ],
@@ -130,27 +128,23 @@
         "zizmor",
         "triage",
         "preflight",
-        "kingfisher",
         "gitlab-ci"
       ]
     },
     {
       "name": "platform-cloud-ops",
       "title": "Platform Cloud and Operations",
-      "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), MCP servers, FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
+      "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), FinOps (Infracost, cost tags, OpenCost), observability, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
       "keywords": [
         "aws",
         "azure",
         "gcp",
         "gke",
-        "mcp",
         "finops",
         "cost-optimization",
         "observability",
         "prometheus",
         "opentelemetry",
-        "datadog",
-        "dynatrace",
         "dora-metrics",
         "chaos-engineering",
         "incident-response",
@@ -159,13 +153,10 @@
       ],
       "skills": [
         "aws",
-        "mcp",
         "azure",
         "gcp",
         "finops",
         "observability",
-        "datadog",
-        "dynatrace",
         "dora",
         "chaos",
         "incident-response"
@@ -205,6 +196,10 @@
     "self-improve": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
     "token-optimizer": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
     "ai-governance": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
-    "setup-agents": "It renders agent files from templates and a render script under assets/, which a Markdown-only plugin does not carry. It stays in the full plugin."
+    "setup-agents": "It renders agent files from templates and a render script under assets/, which a Markdown-only plugin does not carry. It stays in the full plugin.",
+    "mcp": "Its job is to build, register and test MCP servers that run on the user's machine, and the directory accepts a local server only from a Verified organization. It stays in the full plugin.",
+    "datadog": "Datadog publishes its own connector and plugin in the Claude directory, which query Datadog with the user's own sign-in. This skill signs in to Datadog with the pup CLI or API keys and sends requests to it, which the directory approves only after a person reviews it. It stays in the full plugin.",
+    "dynatrace": "Dynatrace publishes its own listing in the Claude directory, which queries Dynatrace with the user's own sign-in. This skill calls the Dynatrace API with a token, which the directory approves only after a person reviews it. It stays in the full plugin.",
+    "kingfisher": "Its job is to check whether a leaked secret is still live by sending it to the service that issued it, map what it can reach, and revoke it there. The directory approves a plugin that sends data to an outside service only after a person reviews it. Trivy in platform-security scans for secrets offline. It stays in the full plugin."
   }
 }

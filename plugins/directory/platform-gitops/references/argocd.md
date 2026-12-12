@@ -6,7 +6,7 @@
 
 Covers all `/platform-gitops:argocd` mode logic: Application, AppProject and ApplicationSet design, sync behaviour, access boundaries, and troubleshooting for the states an Application most often gets stuck in.
 
-**Checked against:** the Argo CD 3.6 documentation (release v3.6.6, published 2026-12-10). All three kinds are `argoproj.io/v1alpha1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/argocd`. The pages behind each section are listed under [Sources](#sources).
+**Checked against:** the Argo CD 3.6 documentation (release v3.6.6, published 2026-12-10). All three kinds are `argoproj.io/v1alpha1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/argocd`. The pages behind each section are listed under [Sources](#sources).
 
 ## Contents
 
@@ -262,7 +262,7 @@ Two app-of-apps facts from the documentation:
 - Sync waves between child Applications need a health check for `argoproj.io/Application`. It was removed in Argo CD 1.8, so by default the parent does not wait for a child to become healthy before starting the next wave. Restore it with the `resource.customizations.health.argoproj.io_Application` key in the `argocd-cm` ConfigMap; the Lua script is on the [resource health page](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/#argocd-app).
 - A parent with `prune: true` deletes a child Application whose manifest leaves Git. If that child has `resources-finalizer.argocd.argoproj.io`, its workloads go with it.
 
-`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/argocd/app-of-apps` is a runnable root Application with two children ordered by sync wave.
+`https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/argocd/app-of-apps` is a runnable root Application with two children ordered by sync wave.
 
 ## Sync behaviour
 
@@ -434,7 +434,7 @@ spec:
 - A source or destination is permitted when at least one allow rule matches and no deny rule (prefixed with an exclamation mark) rejects it.
 - `clusterResourceWhitelist` entries can carry a `name` glob, for example `Namespace` with `name: payments-*`.
 - The `default` project cannot be deleted. The documentation gives a manifest that empties it (`sourceRepos: []`, `destinations: []`, every namespaced kind denied). Blast radius: every Application still in `default` is denied until it is moved, so list them first with `argocd app list -p default` and confirm with the user before applying it.
-- The project shipped in `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/argocd/projects/platform-project.yaml` is a platform team's project: one repository and the in-cluster API server, with every namespace and every cluster-scoped kind allowed because it installs add-ons. Do not copy it for a workload team; narrow it as above.
+- The project shipped in `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/argocd/projects/platform-project.yaml` is a platform team's project: one repository and the in-cluster API server, with every namespace and every cluster-scoped kind allowed because it installs add-ons. Do not copy it for a workload team; narrow it as above.
 
 ### RBAC
 

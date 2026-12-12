@@ -1,7 +1,8 @@
 {
   "name": "platform-cicd",
-  "version": "2.0.1",
-  "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage, pre-merge preflight checks and Kingfisher secret scanning. Every answer includes blast radius, validation steps and a rollback plan.",
+  "displayName": "Platform CI/CD",
+  "version": "2.0.2",
+  "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage and pre-merge preflight checks. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",
     "email": "5239798+nitinjain999@users.noreply.github.com",
@@ -9,6 +10,9 @@
   },
   "homepage": "https://github.com/nitinjain999/platform-skills",
   "repository": "https://github.com/nitinjain999/platform-skills",
+  "documentationUrl": "https://nitinjain999.github.io/platform-skills/",
+  "supportUrl": "https://github.com/nitinjain999/platform-skills/issues",
+  "privacyPolicyUrl": "https://github.com/nitinjain999/platform-skills/blob/main/PRIVACY.md",
   "license": "Apache-2.0",
   "keywords": [
     "ci-cd",
@@ -19,8 +23,6 @@
     "sha-pinning",
     "triage",
     "pr-comment-triage",
-    "kingfisher",
-    "secret-scanning",
     "gitlab-ci",
     "platform-engineering"
   ]

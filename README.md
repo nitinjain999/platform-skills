@@ -1,7 +1,7 @@
 # Platform Skills
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v2.0.1-0e1117)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.0.2-0e1117)](CHANGELOG.md)
 [![Domains](https://img.shields.io/badge/Domains-77-4c8eda)](references/)
 [![Commands](https://img.shields.io/badge/Commands-59-e87c2b)](skills/)
 [![Examples](https://img.shields.io/badge/Examples-39-6f42c1)](examples/)
@@ -127,7 +127,7 @@ The agent sees your cluster only through commands you let it run or output you p
 - [docs/TEAM_ROLLOUT.md](docs/TEAM_ROLLOUT.md): rolling it out across a team's repositories
 - [CHANGELOG.md](CHANGELOG.md): version history
 
-**Current release: v2.0.1** — 59 commands, 77 domain reference guides, 39 example folders.
+**Current release: v2.0.2** — 59 commands, 77 domain reference guides, 39 example folders.
 
 Planned: taking the Preview commands to full skills with validated examples, then GCP landing zones, Istio, SOC 2 for Kubernetes, OpenShift operator lifecycle and multi-cloud networking.
 
@@ -136,8 +136,6 @@ Planned: taking the Preview commands to full skills with validated examples, the
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the workflow and the checklist for adding a domain. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 Questions go to [GitHub Discussions](https://github.com/nitinjain999/platform-skills/discussions), bugs and gaps to [GitHub Issues](https://github.com/nitinjain999/platform-skills/issues).
-
-When a step in a skill turns out wrong or out of date, the skill says so and offers to report it: it drafts an issue for this repository with your project's names, paths and secrets left out, shows it to you, tells you it is public and posted from your GitHub account, and files it only if you agree.
 
 Contributors ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 

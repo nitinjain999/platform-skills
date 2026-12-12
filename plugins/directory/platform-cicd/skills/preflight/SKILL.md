@@ -9,8 +9,6 @@ Input: `$ARGUMENTS`
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 ---
 
 ## Step 0 — Flags (parsed before Step 1)
@@ -198,7 +196,7 @@ Every finding below carries a `Confidence` value — exactly one of three:
 | GitHub Actions workflow | `actionlint` | `actionlint <file>` | Yes, if installed |
 | GitHub Actions workflow (security) | `zizmor` | `zizmor --strict-collection --offline <file>` — `--offline` so preflight never needs a token; note the four online audits skipped | Yes, if installed |
 | Shell script | `shellcheck` | `shellcheck <file>` | Yes, if installed |
-| Committed secret / credential | `kingfisher` | Not run automatically — needs Git history or org-wide context beyond one file, stays a Step 7 handoff to `/platform-cicd:kingfisher` | No |
+| Committed secret / credential | `kingfisher` | Not run automatically — needs Git history or org-wide context beyond one file, stays a Step 7 handoff to `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) | No |
 
 If a tool isn't installed, skip execution, label affected findings `Static review`, and note once per file type: `<tool> not found — findings for this file are Static review only`.
 
@@ -416,7 +414,7 @@ If a tool isn't installed, skip execution, label affected findings `Static revie
 | Kubernetes posture against NSA/MITRE/CIS/SOC2, or a PR gate on new findings | `/platform-security:kubescape` |
 | Continuous in-cluster posture, runtime alerts, NetworkPolicies from traffic | `/platform-security:kubescape-operator` |
 | GitHub Actions workflow security audit, `zizmor.yml` policy, or CI gate | `/platform-cicd:zizmor` |
-| Leaked secret: live validation, blast radius, or revocation | `/platform-cicd:kingfisher` |
+| Leaked secret: live validation, blast radius, or revocation | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) |
 | Flux reconciliation issue | `/platform-gitops:gitops` |
 | Deeper KEDA ScaledObject design or debug | `/platform-kubernetes:keda` |
 | PR diff across many changed files | `/platform-security:pr-review` |

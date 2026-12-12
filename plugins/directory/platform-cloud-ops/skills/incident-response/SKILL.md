@@ -13,8 +13,6 @@ Input: `$ARGUMENTS`
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 ---
 
 ## Rules (every mode)
@@ -83,7 +81,7 @@ Steps:
 
    A change of commander is said out loud and acknowledged, and recorded as a timeline line.
 
-4. Create the timeline file. Ask for the path; suggest `docs/incidents/<date>-<service>-<symptom>/timeline.md` in the repository that owns the service, for example `docs/incidents/2026-11-18-checkout-api-5xx/timeline.md`. Use the template in `references/incident-response.md` → Timeline template (also at `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/incident-response/timeline-template.md`). If the repository is public or widely readable, say so and offer a private location instead.
+4. Create the timeline file. Ask for the path; suggest `docs/incidents/<date>-<service>-<symptom>/timeline.md` in the repository that owns the service, for example `docs/incidents/2026-11-18-checkout-api-5xx/timeline.md`. Use the template in `references/incident-response.md` → Timeline template (also at `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/incident-response/timeline-template.md`). If the repository is public or widely readable, say so and offer a private location instead.
 
 5. Write the first lines: when impact began and how it was detected, the declaration with its severity, the roles, and where the team is coordinating (the channel or call created in the team's own tool).
 
@@ -214,7 +212,7 @@ Write a blameless postmortem from the timeline. Blameless means it identifies wh
 
 Steps:
 1. Read the timeline file. Do not invent entries: ask for a missing fact, or write "not recorded".
-2. Ask where to save it; suggest `postmortem.md` beside the timeline. Use the template in `references/incident-response.md` → Postmortem template (also at `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/incident-response/postmortem-template.md`).
+2. Ask where to save it; suggest `postmortem.md` beside the timeline. Use the template in `references/incident-response.md` → Postmortem template (also at `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/incident-response/postmortem-template.md`).
 3. Draft the sections in this order:
 
    | Section | What goes in it |

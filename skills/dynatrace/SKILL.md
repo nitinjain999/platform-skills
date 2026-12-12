@@ -11,8 +11,6 @@ Configure, troubleshoot, or investigate incidents in Dynatrace.
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
-
 ## Mode: setup
 
 Deploy the Dynatrace Operator and OneAgent on Kubernetes.
@@ -86,7 +84,7 @@ Reference: `references/dynatrace.md` → Terraform Provider
 
 **Live incident investigation using the Dynatrace MCP server.**
 
-Requires the remote Dynatrace MCP server connected to Claude Code. See setup in `references/dynatrace.md` → MCP Server Setup; the server's current tools are listed in the Dynatrace MCP documentation linked there. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-skills:incident-response`.
+Requires Dynatrace's MCP server in the session. In Claude, connect Dynatrace's own listing from the Claude directory; `references/dynatrace.md` → MCP Server Setup has the details. The server's current tools are listed in the Dynatrace MCP documentation linked there. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-skills:incident-response`.
 
 **Cost note**: DQL queries scan Grail data and may incur costs based on your Dynatrace consumption model. Start with short timeframes (last 1h–24h).
 
