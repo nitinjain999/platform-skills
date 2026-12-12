@@ -172,6 +172,12 @@
       "prBodyNotes": [
         ":warning: This updates a gh-aw workflow source. Run `gh aw compile <workflow> --strict` and commit the regenerated `.lock.yml` to this branch before merging; the workflow fails its stale-lock check until then."
       ]
+    },
+    {
+      "description": "The Dockerfile guide's golang, node and python FROM lines are YOUR_* placeholders with no real tag or digest to look up; its alpine pins stay updated.",
+      "matchFileNames": ["references/dockerfile.md"],
+      "matchPackageNames": ["golang", "node", "python"],
+      "enabled": false
     }
   ],
   "customManagers": [
@@ -208,7 +214,6 @@
     "examples/demo/**/bad.*",
     "assets/*.template.*",
     "plugins/platform-skills/**",
-    "plugins/directory/**",
-    "references/dockerfile.md"
+    "plugins/directory/**"
   ]
 }
