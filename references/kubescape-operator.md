@@ -98,7 +98,7 @@ The no-node-agent profile was installed live on chart 1.40.4: Ready in 87 s, fiv
 
 ## Install with Flux
 
-`$PLATFORM_SKILLS_HOME/examples/kubescape-operator/flux/` (namespace, HelmRepository, HelmRelease; "Where the scripts come from" in `skills/kubescape-operator/SKILL.md` says how `$PLATFORM_SKILLS_HOME` is set). Points that matter:
+`$PLATFORM_SKILLS_HOME/examples/kubescape-operator/flux/` (namespace, HelmRepository, HelmRelease; "Where the scripts come from" in `skills/kubescape-operator/SKILL.md` explains `$PLATFORM_SKILLS_HOME`). Points that matter:
 
 - `version: "1.42.0"` exactly. The Helm index has no pre-release flag: it serves 1.40.5, which GitHub marks a pre-release, next to the stable 1.40.4, 1.41.0 and 1.42.0, so a range such as `1.40.x` installs it: a range cannot tell a pre-release published this way from a stable version.
 - **`kubescape.image.tag: v4.0.21`.** It keeps the in-cluster scanner on the CLI release CI uses (`examples/kubescape/workflows/kubescape.yml`; Renovate moves both in one PR), so the cluster and the PR gate report the same findings. Chart 1.42.0 bundles scanner v4.0.20, which produces results without the override. That was not so on chart 1.40.4: it bundled v4.0.13, whose `all` framework scans fail with `framework 'C-0042' not found` (fixed in v4.0.14, kubescape#3768), and every scheduled and on-demand operator scan uses `all`, so the install was green and produced no results (reproduced with the v4.0.13 CLI; fixed live by the override). The tag and the chart version constrain each other, so change them in one PR:
@@ -330,7 +330,7 @@ Without relevancy, alert on `total` CVEs; the example's fallback alert does that
 - **Evidence:** `kubectl -n kubescape logs deploy/kubescape | grep 'scanning failed'` → `framework 'C-0042' not found`; `kubectl get workloadconfigurationscansummaries -A` is empty.
 - **Cause:** a scanner older than v4.0.14: the one chart 1.40.4 bundles (v4.0.13), or a `kubescape.image.tag` override left behind on an old tag. Check with `kubectl -n kubescape get deploy kubescape -o jsonpath='{.spec.template.spec.containers[0].image}'`.
 - **Fix:** set `kubescape.image.tag` at or above the chart's bundled tag (chart 1.40.5 bundles v4.0.14, 1.41.0 v4.0.17, 1.42.0 v4.0.20; the example pins v4.0.21 on 1.42.0). Verify: `kubescape operator scan configurations`, then summaries appear (about 30 s on the test cluster, measured on chart 1.40.4 with scanner v4.0.16).
-- **Prevention:** a log alert on `scanning failed` from the scanner (Metrics). Metrics will not show it: the exporter keeps serving 0 or stale values. This repository's check of the example (`examples/kubescape-operator/kubescape-operator-validate.sh`) fails a tag below the chart's bundled one.
+- **Prevention:** a log alert on `scanning failed` from the scanner (Metrics). Metrics will not show it: the exporter keeps serving 0 or stale values. The published example is checked the same way: a tag below the chart's bundled one fails.
 
 ### Scanner CrashLoopBackOff: "API auth initialization error"
 - **Evidence:** `kubectl -n kubescape logs deploy/kubescape --previous | grep 'API auth'` → `API auth initialization error` … `POD_NAMESPACE must be set for API auth`.

@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Measure, benchmark, and instrument DORA metrics for production engineering teams.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Names: this skill keeps the four-metric names. [dora.dev](https://dora.dev/guides/dora-metrics/) now defines five: deployment frequency, change lead time (here Lead Time for Changes), change fail rate (here Change Failure Rate), failed deployment recovery time (it replaced time to restore service, here MTTR, in 2023 and counts only failures a deployment caused, while the MTTR rule here takes every incident it is sent) and deployment rework rate (added in 2024, not measured here). The definitions, formulas and bands below are unchanged.
 
@@ -200,15 +202,27 @@ Steps:
    - No incident tool at all? The timeline header kept by `/platform-skills:incident-response` records the two facts these metrics need: the incident's duration and whether a deployment caused it.
 
 4. **Metrics stop at a specific date**
-   - Check: Pushgateway retention — metrics expire after the configured push interval if not refreshed:
+   - Check: when each group was last pushed. Pushgateway has no timeout or TTL for pushed metrics, so a series that stops changing means the pushes stopped. `push_time_seconds` is the Unix time of the last successful push per group, `push_failure_time_seconds` of the last failed one:
      ```bash
-     kubectl describe pod -n monitoring -l app=prometheus-pushgateway | grep -i retention
+     curl -s -o pushgateway-metrics.txt http://pushgateway:9091/metrics
+     grep -E 'push(_failure)?_time_seconds' pushgateway-metrics.txt
      ```
    - Check: Prometheus scrape config still includes the Pushgateway target after any config reload.
    - Check: was the Pushgateway restarted without persistence? Metrics in memory are lost on restart — enable persistence with `--persistence.file`.
+
+5. **Corner cases**
+
+   | What you see | Why | How to check | What to do |
+   |---|---|---|---|
+   | Every series carries the Pushgateway's own `instance`, with `exported_job` and `exported_instance` beside it | The scrape job lacks `honor_labels: true`, so Prometheus renames the pushed `job` and `instance` labels | `curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp'` and look for `exported_instance` | Set `honor_labels: true` in the scrape config for the Pushgateway |
+   | Deployment Frequency is lower than the pipeline's run count | Pushgateway holds one value per metric and group, and `changes()` sees only scraped samples: two deploys of one repository inside one scrape interval count once | Compare `changes(dora_deployment_timestamp{env="production"}[30d])` with the successful runs in the same window: `gh run list --workflow deploy.yml --status success --limit 200 --json createdAt` | Say so beside the number, or count deploys from the pipeline's own records for a service that deploys many times an hour |
+   | Lead time is 0 for every deploy | The workflow runs on a push to main, where `origin/main..HEAD` is empty, and `actions/checkout` fetches a single commit by default. The example step then falls back to the deploy time | Add `git log --oneline origin/main..HEAD` to the job: it prints nothing | Set `fetch-depth: 0` on checkout and measure from the commit of the previous production deploy: `git log --reverse --format=%ct <previous-deploy-sha>..HEAD` |
+   | A push with a raw `owner/repo` in the URL path does not work | A `/` inside a label value breaks the grouping key in the URL path | Read the URL the step pushes to | Keep the `owner_repo` form the example uses, or suffix the label name with `@base64` and send the URL-safe base64 of the value |
+
+   Sources: Pushgateway [README](https://github.com/prometheus/pushgateway/blob/master/README.md) (v1.11.4), `actions/checkout` [README](https://github.com/actions/checkout#readme).
 
 Reference: `references/dora.md` → Anti-pattern detection
 
 ---
 
-After completing this task, log errors and learnings via `/platform-skills:self-improve log`.
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log`, and run it only after the user says yes.

@@ -335,6 +335,10 @@ When reviewing any PR that touches infrastructure, check all six dimensions:
 - `references/platform-operating-model.md` — cross-cutting architecture
 - `references/platform-mindset.md` — DevEx, RFC/ADR, incident communication
 - `references/incident-response.md` — severity, roles, UTC timeline, mitigation before root cause, stakeholder updates, blameless postmortem (preview)
+- `references/cert-manager.md` — cert-manager issuers, HTTP-01 and DNS-01 solvers, Certificates, Ingress and Gateway API, renewal, troubleshooting (preview)
+- `references/gitlab-ci.md` — GitLab CI/CD rules, needs, cache, deploy jobs, `id_tokens` for keyless cloud access, job token, GitHub Actions mapping (preview)
+- `references/dockerfile.md` — Dockerfile review, base image pinning, non-root user, multi-stage builds, build secrets, multi-platform images, CI build and push (preview)
+- `references/dev-setup.md` — tool version pins, dev containers, kind clusters, pre-commit, environment troubleshooting (preview)
 - `references/secrets.md` — External Secrets Operator, Sealed Secrets, provider setup
 - `references/compliance.md` — SOC 2 controls in Terraform
 - `references/helm.md` — chart scaffolding, lint pipeline

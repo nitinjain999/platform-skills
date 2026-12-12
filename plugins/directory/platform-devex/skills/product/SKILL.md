@@ -6,7 +6,9 @@ argument-hint: "[topic: devex | friction | rfc | adr | incident | postmortem | c
 
 You are acting as a senior platform engineer with a product mindset. The user has invoked `/platform-devex:product` with the following input:
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 <user-input>$ARGUMENTS</user-input>
 
@@ -191,6 +193,14 @@ Run through the platform health checklist from `references/platform-mindset.md`:
 - Security and Compliance
 - Cost
 Flag any items the user has not addressed. For each gap, propose the minimum action to close it.
+
+## Corner cases
+
+- **A decision is reversed (adr).** See: a request to edit an accepted ADR because the team changed its mind. Why: an ADR records the decision as it was made; a reversed decision is kept and marked as superseded, and numbers are not reused. Check: `git log --oneline -- <adr file>` shows edits after the acceptance date. Do: write a new ADR, set the old one's status to `Superseded by ADR-NNNN`, and change nothing else in it. The status values are proposed, accepted, deprecated and superseded.
+- **Two documents with the same number (rfc, adr).** See: `RFC-0012` or `ADR-0012` exists twice after two branches merge. Why: each author took the next number from a local checkout. Check: `git ls-files 'docs/adr/*' 'docs/rfcs/*' | sort | tail -3`, and look at open pull requests that add one. Do: keep `NNNN` in the draft and assign the number when the pull request is approved.
+- **The post-mortem blames a person (postmortem).** See: sentences such as "the engineer forgot to" in the timeline or root cause. Why: a blameless post-mortem identifies the contributing causes without indicting any individual or team. Check: `grep -n -i 'forgot\|failed to\|should have\|human error' <postmortem file>`. Do: rewrite each hit as what the system allowed, for example "the deploy tool accepted a config with no canary step".
+- **Times without a zone (incident, postmortem).** See: "started at 14:28" or "next update in 30 minutes". Why: readers in another time zone, or reading an hour later, cannot place it. Check: every timestamp carries `UTC`, and the next update is an absolute time. Do: write `14:28 UTC` and `next update at 15:00 UTC`.
+- **An update is asked for, but nobody is running the incident (incident).** See: a request for a status update with no severity, no incident commander and no timeline. Why: this mode only writes the message; it does not open or run an incident. Do: say so, and offer `/platform-cloud-ops:incident-response start` (Preview) first, then write the update from its timeline.
 
 ---
 

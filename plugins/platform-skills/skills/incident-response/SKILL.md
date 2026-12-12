@@ -15,7 +15,9 @@ This skill runs the process. The technical steps belong to `/platform-skills:deb
 
 Input: `$ARGUMENTS`
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -270,6 +272,21 @@ Steps:
 | Action item tracking | The team's issue tracker. This skill produces the table and takes back the links |
 | Feature flags, DNS, load balancer and cloud console changes | The person who operates that tool, from the proposal block |
 
+## Corner cases
+
+Kubernetes behaviour that changes what a mitigation does. Check before proposing.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `kubectl rollout undo` has nothing to go back to | `.spec.revisionHistoryLimit` is 0 (the default is 10), which cleans up the history, so the rollout cannot be undone | `kubectl rollout history deployment/checkout-api` | Roll back by reverting the change in Git and deploying again. Add a `mitigate` action item to restore the limit |
+| `kubectl rollout undo` does not roll back a paused Deployment | A paused Deployment cannot be rolled back until it is resumed | `kubectl get deployment checkout-api -o jsonpath='{.spec.paused}'` | Propose resuming it first, as its own action with its own yes |
+| A rollout neither finishes nor fails | `.spec.progressDeadlineSeconds` defaults to 600. After it, the Deployment reports condition `Progressing` with status `False` and reason `ProgressDeadlineExceeded` | Read the `Progressing` condition in the Deployment's status | Use that deadline as the outer bound of VERIFY in the proposal: past it the rollback has failed, it is not slow |
+| A manual scale-up does not hold | A HorizontalPodAutoscaler recalculates the replica count every 15 seconds by default, and a manifest that still sets `spec.replicas` resets it on the next apply | `kubectl get hpa -n <namespace>` | Propose raising the HPA's `minReplicas` instead, and record the old value as a temporary change |
+| After scaling a workload to 0, its HPA never brings it back | When the target's replica count is set to 0 and the HPA's minimum is above 0, the HPA stops adjusting the target and sets its `ScalingActive` condition to `false` | `kubectl describe hpa checkout-api` | List it under temporary changes. Setting the replica count by hand, or changing the HPA's minimum, reactivates it |
+| The logs that explain the failure are gone | When a container restarts, the kubelet keeps one terminated container with its logs. When a pod is evicted, its containers go with their logs. `kubectl logs` returns only the latest log file (10Mi by default) | `kubectl logs <pod> --previous` while the pod still exists | Collect logs before the mitigation (step 1 of `mitigate`) or from the central log store, and write in the timeline which it was |
+
+Sources: Kubernetes [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/), [Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), [Logging Architecture](https://kubernetes.io/docs/concepts/cluster-administration/logging/).
+
 ## Common mistakes
 
 - **Hunting the root cause while users are still failing** — mitigate on the evidence available, keep the evidence, diagnose after
@@ -284,4 +301,4 @@ Reference: `references/incident-response.md`. Related: `references/dora.md`, `re
 
 ---
 
-After completing this task, log errors and learnings via `/platform-skills:self-improve log`.
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log`, and run it only after the user says yes.

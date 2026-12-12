@@ -68,7 +68,7 @@ repo="$(jq -r '.repository' "$MAP")"
 # Tracked files plus new ones that are not ignored, as build-plugin.sh lists them.
 git ls-files --cached --others --exclude-standard \
   | grep -vE '^plugins/' \
-  | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done \
+  | while IFS= read -r f; do if [ -f "$f" ]; then printf '%s\n' "$f"; fi; done \
   | sort -u > "$work/all"
 # Every directory that holds one of them: a directory is linked with tree/.
 awk -F/ '{ p = $1; for (i = 2; i <= NF; i++) { print p; p = p "/" $i } }' "$work/all" \
@@ -127,6 +127,21 @@ my %dirs     = map { $_ => 1 } lines_of("$work/dirs");
 open my $in, '<', $src or die "$src: $!";
 my $text = do { local $/; <$in> };
 my @errors;
+
+# Text only the full plugin should carry (a step that runs a bundled script)
+# sits between two marker lines, [//]: # (full-plugin-only) and
+# [//]: # (/full-plugin-only). This edition drops it. Markers must pair up.
+{
+  my $open  = () = $text =~ m{^\[//\]: # \(full-plugin-only\)[ \t]*$}mg;
+  my $close = () = $text =~ m{^\[//\]: # \(/full-plugin-only\)[ \t]*$}mg;
+  push @errors, "has $open opening and $close closing full-plugin-only markers" if $open != $close;
+  $text =~ s{^\[//\]: # \(full-plugin-only\)[ \t]*\n.*?^\[//\]: # \(/full-plugin-only\)[ \t]*\n\n?}{}gms;
+}
+
+# This edition ships no scripts, so the section that locates them says where
+# the example files are instead.
+$text =~ s{^Steps that copy or run a script from the platform-skills repository use `\$PLATFORM_SKILLS_HOME`\. Set it once, before the first such step:\n\n(?:- [^\n]*\n){3}}{This edition ships no scripts and runs none. A step that names a file under `\$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `\$PLATFORM_SKILLS_HOME` one. Give them $repo/tree/v$version to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.\n}mg;
+$text =~ s{Where the scripts come from}{Where the example files come from}g;
 
 # Frontmatter: an allowlist for a skill, none for a reference.
 if ($text =~ /\A---\n(.*?\n)---\n/s) {
@@ -237,10 +252,16 @@ while IFS=$'\t' read -r name title; do
     perl "$work/transform.pl" "$kind" "$name" "$version" "$repo" "$work" "$f" > "$stage/$f" || failed=1
   done < "$work/ship"
 
-  jq --arg name "$name" --slurpfile map "$MAP" '
+  # A setting is offered only by a plugin whose own files read it, so nobody is
+  # asked for a value nothing uses.
+  used_settings="$( { grep -rhoE 'user_config\.[a-z_]+' "$stage/skills" "$stage/references" 2>/dev/null || true; } \
+    | sed 's/^user_config\.//' | sort -u | jq -R . | jq -cs .)"
+  jq --arg name "$name" --argjson used "$used_settings" --slurpfile map "$MAP" '
     ($map[0].plugins[] | select(.name == $name)) as $entry
     | del(.experimental)
     | .name = $entry.name | .description = $entry.description | .keywords = $entry.keywords
+    | .userConfig = ((.userConfig // {}) | with_entries(select(.key as $k | $used | index($k))))
+    | if (.userConfig | length) == 0 then del(.userConfig) else . end
   ' .claude-plugin/plugin.json > "$stage/.claude-plugin/plugin.json"
   cp .claude-plugin/icon.png "$stage/.claude-plugin/icon.png"
   cp LICENSE NOTICE "$stage/"

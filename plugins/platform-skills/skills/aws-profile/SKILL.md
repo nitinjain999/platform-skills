@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Manage AWS profiles for MCP server configurations across VS Code (GitHub Copilot) and Claude Code.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Reference: `references/aws-mcp-profiles.md`
 
@@ -317,3 +319,18 @@ Emit the corresponding form for each missing account. Keep an existing session d
 **Note:** `organizations:ListAccounts` requires management account access. Most platform engineers work from member accounts and will not have this permission. This mode is intended for platform leads and account vending workflows.
 
 Reference: `references/aws-mcp-profiles.md` → Profile Type Detection, credential_process Pattern
+
+---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| An SSO profile never refreshes its token | Legacy profile (no `sso_session`): automated token refresh is not supported | `aws configure get sso_session --profile <profile>` prints nothing | Move it to an `sso-session` section (`aws configure sso-session`) |
+| `aws sso login` cannot finish over SSH or in a container | From AWS CLI 2.22.0 PKCE is the default, and its URL must be opened on the device that signs in | `aws --version` | `aws sso login --profile <profile> --use-device-code` |
+| Every SSO-backed server loses access after one `aws sso logout` | It deletes the cached credentials of all SSO profiles | Its output: `Successfully signed out of all SSO profiles.` | Do not use it to change profile |
+| The server keeps calling the old Region | `AWS_REGION` overrides `AWS_DEFAULT_REGION` and the profile's `region` | `AWS_REGION` in the server's `env` block | Patch it too: `switch <profile> --region <region>` |
+| A role profile keeps failing after its session was revoked | Role credentials are cached in `~/.aws/cli/cache` until they expire; revoked ones are not renewed | `aws sts get-caller-identity --profile <profile>` | The user deletes that cache in their own terminal; this skill never opens it |
+| A profile patched in `~/.vscode/mcp.json` never reaches VS Code | VS Code's MCP reference does not list that path; user-level servers are in the profile `mcp.json` or `~/.copilot/mcp-config.json` | **MCP: Open User Configuration** opens the profile `mcp.json` | Ask, then patch the file VS Code opened |
+
+Sources (2026-12-12): AWS CLI User Guide ([SSO](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html), [environment variables](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-envvars.html), [roles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html)); [VS Code MCP configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).

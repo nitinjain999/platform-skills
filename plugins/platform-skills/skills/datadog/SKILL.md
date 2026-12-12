@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Configure, troubleshoot, or investigate incidents in Datadog.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Mode: setup
 
@@ -152,6 +154,19 @@ kubectl describe pod <app-pod> | grep -E "DD_ENV|DD_SERVICE|DD_VERSION|DD_TRACE"
 ```
 
 Provide: symptom → root cause hypothesis → evidence command → fix → validation
+
+Corner cases:
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| GKE Autopilot: the Agent is OOMKilled or cannot list pods | Autopilot's default limits are low, and the kubelet read-only port is deprecated | `kubectl -n datadog get pods`, then `kubectl -n datadog describe pod <agent-pod>` | Set `providers.gke.autopilot: true`, `datadog.kubelet.useApiServer: true` (needs Agent 7.65.0 or later and chart 3.113.0 or later) and explicit requests under `agents.containers.*.resources` |
+| AKS: the Admission Controller webhook fails to reconcile | AKS needs its own selectors on the webhook | `kubectl -n datadog get pods`, then the Cluster Agent pod's logs | Set `providers.aks.enabled: true` |
+| AKS: the Agent cannot connect to the kubelet | While kubelet serving certificate rotation is not enabled, the AKS kubelet certificate needs a different host and CA path | `kubectl exec -n datadog ds/datadog -- agent status` | Set `datadog.kubelet.host` from the `spec.nodeName` field and `datadog.kubelet.hostCAPath: /etc/kubernetes/certs/kubeletserver.crt`. Where `spec.nodeName` does not resolve inside pods (Windows nodes, custom DNS), use `datadog.kubelet.tlsVerify: false` instead, never both. Remove the host and CA path once rotation is enabled |
+| OpenShift: Agent pods are rejected, or the kubelet check fails on TLS | OpenShift requires custom SCCs for the Agent's ServiceAccount, and kubelet certificates may not be signed by the cluster CA | `kubectl -n datadog get events` | Set `agents.podSecurity.securityContextConstraints.create: true`, the same key under `clusterAgent`, and `datadog.kubelet.tlsVerify: false`. For APM use TCP: `datadog.apm.portEnabled: true`, `datadog.apm.socketEnabled: false` |
+| A monitor on a silent service never reports No Data | `notify_no_data` defaults to `false`. With `on_missing_data` at `default`, a `Count` query treats an empty evaluation as 0 and other query types keep the last known status | Read `notify_no_data`, `no_data_timeframe` and `on_missing_data` in the `datadog_monitor` resource | Set `notify_no_data = true` with `no_data_timeframe` (minutes, default 10) at least twice the monitor timeframe. `on_missing_data` is not available for Service Check, Composite or SLO monitors |
+| A monitor on a sparse or CloudWatch metric skips evaluations or flaps | `require_full_window` defaults to `true`, and backfilled cloud metrics arrive late | Read `require_full_window` and `evaluation_delay` in the resource | Set `require_full_window = false` for sparse metrics, and `evaluation_delay` (seconds, metric alerts only) for AWS CloudWatch and other backfilled metrics |
+
+Sources: Datadog [Kubernetes distributions](https://docs.datadoghq.com/containers/kubernetes/distributions/), Terraform provider 4.33.0 [`datadog_monitor`](https://github.com/DataDog/terraform-provider-datadog/blob/master/docs/resources/monitor.md).
 
 ## Mode: pup
 

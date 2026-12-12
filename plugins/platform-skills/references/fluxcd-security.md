@@ -199,9 +199,25 @@ grep -rn "kind: ImagePolicy" . --include="*.yaml" -A 20 | grep -v "filterTags\|s
 
 ## Automated security scan
 
-Run the full audit with the scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`.
+Run the validation and deprecated-API phases of the audit, then the grep patterns above. Needs `flux-schema`, `kustomize` or `kubectl`, and `flux >= 2.9.0` installed.
+
+```bash
+# Phase 2: manifest validation (catches schema violations). Repeat per manifest directory and per overlay
+flags="--schema-location=ecosystem --skip-json-path=/sops --skip-missing-schemas --verbose --output=text"
+flux-schema validate $flags clusters/production/*.yaml
+kustomize build apps/production | flux-schema validate $flags
+
+# Phase 3: deprecated API check. A line with an arrow such as "v1beta3 -> v1" is a finding
+flux migrate -f . --dry-run
+
+# Phase 5: security grep patterns (run manually from above)
+```
+
+[//]: # (full-plugin-only)
 
 ### Where the scripts come from
+
+The full plugin bundles phases 2 and 3 as scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`, which walk the whole repository.
 
 Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
 
@@ -217,8 +233,10 @@ bash "$audit_dir/scripts/validate.sh" -d .
 
 # Phase 3 — deprecated API check
 bash "$audit_dir/scripts/check-deprecated.sh" -d .
-
-# Phase 5 — security grep patterns (run manually from above)
 ```
 
-> Requires installed `flux-schema >= 0.10.0`, `kustomize` or `kubectl`, and `flux >= 2.9.0`. The validator uses the ecosystem schema catalog by default, or a repository's `.fluxschema.yml`. Its defaults skip resources whose schemas are missing; record those as coverage gaps. The bundled scripts are pinned to an upstream revision and run locally. Schema catalogs may be fetched as data. See `examples/fluxcd/repo-audit/README.md` for provenance and setup.
+The bundled scripts are pinned to an upstream revision and run locally. See `examples/fluxcd/repo-audit/README.md` for provenance and setup.
+
+[//]: # (/full-plugin-only)
+
+> Requires installed `flux-schema >= 0.10.0`, `kustomize` or `kubectl`, and `flux >= 2.9.0`. The validator uses the ecosystem schema catalog by default, or a repository's `.fluxschema.yml`. Its defaults skip resources whose schemas are missing; record those as coverage gaps. Schema catalogs may be fetched as data.

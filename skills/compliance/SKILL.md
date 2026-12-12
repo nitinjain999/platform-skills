@@ -9,7 +9,9 @@ custom_edit_url: null
 
 You are acting as a senior platform engineer with deep knowledge of SOC 2 compliance for infrastructure-as-code. The user has invoked `/platform-skills:compliance` with the following input:
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 <user-input>$ARGUMENTS</user-input>
 
@@ -131,3 +133,14 @@ If the input does not match a specific topic, infer the closest match and state 
 Always end with:
 - **Next step** — the single most important action to take before the audit window
 - **Checkov command** — the exact command to run to validate the current state
+
+## Corner cases
+
+From the Checkov 3.4.14 documentation. A green scan is not evidence by itself.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The pipeline is green while controls fail | `--soft-fail` makes Checkov exit `0` whatever it finds | Search the CI command for `--soft-fail` | Use `--hard-fail-on` for the checks that are audit blockers |
+| A finding vanished without a fix | `#checkov:skip=<id>:<reason>` reports it as `SKIPPED`, and skipped counts as passing | Read `Skipped checks:` in the summary and search for `checkov:skip` | Record every skip as an accepted risk with an owner |
+| Resources inside a registry or Git module are never reported | A directory scan does not download external modules | Look for `module` blocks with a remote `source` | Have the user run `checkov -d . --download-external-modules true` |
+| Skip comments are ignored when scanning `tfplan.json` | A plan scan reads the plan file only | Rerun the plan scan and look for the skipped ID | Add `--repo-root-for-plan-enrichment <dir>` |

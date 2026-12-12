@@ -199,11 +199,7 @@ under high concurrency (see #318). Reverting while a proper fix is prepared.
 
 ### commitlint
 
-Enforces Conventional Commits in CI and via git hooks.
-
-```bash
-npm install --save-dev @commitlint/cli @commitlint/config-conventional
-```
+Enforces Conventional Commits in CI and via git hooks. Add `@commitlint/cli` and `@commitlint/config-conventional` to the project's dev dependencies the way its package manager does it; the commitlint local setup guide has the steps: https://commitlint.js.org/guides/local-setup.html. Then set the rules:
 
 ```js
 // commitlint.config.js
@@ -219,11 +215,7 @@ export default {
 
 ### husky (git hook)
 
-```bash
-npm install --save-dev husky
-npx husky init
-echo "npx --no -- commitlint --edit \$1" > .husky/commit-msg
-```
+A `commit-msg` hook that runs commitlint rejects a bad message before the commit exists. Setting one up adds a dev dependency and a git hook to the repository, so it is the developer's step and not the agent's: follow the Husky guide (https://typicode.github.io/husky/get-started.html) and the hook section of the commitlint local setup guide (https://commitlint.js.org/guides/local-setup.html). This skill never installs a hook.
 
 ### GitHub Actions — validate PR title
 
@@ -257,15 +249,7 @@ jobs:
 
 ### semantic-release
 
-Automates versioning and changelog generation from commit history:
-
-```bash
-npm install --save-dev semantic-release \
-  @semantic-release/commit-analyzer \
-  @semantic-release/release-notes-generator \
-  @semantic-release/changelog \
-  @semantic-release/github
-```
+Automates versioning and changelog generation from commit history. Add `semantic-release` and the four plugins named in the config below to the project's dev dependencies the way its package manager does it (documentation: https://semantic-release.org), then configure:
 
 ```json
 // .releaserc.json

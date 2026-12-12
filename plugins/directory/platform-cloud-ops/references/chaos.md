@@ -20,13 +20,9 @@ Covers Chaos Engineering on Kubernetes using Litmus Chaos v3 and Chaos Mesh v2 (
 
 Both installs take their Helm values from `$PLATFORM_SKILLS_HOME/examples/chaos`.
 
-### Where the scripts come from
+### Where the example files come from
 
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ```bash
 helm repo add litmuschaos https://litmuschaos.github.io/litmus-helm/
@@ -53,13 +49,15 @@ kubectl get pods -n litmus
 helm repo add chaos-mesh https://charts.chaos-mesh.org
 helm repo update
 
-# ($PLATFORM_SKILLS_HOME as set in "Where the scripts come from" above)
+# ($PLATFORM_SKILLS_HOME as set in "Where the example files come from" above)
 helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
   --namespace chaos-mesh \
   --create-namespace \
-  --version 2.7.0 \
+  --version 2.8.9 \
   -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
 ```
+
+From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 Verify:
 ```bash
@@ -251,16 +249,21 @@ Experiments are **time-bound and self-terminating**. On `duration` expiry, the t
 
 Manual abort:
 ```bash
-# Litmus
+# Litmus: stop the engine (.spec.engineState takes active or stop), or delete it
+kubectl patch chaosengine pod-delete-engine -n my-namespace \
+  --type merge -p '{"spec":{"engineState":"stop"}}'
 kubectl delete chaosengine pod-delete-engine -n my-namespace
 # Chaos Mesh
 kubectl delete networkchaos network-loss-20pct -n my-namespace
 ```
 
-Chaos Mesh also has a pause API:
+Chaos Mesh can also pause an experiment with an annotation. Pausing starts recovering the injected fault, and the paused time still counts toward `duration`:
 ```bash
 kubectl annotate networkchaos network-loss-20pct \
-  chaos-mesh.org/pause=true -n my-namespace
+  experiment.chaos-mesh.org/pause=true -n my-namespace
+# Resume: remove the annotation
+kubectl annotate networkchaos network-loss-20pct \
+  experiment.chaos-mesh.org/pause- -n my-namespace
 ```
 
 ---

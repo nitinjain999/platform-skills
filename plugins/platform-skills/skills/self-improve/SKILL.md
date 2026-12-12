@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Bootstrap and operate a self-improving, proactive agent workspace.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Path Resolution (applies to all modes)
 
@@ -423,6 +425,15 @@ Steps:
 9. If the source had hooks in `.claude/settings.json`, offer to update them for the new scope
 
 Reference: `references/agent-self-improve.md` → Global vs project scope
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Failures from the session are missing from `ERRORS.md` after exit | `SessionEnd` hooks get 1.5 seconds by default. A `timeout` in a settings file raises that budget (up to 60 seconds); a `timeout` on a plugin-provided hook does not (Claude Code v2.1.346 hooks reference) | `grep -c self-improve-hook ~/.claude/settings.json` prints 0 when only the plugin wires the hook; `.learnings/.pending-errors.log` still has lines | Run `review`, which drains the log. The user may start Claude Code with `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=10000`; that is their choice |
+| Every failure is logged twice | The `platform-guardrails` plugin and a settings file both wire `self-improve-hook` | `grep -n self-improve-hook ~/.claude/settings.json .claude/settings.json` with the plugin enabled | Keep one wiring: show the settings entries and ask before removing them |
+| Nothing is captured at all | `"disableAllHooks": true` in a settings file switches every hook off; a project `false` overrides a user `true` | `grep -n disableAllHooks ~/.claude/settings.json .claude/settings.json .claude/settings.local.json` | Say that this is the cause. Changing it is the user's decision; this skill never sets it |
+| `learnings.sh` exits 3 | Another session holds `.learnings/.drain.lock` | `ls -l "$LEARNINGS_BASE/.learnings/.drain.lock"` shows the lock and its age | Wait a few seconds and retry once. Do not delete the lock: the hook script reclaims a stale one itself |
 
 ---
 

@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Detect and respond to threats inside running containers using Falco.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -251,6 +253,18 @@ kubectl label deployment <name> -n <namespace> security.platform/falco-alert-
 ```
 The workload will be re-admitted on next rollout. Fix the underlying security issue, then re-apply the label to re-admit under policy enforcement.
 
+## Corner cases
+
+Situations where the normal path gives a wrong or confusing result. Examples: `references/runtime-security.md` → Tuning a noisy default rule.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A default rule is too noisy for one workload | Copying the whole rule into the custom file forks it from later upstream changes | The rule name in the alert, for example `Terminal shell in container` | In the custom rules file state only the difference: the rule name, the extra condition and an `override` section with `condition: append` |
+| An override in the custom rules file does not take effect | Order matters: the file with the override must load after the default rules file `/etc/falco/falco_rules.yaml` | The order of the files in the `Loading rules` log lines (debug step 2); it is set by `rules_files` in `falco.yaml`, in the chart by `falco.rules_files` | List the custom file (`/etc/falco/rules.d/custom-rules.yaml`) after the default file |
+| An older snippet uses `append: true`, or re-enables a rule with a bare `enabled: true` | Both are deprecated in favour of `override`. Falco 0.37.0 and later warns on `enabled: true` used as an override, and the `append` key is to be removed in Falco 1.0.0 | Warnings in the Falco log at start | Write `override:` with `condition: append`, or `enabled: replace`. A rule's `priority` and `enabled` can be replaced but not appended |
+| A rule keeps firing, or stays silent, whatever the rules files say | Since Falco 0.38.0 the `rules` section of `falco.yaml` enables and disables rules by name pattern or tag, in order, regardless of `enabled` in the files or any override | `kubectl exec -n falco daemonset/falco -- cat /etc/falco/falco.yaml` and read the `rules:` entries | Use that section to switch a rule off on one cluster; remove a stale entry when a rule should fire again |
+| The chart is raised from 8.0.5 to 9.x and the values are rejected or the driver is not supported | Falco 0.44.0, shipped from chart 9.0.0, dropped the legacy eBPF probe (`driver.kind=ebpf`), the gVisor engine and the gRPC output and server | `helm get values falco -n falco` shows `kind: ebpf` or `grpc` keys | Move to `driver.kind=modern_ebpf` and an HTTP output first. Keep `--version 8.0.5` until the values file is migrated |
+
 ---
 
-After completing this task, log errors and learnings via `/platform-skills:self-improve log`.
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log`, and run it only after the user says yes.

@@ -159,7 +159,9 @@ check_plugin() {
   local md findings
   md="$(printf '%s\n' "$files" | grep -E '\.md$' | sed "s|^|$dir/|")"
   # shellcheck disable=SC2086  # one path per line, none with spaces (layout check)
-  findings="$(bash scripts/directory-scan.sh $md || true)"
+  local scan_rc=0
+  findings="$(bash scripts/directory-scan.sh $md)" || scan_rc=$?
+  [ "$scan_rc" -le 1 ] || fail "$name: scripts/directory-scan.sh did not run (exit $scan_rc), so the text was not checked"
   if [ -n "$findings" ]; then
     fail "$name: text the directory blocks ($(printf '%s\n' "$findings" | wc -l | tr -d ' ') findings); fix the source file, then rebuild:"
     printf '%s\n' "$findings" | sed "s|^$DIR/||; s|^|     |"
@@ -191,6 +193,16 @@ check_plugin() {
   other="$(grep -ohE '\$\{?CLAUDE_PLUGIN_ROOT\}?/[A-Za-z0-9_./-]+' $md \
              | sed -E 's|^\$\{?CLAUDE_PLUGIN_ROOT\}?/||; s|[./]+$||' | sort -u | grep -vx 'examples' | tr '\n' ' ' || true)"
   [ -z "$other" ] || fail "$name: \$CLAUDE_PLUGIN_ROOT paths a directory plugin does not carry (use \$PLATFORM_SKILLS_HOME): $other"
+
+  # A Markdown-only plugin cannot tell the agent to run a script it does not
+  # ship, must not skip git hooks, and carries no build marker.
+  local outside
+  # shellcheck disable=SC2086
+  outside="$(grep -nHE '(^|[[:space:];&|(`])(bash|sh|zsh|python3?|pwsh|node)[[:space:]]+(-[A-Za-z]+[[:space:]]+)*"?\$\{?(PLATFORM_SKILLS_HOME|SCRIPTS|HELPER|skill_dir)|full-plugin-only|core\.hooksPath|hooks disabled' $md | sed "s|^$DIR/||" || true)"
+  if [ -n "$outside" ]; then
+    fail "$name: runs a script from outside the plugin, skips git hooks, or carries a build marker; in the source, wrap the step in full-plugin-only markers and give plain commands outside them:"
+    printf '%s\\n' "$outside" | cut -c1-200 | sed 's|^|     |'
+  fi
 
   # A command cannot take the link the build writes for a path the plugin does
   # not ship: `cp https://github.com/...` copies nothing.

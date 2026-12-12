@@ -533,7 +533,7 @@ Captions must be placed **immediately after** each `<img>` tag.
 |--------|--------|-------|
 | GitHub | CSS `@keyframes` SVG via `<img>` tag | Default output — no JS, no external href, no SMIL |
 | Confluence / Notion | Animated HTML with inline SVG | Embed in HTML macro or Notion embed block |
-| Email / PDF | Static PNG (manual) | `svgexport <file>.svg <file>.png 2x` — requires `npm install -g svgexport` |
+| Email / PDF | Static PNG (manual) | `svgexport <file>.svg <file>.png 2x` — requires svgexport (https://www.npmjs.com/package/svgexport) |
 
 ---
 

@@ -55,11 +55,13 @@ The proxy handles:
 
 ### Prerequisites
 
-- Kubernetes 1.22+
+- Kubernetes 1.31 to 1.35 for Linkerd 2.20 (Linkerd 2.19 supports 1.22 to 1.35). For other releases see the supported-versions table: https://linkerd.io/2-edge/reference/k8s-versions/
 - `linkerd` CLI matching the control plane version
 - A trust anchor certificate (self-signed or cert-manager)
 
 ### Control plane install
+
+`linkerd install` only prints manifests; the `kubectl apply` it is piped into changes the cluster. Show these commands and run them only after the user says yes.
 
 ```bash
 # Pre-flight checks
@@ -106,7 +108,7 @@ spec:
     - client auth
 ```
 
-Then install Linkerd pointing at cert-manager's output:
+Then install Linkerd pointing at cert-manager's output (again only after a yes):
 
 ```bash
 linkerd install \

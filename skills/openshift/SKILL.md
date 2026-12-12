@@ -11,7 +11,9 @@ custom_edit_url: null
 
 Structured guidance for OpenShift SecurityContextConstraints, Routes, GitOps app delivery, and cluster upgrades.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -246,7 +248,7 @@ oc get argocd openshift-gitops -n openshift-gitops
 # List all Applications
 oc get applications -n openshift-gitops
 
-# Force sync
+# Force sync: this changes the cluster. Show the command and run it only after the user says yes, or leave it to the user to run
 oc patch application <app-name> -n openshift-gitops \
   --type merge -p '{"operation":{"sync":{}}}'
 ```
@@ -293,6 +295,8 @@ Wave order convention:
 ### SCC and Argo CD
 
 `argocd-application-controller` needs SCC review permissions or resources bound to SCCs show as `Unknown` in sync status:
+
+The grant below changes cluster RBAC: show the command and run it only after the user says yes, or leave it to the user to run.
 
 ```bash
 oc adm policy add-cluster-role-to-user \
@@ -353,6 +357,8 @@ oc adm upgrade --to=4.15.3
 ```
 
 ### Approve pending operator InstallPlans
+
+Approving an InstallPlan starts the operator update: show the command with the plan name and run it only after the user says yes, or leave it to the user to run.
 
 ```bash
 oc patch installplan <install-plan-name> -n <namespace> \
@@ -415,6 +421,21 @@ oc logs <pod-name> -n <namespace> --previous
 Always end a debug session with:
 - **Validation command** — exact command that confirms the fix worked
 - **Rollback** — how to safely undo the change if it makes things worse
+
+---
+
+## Corner cases
+
+Checked against the OKD 5 documentation (docs.okd.io, latest).
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `oc adm policy who-can use scc <name>` does not list a subject that can use the SCC | It evaluates RBAC bindings only, not the SCC's own `users` and `groups` fields | `oc describe scc <name>` shows the users and groups set directly on the SCC | Read both before deciding who has access |
+| A pod runs under a more privileged SCC than it needs | Admission tries SCCs by priority first, then most restrictive. `anyuid` has priority for cluster administrators | `openshift.io/scc` annotation on the pod (Step 1) | Set `openshift.io/required-scc` in the pod template. The SCC must exist and apply, or admission fails |
+| A change to a default SCC disappears, or platform pods fail after an update | Default SCCs must not be modified; some updates reset them | `oc get scc` | Put the change in a custom SCC (Step 3) |
+| The `warn` and `audit` Pod Security labels on a namespace change by themselves | OpenShift synchronizes them from the service accounts' SCC access. Editing a label by hand stops the sync for that label | `oc get namespace <namespace> -o jsonpath='{.metadata.labels}'` | To own the labels, set `security.openshift.io/scc.podSecurityLabelSync=false` on the namespace (ask first) |
+| The target version is not offered for the update | It is not a recommended update for this cluster | `oc adm upgrade recommend --version <version>` | Pick a recommended version. `--allow-not-recommended` waives known risks and `--force` is heavily discouraged. Rollback to a previous version is not supported |
+| A machine health check reboots worker nodes while the update runs | MachineHealthCheck resources must be paused before an update | `oc get mhc -n openshift-machine-api` | Before updating, with the user's yes: `oc -n openshift-machine-api annotate mhc <mhc_name> cluster.x-k8s.io/paused=""`. Resume with `cluster.x-k8s.io/paused-` |
 
 ---
 

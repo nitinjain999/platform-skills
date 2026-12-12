@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Design, install, debug, review, plan capacity, audit, migrate, and upgrade Karpenter on EKS.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ```bash
 # Verify current stable version before installing (Karpenter uses OCI, not a Helm repo):
@@ -145,7 +147,7 @@ Diagnose why pods are stuck Pending or nodes are not provisioning.
    | `NodeClaim launched but node NotReady` | Bootstrap failure, security group, subnet | `kubectl describe node`, user-data cloud-init logs |
    | `Spot capacity unavailable` | Single AZ or narrow instance family | Add instance families, enable multi-AZ subnets |
    | `Node registers then terminates immediately` | Drift triggered on launch | Check AMI selector — SSM alias resolved to drifted AMI |
-   | `Pods evicted unexpectedly` | Consolidation or expiration | Node annotation `karpenter.sh/disruption-reason` |
+   | `Pods evicted unexpectedly` | Consolidation, drift or expiration | `DisruptionTerminating` events on the Node and NodeClaim; the message names the reason |
    | Private cluster: `node never registers` | Karpenter cannot reach EC2/SQS APIs | VPC endpoints: EC2, SQS, ECR, SSM, S3 |
 
 3. For IAM errors — test the exact API calls Karpenter makes. This starts a pod under the controller's ServiceAccount, so show the command and let the user run it:
@@ -224,9 +226,11 @@ Reconstruct what scaled out or in, when, and why — for post-incident analysis 
      --field-selector involvedObject.kind=NodeClaim \
      --sort-by='.lastTimestamp' | tail -50
 
-   # Layer 2: Disruption reason on terminated nodes (if node still exists)
-   kubectl get node <name> \
-     -o jsonpath='{.annotations.karpenter\.sh/disruption-reason}'
+   # Layer 2: Why Karpenter disrupted a node. The event message reads
+   # "Disrupting Node: <Reason>" (Underutilized, Empty, Drifted, Unhealthy)
+   kubectl get events -A \
+     --field-selector reason=DisruptionTerminating \
+     --sort-by='.lastTimestamp' | tail -50
 
    # Layer 3: Karpenter controller logs filtered to provisioning and disruption
    kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter \
@@ -241,14 +245,15 @@ Reconstruct what scaled out or in, when, and why — for post-incident analysis 
 
 2. Map each event to a cause:
 
-   | `disruption-reason` annotation | Cause | What triggered it |
+   | Signal | Cause | What triggered it |
    |---|---|---|
-   | `consolidation` | Node underutilised or empty | `consolidateAfter` timer elapsed |
-   | `drift` | NodePool, EC2NodeClass, or AMI changed | GitOps push updated NodePool spec |
-   | `expiration` | `expireAfter` TTL elapsed | Routine node rotation |
-   | `interruption` | Spot 2-minute termination notice | AWS Spot capacity reclaim |
-   | `emptiness` | No non-DaemonSet pods remained | Scale-in after workload removed |
-   | (none / node gone) | Spot rebalance recommendation acted on | Check SQS interruption queue messages |
+   | `DisruptionTerminating` event, reason `Underutilized` | Consolidation of an underused node | `consolidateAfter` elapsed and the pods fit elsewhere |
+   | `DisruptionTerminating` event, reason `Empty` | No non-DaemonSet pods remained | Scale-in after workload removed |
+   | `DisruptionTerminating` event, reason `Drifted` | NodePool, EC2NodeClass, or AMI changed | GitOps push updated NodePool spec |
+   | `DisruptionTerminating` event, reason `Unhealthy` | Node Auto Repair replaced an unhealthy node | `NodeRepair` feature gate on; a budget reason since 1.15 |
+   | `SpotInterrupted` event | Spot 2-minute termination notice | AWS Spot capacity reclaim |
+   | `SpotRebalanceRecommendation` event | Informational only | Karpenter publishes the event but does not taint, drain or terminate on it |
+   | No disruption event; `karpenter_nodeclaims_disrupted_total{reason="expired"}` rises | `expireAfter` elapsed | Routine node rotation |
 
 3. For scale-out events, correlate with the workload that triggered provisioning:
    ```bash
@@ -435,7 +440,7 @@ Upgrade Karpenter, including the v0.x → v1.x CRD migration.
 
 1. Identify the upgrade path:
    ```bash
-   helm list -n karpenter
+   helm list -n karpenter   # a karpenter-crd release means the CRDs are managed by their own chart
    kubectl get crd | grep karpenter
    # v0.x CRDs: provisioners.karpenter.sh, awsnodetemplates.karpenter.k8s.aws
    # v1.x CRDs: nodepools.karpenter.sh, ec2nodeclasses.karpenter.k8s.aws, nodeclaims.karpenter.sh
@@ -477,7 +482,14 @@ Upgrade Karpenter, including the v0.x → v1.x CRD migration.
      --namespace karpenter \
      -f karpenter-values.yaml
 
-   # Apply
+   # CRDs first, at the same version as the controller. Upgrading the karpenter chart
+   # never changes CRDs: Helm installs a chart's crds/ directory only on first install
+   helm upgrade --install karpenter-crd oci://public.ecr.aws/karpenter/karpenter-crd \
+     --version <target-version> \
+     --namespace karpenter \
+     --create-namespace
+
+   # Then the controller
    helm upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
      --version <target-version> \
      --namespace karpenter \
@@ -485,9 +497,11 @@ Upgrade Karpenter, including the v0.x → v1.x CRD migration.
      --atomic \
      --timeout 5m
    ```
+   If the `karpenter-crd` install fails with `invalid ownership metadata`, the CRDs were first installed by the controller chart and have to be adopted once: see `references/karpenter.md` → CRD upgrades.
 
 5. Post-upgrade validation:
    ```bash
+   helm list -n karpenter               # karpenter and karpenter-crd at the same version
    kubectl get pods -n karpenter
    kubectl describe nodepool <name>      # Conditions: Ready=True
    kubectl get nodeclaim -A             # No stuck Pending claims
@@ -501,4 +515,19 @@ Upgrade Karpenter, including the v0.x → v1.x CRD migration.
    # NodePool/EC2NodeClass CRs are preserved in etcd — nodes continue running
    ```
 
-Reference: `references/karpenter.md` → Upgrade, v0.x → v1.x migration
+Reference: `references/karpenter.md` → Upgrade checklist (patch/minor), CRD upgrades
+
+---
+
+## Corner cases
+
+Checked against the Karpenter upgrade guide, disruption docs and compatibility matrix at 1.15.4.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| An EC2NodeClass applies without error but launches no nodes (1.15+) | `spec.kubelet` validation moved from CRD rules to the controller in 1.15, so the API server accepts an invalid kubelet configuration and the NodeClass goes `NotReady` | `kubectl get ec2nodeclass <name> -o jsonpath='{.status.conditions[?(@.type=="ValidationSucceeded")]}'` shows `False` with reason `InvalidKubeletConfiguration` or `UnsupportedKubeletConfiguration` | Fix `spec.kubelet`; make CI and GitOps health checks read the `ValidationSucceeded` condition instead of relying on apply being rejected |
+| Bottlerocket NVIDIA nodes fail with `InvalidBlockDeviceMapping` on Kubernetes 1.37+ | Bottlerocket v1.66.0+ `aws-k8s-1.37-nvidia` AMIs have a 6 GiB root snapshot. Karpenter 1.15 raised only the default `/dev/xvda` size, from `4Gi` to `6Gi`; an EC2NodeClass with its own smaller `blockDeviceMappings` cannot launch | `kubectl get ec2nodeclass <name> -o jsonpath='{.spec.blockDeviceMappings}'` | Set the `/dev/xvda` `volumeSize` to at least `6Gi` |
+| Unhealthy nodes are no longer replaced after the upgrade to 1.15 | Node Auto Repair became a voluntary disruption method that respects NodePool budgets under the reason `Unhealthy`, so a `nodes: "0"` budget without `reasons` now blocks repair too | `kubectl get nodepool <name> -o jsonpath='{.spec.disruption.budgets}'` | Give the freeze budget `reasons: ["Empty", "Drifted", "Underutilized"]` and add a separate budget for `Unhealthy` |
+| NodePools break on the upgrade to 1.1.0 or later | 1.1.0 drops the `v1beta1` APIs and makes `nodeClassRef.group` and `nodeClassRef.kind` strictly required | `kubectl get nodepool -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.template.spec.nodeClassRef}{"\n"}{end}'` | Set `group` and `kind` on every NodePool while still on 1.0.x |
+| The cluster still has `Provisioner` or `AWSNodeTemplate` objects | `0.33.0` and later serve only the v1beta1 APIs; `0.32.x` is the only line that serves alpha and beta together | `kubectl get crd \| grep -E 'provisioners\|awsnodetemplates'` | Upgrade to `0.32.x` first and migrate to NodePool and EC2NodeClass there, then continue. Step 2 of `upgrade` describes the migration; the `0.32.x` stop comes before it |
+| An EKS upgrade to 1.36 or 1.37 is planned on an older Karpenter | The compatibility matrix lists Kubernetes 1.36 for Karpenter 1.13 and later, and 1.37 for 1.15.x only | `helm list -n karpenter` | Upgrade Karpenter, CRDs first, before the control plane |

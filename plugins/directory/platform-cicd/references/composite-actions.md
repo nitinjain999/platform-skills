@@ -300,7 +300,7 @@ runs:
 
     - name: Setup Node.js
       id: setup
-      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: ${{ inputs.node_version }}
 
@@ -561,7 +561,7 @@ After OIDC credentials are configured, the runner needs a kubeconfig that points
 
 ```yaml
 - name: Configure AWS credentials via OIDC
-  uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7  # v6.0.0
+  uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
   with:
     role-to-assume: ${{ vars.AWS_ROLE_ARN }}
     aws-region: us-east-1
@@ -596,7 +596,7 @@ subjects:
 
 ```yaml
 - name: Azure login via OIDC
-  uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43  # v3.0.0
+  uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
   with:
     client-id: ${{ vars.AZURE_CLIENT_ID }}
     tenant-id: ${{ vars.AZURE_TENANT_ID }}

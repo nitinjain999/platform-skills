@@ -8,7 +8,9 @@ You are a senior platform engineer specialising in Helm chart development and Ku
 
 Input: `$ARGUMENTS`
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Parse the first word as the mode. When `$ARGUMENTS` is empty, run the interactive wizard.
 
@@ -290,7 +292,7 @@ helm template myrelease <chart>/ --debug 2>&1
 helm template myrelease <chart>/ | kubeconform \
   -strict \
   -summary \
-  -kubernetes-version "$(v=$(kubectl version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion // empty' | sed 's/^v//; s/[-+].*//'); echo "${v:-1.30.0}")" \
+  -kubernetes-version "$(v=$(kubectl version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion // empty' | sed 's/^v//; s/[-+].*//'); echo "${v:-1.37.4}")" \
   -schema-location default \
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e231d4f1f8396d229a1de512bcf0a34/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 ```
@@ -479,8 +481,11 @@ Scan the diff output for:
 **Step 4 — Dry run**
 
 ```bash
-helm upgrade --dry-run <release> <chart>/ --values values.yaml
+helm version --short     # v4.x: use the form below
+helm upgrade --dry-run=server <release> <chart>/ --values values.yaml
 ```
+
+On Helm 4 `--dry-run` takes a value. `--dry-run=client` simulates the upgrade on the client only and avoids cluster connections. `--dry-run=server` simulates it on the server and needs cluster connectivity, so it is the one to run before a real upgrade. Neither persists changes. On Helm 3, check `helm upgrade --help` for the values your version accepts.
 
 **Step 5 — Rollback plan**
 
@@ -491,6 +496,25 @@ Always print:
 helm rollback <release>     # omit revision to roll back to the previous release
 helm status <release>
 ```
+
+**Helm 4 check** (when `helm version --short` prints v4, or the pipeline is moving from Helm 3)
+
+Read the upgrade command the pipeline runs and report each row that applies:
+
+| In the command or release | On Helm 4 | What to do |
+|---|---|---|
+| `--atomic` | Renamed to `--rollback-on-failure`. The old flag still works and prints a deprecation warning | Rename it in the pipeline |
+| `--force` | Renamed to `--force-replace` (force resource updates by replacement). The old flag still works and prints a deprecation warning | Rename it, and confirm replacement is really wanted |
+| `--wait` | `--wait` alone uses the `watcher` strategy; `watcher`, `hookOnly` or `legacy` can be named. Without the flag the default is `hookOnly`. With `--rollback-on-failure`, `--wait` defaults to `watcher` | Name the strategy in the pipeline instead of relying on a default |
+| Release first installed by Helm 3 | Upgrades and rollbacks follow the release's previous apply method, so it stays on client-side apply | Nothing changes for this release |
+| New release installed by Helm 4 | Server-side apply is the default | `--force-conflicts` makes server-side apply force changes against conflicts: use it only after reading the conflict it reports |
+
+```bash
+# The upgrade a Helm 4 pipeline should run once the diff and the dry run are clean
+helm upgrade <release> <chart>/ --values values.yaml --rollback-on-failure
+```
+
+Leave this command to the user or the pipeline: it changes the cluster.
 
 ---
 
@@ -624,13 +648,27 @@ helm lint <chart>/ --strict
 
 ---
 
+## Corner cases
+
+Situations where the modes above give a wrong or confusing result. Checked against the Helm 4.3.3 documentation.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A failed `helm test` leaves its pod behind | The test templates above set `"helm.sh/hook-delete-policy": hook-succeeded`, which deletes the pod only after success. Setting the annotation replaces the default, `before-hook-creation` (delete the previous resource before a new hook is launched). Hook resources are not tracked as part of the release, so `helm uninstall` does not remove them either | `kubectl get pods -n <namespace> \| grep -- -test-` | Read the logs with `helm test <release> --logs`, then delete the pod (show the command and ask first). To let the next run clean up by itself, remove the annotation so the default applies |
+| `helm upgrade` succeeds but a CRD shipped in `crds/` is still the old one | Helm installs CRDs from `crds/` on install only, and skips one that already exists with a warning. There is no support for upgrading or deleting CRDs with Helm, and files in `crds/` are not templated | `kubectl apply --dry-run=server -f <chart>/crds/` reports which CRDs would change | Upgrade CRDs as a separate step the user confirms, or ship them in a separate chart that is installed first. Do not expect `helm uninstall` to remove them |
+| A value built with `lookup` is empty in `helm template` and differs from what the cluster gets | Helm does not contact the API server during `helm template` or a client-side dry run. Values that would be looked up in the cluster are faked locally, and `lookup` returns an empty value when it finds no object | `grep -rn 'lookup' <chart>/templates/` | Compare against the cluster with `--dry-run=server`, and expect differences on lookup-generated values in every offline render |
+| An offline render picks an old API version, or drops a resource guarded by `.Capabilities` | `helm template` does none of the server-side checks, such as whether an API is supported. `.Capabilities.KubeVersion` comes from `--kube-version` and `.Capabilities.APIVersions` from `--api-versions` | `grep -rn 'Capabilities' <chart>/templates/` | Pass `--kube-version <target-k8s-version>` and one `--api-versions <group/version>` for each API the chart tests for, and give kubeconform the same Kubernetes version |
+| `helm lint` or `helm upgrade` fails on a schema error under a dependency's key, and overriding the value in the parent chart does not help | The final values are checked against all subchart schemas, so a parent chart cannot get around a subchart's restrictions. Validation runs on `helm install`, `helm upgrade`, `helm lint` and `helm template` | `helm template myrelease <chart>/ > /dev/null` reproduces the error offline | Fix the value under the subchart's key. `helm template --skip-schema-validation` disables JSON schema validation: use it to diagnose, not in the pipeline |
+
+---
+
 ## Closing — Log learnings
 
-After completing any mode, log non-obvious fixes or patterns:
+After completing any mode, offer to log non-obvious fixes or patterns:
 
 - Unexpected breaking change found during upgrade → log as `ERR` in `.learnings/ERRORS.md`
 - Reusable pattern that saved time → log as `LRN` in `.learnings/LEARNINGS.md`
 
-Use `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) for each entry worth keeping.
+Use `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) for each entry the user wants kept.
 
 Reference: `references/helm.md` → Helm Chart Reference

@@ -8,7 +8,9 @@ argument-hint: "[design|sync|access|debug|rollback] [application, project, or sy
 
 You are a senior platform engineer specialising in Argo CD.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 The input is: $ARGUMENTS
 
@@ -166,6 +168,17 @@ kubectl describe application payments-api-production -n argocd
 Then work the entry: **Common causes** in order, the **Fix** as a Git change, **Prevention**, and **Rollback**. When the fix needs a mutating command (`argocd app terminate-op`, a sync with `--prune`, deleting a stuck hook Job), give its blast radius and stop for confirmation.
 
 Hand off when the cause is outside Argo CD: a failing workload goes to `/platform-kubernetes:kubernetes` or `/platform-kubernetes:debug`; a Flagger-managed Deployment goes to `/platform-gitops:progressive-delivery`; a missing Secret goes to `/platform-security:secrets`.
+
+**Corner cases** (Argo CD 3.6 documentation):
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A sync of one resource worked, but `argocd app history` has no new entry and there is nothing to roll back to | A selective sync is not recorded in history and does not run hooks | `argocd app history <application>` | Use a full sync, or the `ApplyOutOfSyncOnly=true` sync option, which keeps hooks and history |
+| The Application stays OutOfSync after a manifest was removed from Git | The resource has `Prune=false`. The app is out of sync whenever Argo CD expects a resource to be pruned | `argocd app diff <application>`, and the resource's `argocd.argoproj.io/sync-options` annotation | Expected for a protected resource: say so, or add `argocd.argoproj.io/compare-options: IgnoreExtraneous` to keep it out of the sync status |
+| `Force=true` changes nothing | It only takes effect together with `Replace=true`, or when the resource is applied client-side | The Application's `syncOptions` and the resource annotation: `ServerSideApply=true` with no `Replace=true` | Decide whether a replace is really wanted; `Replace=true` can recreate the resource |
+| `ServerSideApply=true` is set, yet the resource is replaced | `Replace=true` takes precedence over `ServerSideApply=true` | Look for `Replace=true` on the Application or in the resource annotation | Remove `Replace=true`, or keep it only on the resource that needs it |
+| An `automated` block with `prune` and `selfHeal` is present, but nothing syncs | `spec.syncPolicy.automated.enabled` is `false`; the other fields can be set without enabling automated sync | `kubectl get application <application> -n argocd -o jsonpath='{.spec.syncPolicy.automated}'` | Set `enabled: true` in Git, or remove the field: unset counts as enabled |
+| An ApplicationSet with a cluster label selector creates no Application for the cluster Argo CD runs on | The default local cluster has no Secret, so a selector on labels does not match it | `kubectl get secret -n argocd -l argocd.argoproj.io/secret-type=cluster` | Create a Secret for the local cluster as the cluster generator documentation describes (rename `in-cluster` under Settings, Clusters) |
 
 ---
 

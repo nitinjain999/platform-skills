@@ -160,9 +160,19 @@ for name in skills:
     rendered.append((name, target, "---\n" + "\n".join(kept) + "\n---\n" + body, body))
 
 os.makedirs(dest, exist_ok=True)
-for d in os.listdir(dest):
-    if d == PREFIX or d.startswith(PREFIX + "-"):
-        shutil.rmtree(os.path.join(dest, d))
+stale = [d for d in os.listdir(dest) if d == PREFIX or d.startswith(PREFIX + "-")]
+# A previous render is replaced. A symlink, or the clone this script runs from,
+# is somebody's own work: stop instead of deleting it.
+source_root = os.path.realpath(root)
+for d in stale:
+    path = os.path.join(dest, d)
+    real = os.path.realpath(path)
+    if os.path.islink(path):
+        sys.exit(f"render-skills: {path} is a symlink (an earlier link install). Remove it yourself, then run this again.")
+    if source_root == real or source_root.startswith(real + os.sep):
+        sys.exit(f"render-skills: {path} holds the repository this script runs from. Choose another destination or move the clone.")
+for d in stale:
+    shutil.rmtree(os.path.join(dest, d))
 
 for name, target, text, body in rendered:
     out_dir = os.path.join(dest, target)

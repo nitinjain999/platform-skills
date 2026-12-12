@@ -11,7 +11,9 @@ custom_edit_url: null
 
 Structured guidance for AWS CloudFront, WAF, Lambda@Edge, and multi-account security patterns.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Interactive Wizard (fires when no mode is provided)
 
@@ -358,6 +360,21 @@ Then generate complete module files:
 ```
 
 **Non-negotiable patterns in every generated module:**
+
+---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| OAC is attached, but the origin is the bucket's website endpoint | A bucket configured as a website endpoint must be set up as a custom origin; OAC and OAI cannot be used with it | The origin domain name in `aws cloudfront get-distribution-config --id <distribution-id>` | Point the origin at the regular bucket endpoint and keep OAC, or keep the website endpoint without OAC |
+| The bucket policy is right, yet objects encrypted with SSE-KMS are not served | The distribution also needs permission to use the KMS key | The key policy: a statement for `cloudfront.amazonaws.com` allowing `kms:Decrypt`, `kms:Encrypt` and `kms:GenerateDataKey*`, with an `AWS:SourceArn` condition on the distribution ARN | Add that statement to the key policy |
+| CloudFront loses access to the bucket during an OAI to OAC migration | The OAI statement was removed from the bucket policy before the distribution was fully deployed with OAC | The bucket policy holds both the OAI principal and the `cloudfront.amazonaws.com` statement | Allow both first, switch the distribution to OAC, and remove the OAI statement only after full deployment |
+| HTTP 502 after a viewer-request function adds `CloudFront-Viewer-Country` | CloudFront adds its own headers after the viewer request event, and a viewer-request function that adds this header fails validation | The function code and the event type it is attached to | Read these headers in an origin-request or origin-response function, with the header added through a cache policy or origin request policy |
+| A function that runs in Lambda cannot be used at the edge | Lambda@Edge does not support arm64, container images, layers, environment variables, VPC access, X-Ray or provisioned concurrency | The function's architecture, package type, layers, environment variables, VPC configuration and tracing | Package it as a zip for x86_64 without those features |
+| A rate-based rule lets a burst through, or keeps blocking after traffic drops | The rate is an estimate, not an exact limit; detection and release usually lag by under 30 seconds and can take up to several minutes | The rule's entries in the WAF logs around the burst | Do not treat it as a precise limiter. Changing the rule's rate settings resets its counts and can pause limiting for up to a minute, so avoid tuning it during an attack |
+
+Sources: Amazon CloudFront Developer Guide, [Restrict access to an Amazon S3 origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html) and [Restrictions on Lambda@Edge](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html); AWS WAF Developer Guide, [Rate-based rule caveats](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html). Read on 2026-12-12.
 
 ---
 

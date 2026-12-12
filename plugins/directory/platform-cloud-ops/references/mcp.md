@@ -40,8 +40,8 @@ Host (client)                    MCP Server
 | Transport | Use Case | Notes |
 |-----------|----------|-------|
 | `stdio` | Local CLI tools, Claude Desktop | Process-level isolation, simplest |
-| `SSE` (HTTP) | Remote servers, web services | Requires auth layer |
-| `HTTP` (Streamable) | Production APIs | Preferred for new remote servers |
+| Streamable HTTP | Remote servers, production APIs | The standard HTTP transport; needs an auth layer |
+| HTTP+SSE | Clients that have not moved yet | Superseded by Streamable HTTP in the 2025-03-26 protocol revision; do not build new servers on it |
 
 ---
 
@@ -134,28 +134,48 @@ const transport = new StdioServerTransport();
 await server.connect(transport);
 ```
 
-### HTTP/SSE Transport (remote)
+### Streamable HTTP Transport (remote)
+
+Streamable HTTP is the specification's standard transport for a remote server: each message is an HTTP POST to one MCP endpoint, and the reply is a JSON object or an SSE stream scoped to that request. The older HTTP+SSE transport (a long-lived SSE stream plus a separate POST endpoint) was superseded in the 2025-03-26 protocol revision; keep it only for clients that have not moved.
+
+This section uses the SDK 2.x packages `@modelcontextprotocol/server`, `@modelcontextprotocol/express` and `@modelcontextprotocol/node`, with `express`. The sections above still show the 1.x `@modelcontextprotocol/sdk` imports; the [upgrade guide](https://ts.sdk.modelcontextprotocol.io/v2/migration/upgrade-to-v2) lists what changes. Verified against typescript-sdk v2.5.0, [Serve with Express](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.5.0/docs/serving/express.md).
 
 ```typescript
-import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
-import express from "express";
+import { createMcpExpressApp } from "@modelcontextprotocol/express";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import * as z from "zod/v4";
 
-const app = express();
-const transports = new Map<string, SSEServerTransport>();
-
-app.get("/sse", async (req, res) => {
-  const transport = new SSEServerTransport("/message", res);
-  transports.set(transport.sessionId, transport);
-  await server.connect(transport);
+// The factory runs once per request, so each call gets a fresh McpServer.
+const handler = createMcpHandler(() => {
+  const server = new McpServer({ name: "notes", version: "1.0.0" });
+  server.registerTool(
+    "add-note",
+    { description: "Append a note", inputSchema: z.object({ text: z.string() }) },
+    async ({ text }) => ({ content: [{ type: "text", text: `Saved: ${text}` }] })
+  );
+  return server;
 });
 
-app.post("/message", async (req, res) => {
-  const sessionId = req.query.sessionId as string;
-  const transport = transports.get(sessionId);
-  await transport?.handlePostMessage(req, res);
-});
+// express() with express.json() already installed; the default 127.0.0.1 bind validates Host and Origin.
+const app = createMcpExpressApp();
+const node = toNodeHandler(handler);
+app.all("/mcp", (req, res) => void node(req, res, req.body));
 
 app.listen(3000);
+```
+
+- Binding to all interfaces drops the default host check, so name the hosts you serve: `createMcpExpressApp({ host: "0.0.0.0", allowedHosts: ["api.example.com"] })`.
+- For bearer tokens, `requireBearerAuth` from `@modelcontextprotocol/express` goes in front of the route as middleware and takes your token verifier. The SDK's [Authorization guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.5.0/docs/serving/authorization.md) covers writing one.
+
+**Validation** (with the server running locally):
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+# Expected: one SSE "message" event whose data carries the tools/list result, including add-note
 ```
 
 ---
@@ -208,8 +228,36 @@ async def user_profile(user_id: str) -> str:
 ```python
 if __name__ == "__main__":
     mcp.run()        # stdio (default)
-    # mcp.run(transport="sse")   # SSE
 ```
+
+### Streamable HTTP (SDK 2.x)
+
+To serve on a port instead of stdio, name the transport in `run()`:
+
+```python
+from mcp.server import MCPServer
+
+mcp = MCPServer("bookshop")
+
+
+@mcp.tool()
+def search_books(query: str) -> str:
+    """Search the catalog by title or author."""
+    return f"Found 3 books matching {query!r}."
+
+
+if __name__ == "__main__":
+    mcp.run(transport="streamable-http", port=3001)
+```
+
+Clients connect to `http://127.0.0.1:3001/mcp`. Transport options go to `run()`, not to the constructor:
+
+- `host` and `port`: where to listen. Defaults `127.0.0.1` and `8000`.
+- `streamable_http_path`: where the MCP endpoint lives. Default `/mcp`.
+- `json_response=True`: answer each POST with a single JSON body instead of an SSE stream.
+- `stateless_http=True`: a fresh transport per request, no session tracking.
+
+On SDK 2.x `FastMCP` is renamed `MCPServer`, and `from mcp.server.fastmcp import FastMCP` fails with `ModuleNotFoundError`; the examples above this subsection still use the 1.x name. `mcp.run(transport="sse")` still works for clients that have not moved, but do not build a new server on it. Verified against python-sdk v2.3.0: [Running your server](https://github.com/modelcontextprotocol/python-sdk/blob/v2.3.0/docs/run/index.md) and the [migration guide](https://github.com/modelcontextprotocol/python-sdk/blob/v2.3.0/docs/migration.md).
 
 ---
 
@@ -282,12 +330,7 @@ async def risky_op(id: str) -> str:
 
 ### MCP Inspector
 
-Run the inspector yourself in your own terminal; the skill prints this command and does not run it. The version is pinned so that `npx` fetches a known release, not whatever was published last. Modes and flags are in the [MCP Inspector documentation](https://modelcontextprotocol.io/docs/tools/inspector).
-
-```bash
-# Launch interactive protocol debugger
-npx @modelcontextprotocol/inspector@2.19.0 node dist/index.js
-```
+Test the server with the MCP Inspector in your own terminal; the skill does not run it. Modes and flags are in the [MCP Inspector documentation](https://modelcontextprotocol.io/docs/tools/inspector).
 
 Verify:
 - Tools appear in the tool list
@@ -322,7 +365,7 @@ app.use((req, res, next) => {
 ```typescript
 import rateLimit from "express-rate-limit";
 
-app.use("/message", rateLimit({
+app.use("/mcp", rateLimit({
   windowMs: 60 * 1000,
   max: 100,
   message: { error: "Too many requests" },
@@ -346,7 +389,7 @@ return { content: [{ type: "text", text: JSON.stringify({ status: "authenticated
 - [ ] All tool inputs validated with Zod or Pydantic schemas
 - [ ] Error paths return `isError: true`, not unhandled exceptions
 - [ ] No credentials or secrets in resource content or tool responses
-- [ ] Authentication on HTTP/SSE transports
+- [ ] Authentication on HTTP transports
 - [ ] Rate limiting configured
 - [ ] Protocol compliance verified with MCP Inspector
 - [ ] Secrets supplied at runtime (the host config's `env` block or a secret manager), never hard-coded in source or committed config

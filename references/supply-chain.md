@@ -46,7 +46,7 @@ permissions:
   packages: write   # required to push to GHCR
 
 - name: Install Cosign
-  uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a  # v3.8.1
+  uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
 
 - name: Sign image
   run: |
@@ -88,7 +88,7 @@ permissions:
   packages: write   # required to push attestation to GHCR
 
 - name: Generate SBOM
-  uses: anchore/sbom-action@e11c554f704a0b820cbf8c51673f6945e0731532  # v0.20.0
+  uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
   with:
     image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
     format: spdx-json
@@ -115,7 +115,7 @@ permissions:
 cosign download attestation \
   --predicate-type https://spdx.dev/Document \
   ghcr.io/<org>/<image>@<digest> \
-  | jq '.payload | @base64d | fromjson'
+  | jq '(.dsseEnvelope.payload // .payload) | @base64d | fromjson'
 ```
 
 ---
@@ -128,7 +128,7 @@ Both tools scan container images for CVEs. Use Trivy for new setups; use Grype i
 
 ```yaml
 - name: Scan image
-  uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5  # v0.30.0
+  uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
   with:
     image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
     format: table
@@ -144,7 +144,7 @@ Both tools scan container images for CVEs. Use Trivy for new setups; use Grype i
 
 ```yaml
 - name: Scan with Grype
-  uses: anchore/scan-action@16910d14a7731ecfd3ac9785e39a479f53cca83c  # v3.9.0
+  uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6  # v7.4.3
   with:
     image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
     fail-build: true
@@ -192,7 +192,7 @@ jobs:
 
       - name: Build and push
         id: build
-        uses: docker/build-push-action@48aba3b46d1b1fec4febb7c5d0c644b249a11355  # v6.10.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           push: true
           tags: ghcr.io/<org>/<image>:${{ github.sha }}
@@ -203,7 +203,7 @@ jobs:
       actions: read
       id-token: write
       packages: write
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@5a775b367a56d5bd118a224a811bba288150a563  # v2.0.0
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0  # upstream requires a full tag here, a SHA fails
     # Pin to a specific release SHA for production. Get SHA via:
     # gh api repos/slsa-framework/slsa-github-generator/git/ref/tags/v2.0.0
     with:

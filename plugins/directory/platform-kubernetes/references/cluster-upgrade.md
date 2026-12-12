@@ -2,7 +2,7 @@
 
 Covers all `/platform-kubernetes:cluster-upgrade` mode logic: planning a Kubernetes minor-version upgrade, finding removed APIs in source, rendered Helm and the live cluster, checking add-on compatibility, finding PodDisruptionBudgets that block node drains, rotating nodes, and rolling back on EKS.
 
-**Verified against:** Amazon EKS version rollback (announced July 2026), AWS CLI 2.37 (`update-cluster-version --rollback-config` and `--force`, `list-insights`), pluto v5.24.4. Version-sensitive claims are marked inline.
+**Verified against:** Amazon EKS version rollback (announced July 2026), AWS CLI 2.43.7 (first verified on 2.37; `update-cluster-version --rollback-config` and `--force`, `list-insights`), pluto v5.24.7. Version-sensitive claims are marked inline.
 
 ## Contents
 

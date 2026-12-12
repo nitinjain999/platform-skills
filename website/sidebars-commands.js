@@ -11,12 +11,22 @@ const sidebars = {
   // ── Commands sidebar ───────────────────────────────────────────────
   commandsSidebar: [
     {
+      // How to use the handbook comes before the list of commands. This is a
+      // link, not a doc of this plugin: the page is the standalone Markdown page
+      // src/pages/using-the-handbook.md. A link item carries no doc id, so the
+      // coverage test neither requires nor rejects it.
+      type: 'link',
+      label: 'Using the handbook',
+      href: '/using-the-handbook',
+    },
+    {
       // First for a reason: it is the one command a new reader can run without
       // knowing any of the others.
       type: 'category',
       label: 'Start Here',
       items: [
         { type: 'doc', id: 'start' },
+        { type: 'doc', id: 'dev-setup' },
       ],
     },
     {
@@ -42,6 +52,7 @@ const sidebars = {
         { type: 'doc', id: 'karpenter' },
         { type: 'doc', id: 'cluster-upgrade' },
         { type: 'doc', id: 'backup-dr' },
+        { type: 'doc', id: 'cert-manager' },
       ],
     },
     {
@@ -79,6 +90,8 @@ const sidebars = {
         { type: 'doc', id: 'composite-actions' },
         { type: 'doc', id: 'commit' },
         { type: 'doc', id: 'renovate' },
+        { type: 'doc', id: 'gitlab-ci' },
+        { type: 'doc', id: 'dockerfile' },
       ],
     },
     {

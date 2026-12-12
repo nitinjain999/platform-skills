@@ -36,7 +36,7 @@ trivy --version   # expect >= 0.50.0
 - name: Install Trivy
   uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567  # v0.3.1
   with:
-    version: v0.76.0   # the default is latest; pin it
+    version: v0.77.0   # the default is latest; pin it
 ```
 
 Or use the official action (pinned to SHA):
@@ -117,7 +117,7 @@ jobs:
 
       - name: Upload SARIF to GitHub Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@f411752efdf656cb71aa17b755b22c890960da1d  # v3.35.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
         with:
           sarif_file: trivy-results.sarif
 ```
@@ -276,7 +276,7 @@ trivy sbom \
 
 - name: Upload SBOM scan results
   if: always()
-  uses: github/codeql-action/upload-sarif@f411752efdf656cb71aa17b755b22c890960da1d  # v3.35.5
+  uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
   with:
     sarif_file: trivy-sbom.sarif
 ```
@@ -289,18 +289,20 @@ trivy sbom \
 
 `trivy k8s` scans the cluster of the current kubectl context. A positional argument is read as a context name, so pass one only to scan a different context.
 
+By default `trivy k8s` runs four scanners: `vuln`, `misconfig`, `secret` and `rbac`. This mode is about image CVEs, so pass `--scanners vuln`; it is also faster and keeps the report to what the mode promises.
+
 ```bash
-# Summary of all workloads
-trivy k8s --report summary
+# Image CVEs, summary of all workloads
+trivy k8s --scanners vuln --report summary
 
 # Full detail — slow on large clusters
-trivy k8s --report all
+trivy k8s --scanners vuln --report all
 
 # Scope to a single namespace
-trivy k8s --include-namespaces production --report summary
+trivy k8s --scanners vuln --include-namespaces production --report summary
 ```
 
-This scans images referenced in running pods — it is NOT manifest posture scanning. For manifest posture (does this manifest satisfy Kyverno policies?), use `/platform-security:kyverno apply`.
+With `--scanners vuln` this scans images referenced in running pods — it is NOT manifest posture scanning. For manifest posture (does this manifest satisfy Kyverno policies?), use `/platform-security:kyverno`.
 
 ### Trivy Operator — continuous monitoring via Flux HelmRelease
 
@@ -334,7 +336,7 @@ spec:
   chart:
     spec:
       chart: trivy-operator
-      version: "0.33.2"
+      version: "0.39.0"
       sourceRef:
         kind: HelmRepository
         name: aquasecurity
@@ -347,8 +349,8 @@ spec:
       enabled: true    # expose Prometheus metrics
     operator:
       scanJobTimeout: 5m
-      # Scope to specific namespaces (omit to scan all)
-      # targetNamespaces: "production,staging"
+    # Scope to specific namespaces (omit to scan all). This is a top-level chart value, not a key under operator.
+    # targetNamespaces: "production,staging"
 ```
 
 #### Query VulnerabilityReports
@@ -458,6 +460,73 @@ done < .trivyignore
 
 ---
 
+## VEX: a CVE that does not affect the product
+
+`.trivyignore` hides a CVE until a date. A VEX (Vulnerability Exploitability Exchange) document states that the product is not affected and why, per package, in a format other scanners and your customers can read. Use `.trivyignore` when the CVE applies and you accept it for now. Use VEX when it does not apply at all: the vulnerable code is not in the image, or it is never executed.
+
+Trivy marks VEX support as experimental, so pin the Trivy version in CI before a gate depends on it. OpenVEX works on every target (image, filesystem, repository, SBOM, Kubernetes). CycloneDX VEX works only when the scan target is a CycloneDX SBOM.
+
+**1. Find the package URL (PURL) of the affected package.** Trivy matches a VEX statement by PURL, and the JSON report carries it:
+
+```bash
+trivy image --format json --output report.json ghcr.io/acme/payments-api:1.8.2
+jq -r '.Results[].Vulnerabilities[]?
+       | select(.VulnerabilityID == "CVE-2019-8457")
+       | .PkgIdentifier.PURL' report.json
+# pkg:deb/debian/libdb5.3@5.3.28%2Bdfsg1-0.8?arch=amd64&distro=debian-11.8
+```
+
+**2. Write the OpenVEX document.** Show it to the user and ask before writing the file. The `justification` is the user's statement, never a guess.
+
+```json
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://acme.example/vex/payments-api-2026-12-12",
+  "author": "Acme Platform Security",
+  "timestamp": "2026-12-12T10:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2019-8457"},
+      "products": [
+        {
+          "@id": "pkg:oci/payments-api?repository_url=ghcr.io%2Facme%2Fpayments-api",
+          "subcomponents": [
+            {"@id": "pkg:deb/debian/libdb5.3"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path"
+    }
+  ]
+}
+```
+
+- The product is the image, as a `pkg:oci/` PURL. The subcomponent is the package inside it. A statement with the image alone and no subcomponent suppresses every instance of that CVE in the image.
+- A PURL without a version applies to all versions of the package. Add the version to limit the statement to one.
+- Trivy filters a finding when the matching statement has `status` set to `not_affected`.
+
+**3. Scan with the document and show what it suppressed.**
+
+```bash
+jq empty payments-api.openvex.json    # the file parses as JSON
+trivy image --vex payments-api.openvex.json --show-suppressed \
+  --severity HIGH,CRITICAL --exit-code 1 ghcr.io/acme/payments-api:1.8.2
+```
+
+The scan log prints `Filtered out the detected vulnerability` with the CVE ID, the status and the justification, and `--show-suppressed` adds a table of suppressed findings with their source. Keep `--show-suppressed` in CI so a suppressed CVE stays visible in the job log.
+
+Rules:
+
+1. Commit the VEX file next to `.trivyignore` and review it in pull requests like code.
+2. A VEX statement has no expiry date. Re-check it when the package version or the code path it relies on changes.
+3. One statement per CVE and package, with the narrowest product and subcomponent that is true.
+
+Sources: [Local VEX files](https://github.com/aquasecurity/trivy/blob/main/docs/guide/supply-chain/vex/file.md) and [filtering](https://github.com/aquasecurity/trivy/blob/main/docs/guide/configuration/filtering.md) in the Trivy documentation.
+
+---
+
 ## `trivy.yaml` — persistent config
 
 ```yaml
@@ -474,6 +543,56 @@ ignorefile: .trivyignore
 format: table
 exit-code: 1
 ```
+
+---
+
+## Vulnerability database: mirrors, caching and air-gapped runs
+
+Trivy ships without its databases and fetches them as OCI images when a scan starts: `trivy-db` (CVEs), `trivy-java-db` (an index used only for JAR scanning) and `trivy-checks` (misconfiguration checks). It tries `mirror.gcr.io/aquasec` first, then `ghcr.io/aquasecurity`. Both are public free infrastructure, so a busy CI fleet or a restricted network sees `FATAL failed to download vulnerability DB`.
+
+**Download once, scan many times.** Run the download as its own step, cache the directory between jobs, and skip the update in the scans:
+
+```bash
+trivy image --download-db-only --cache-dir .trivy-cache
+trivy image --skip-db-update --cache-dir .trivy-cache \
+  --severity HIGH,CRITICAL --exit-code 1 ghcr.io/acme/payments-api:1.8.2
+```
+
+A scan with `--skip-db-update` uses whatever database is in the cache, so refresh the cached copy at least daily or new CVEs go unreported.
+
+**Use an internal mirror, keep the public locations as fallback.** `--db-repository` replaces the defaults, so list them again after the mirror. Trivy tries the locations in order and moves on when one answers 429 or 5xx:
+
+```bash
+trivy image \
+  --db-repository registry.acme.example/security/trivy-db \
+  --db-repository mirror.gcr.io/aquasec/trivy-db \
+  --db-repository ghcr.io/aquasecurity/trivy-db \
+  ghcr.io/acme/payments-api:1.8.2
+```
+
+`--java-db-repository` works the same way for the Java index. `GITHUB_TOKEN` does not raise the limit for database downloads; Trivy's documentation says so explicitly.
+
+**Air-gapped runner.** Each external call has its own switch, and `--skip-db-update` covers only the first:
+
+```bash
+trivy image \
+  --skip-db-update --skip-java-db-update --skip-check-update \
+  --offline-scan \
+  --skip-version-check --disable-telemetry \
+  registry.acme.example/payments-api:1.8.2
+```
+
+| Flag | What it stops |
+|---|---|
+| `--skip-db-update` | download of `trivy-db` |
+| `--skip-java-db-update` | download of `trivy-java-db` |
+| `--skip-check-update` | download of `trivy-checks`; the checks built into the binary are used instead |
+| `--offline-scan` | lookups against Maven Central during Java scanning |
+| `--skip-version-check`, `--disable-telemetry` | the two separate calls to `check.trivy.dev`; one flag alone does not stop both |
+
+The databases still have to reach the runner: host them in your own registry as Trivy's [self-hosting guide](https://github.com/aquasecurity/trivy/blob/main/docs/guide/advanced/self-hosting.md) describes, and point `--db-repository` at it.
+
+Sources: [databases](https://github.com/aquasecurity/trivy/blob/main/docs/guide/configuration/db.md), [connectivity and air-gap](https://github.com/aquasecurity/trivy/blob/main/docs/guide/advanced/air-gap.md) and [troubleshooting](https://github.com/aquasecurity/trivy/blob/main/docs/guide/references/troubleshooting.md) in the Trivy documentation (v0.77.0).
 
 ---
 
@@ -497,8 +616,9 @@ exit-code: 1
 | Symptom | Cause | Fix |
 |---|---|---|
 | `FATAL image pull failed` | Registry auth missing | Log in to the registry in your own terminal (`docker login <registry>` or `trivy registry login`); in CI map the token through `env:` (`GITHUB_TOKEN` for `ghcr.io`) |
-| `FATAL failed to analyze` | Corrupted layer cache | `trivy image --clear-cache` then re-run |
-| `database download failed` | Network / proxy blocks `ghcr.io` | Set `TRIVY_DB_REPOSITORY` to a mirror, or use `--offline-scan` with pre-downloaded DB |
+| `FATAL failed to analyze` | Corrupted layer cache | `trivy clean --scan-cache` then re-run (`trivy image` no longer has `--clear-cache`) |
+| `FATAL failed to download vulnerability DB` | Network or proxy blocks `mirror.gcr.io` and `ghcr.io`, or the registry rate limits the runner | Point `--db-repository` at a mirror, or scan with `--skip-db-update` and a database downloaded earlier (see Vulnerability database above). `--offline-scan` does not skip the download |
+| `DENIED: denied` on a `ghcr.io/token` URL that names `aquasecurity/trivy-db` | A stored GHCR login or token on the machine has expired, so even the public database pull is refused | The user runs `docker logout ghcr.io` in their own terminal, then scans again |
 | Scan very slow on large images | Full image pull | Use `--skip-dirs` to exclude known-clean paths, or scope with `--image-config-scanners` |
 | False-positive secrets | Test fixtures, example files | Add to `.trivyignore` with expiry and justification |
 | VulnerabilityReport CRDs empty after Operator install | Operator not yet reconciled | `kubectl rollout status deploy/trivy-operator -n trivy-system`; check `kubectl logs` |

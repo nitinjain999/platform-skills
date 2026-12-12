@@ -29,6 +29,25 @@ All `v1beta2` versions were removed:
 | `helm.toolkit.fluxcd.io` | `v1beta2` (HelmRelease) |
 | `notification.toolkit.fluxcd.io` | `v1beta2` (Provider, Alert) |
 
+### Flux v2.10: Alert and Provider promoted to `v1`
+
+`Alert` and `Provider` are promoted to `notification.toolkit.fluxcd.io/v1`. Converting a `v1beta3` object to `v1` drops the fields below, so change the manifests in Git before the upgrade:
+
+| In `v1beta3` | In `v1` |
+|---|---|
+| `Alert.spec.summary` | Use `eventMetadata.summary` |
+| TLS configuration in `Provider.spec.secretRef` | Use `certSecretRef` |
+| Proxy configuration in `Provider.spec.secretRef` | Use `proxySecretRef` |
+| `Provider.spec.interval` | Dropped; the field was already deprecated |
+| Static JWT token for Azure Event Hub | Dropped |
+
+Two more breaking changes in the same release, from its upgrade procedure:
+
+- The default Flux RBAC no longer grants the `create` verb on `serviceaccounts/token`. An installation that relies on the default RBAC needs a ClusterRole with that permission bound to the controller ServiceAccount before the upgrade. The ClusterRole and ClusterRoleBinding are in [fluxcd/flux2#6139](https://github.com/fluxcd/flux2/pull/6139).
+- The Flux artifact storage backend becomes the default for the `ImageRepository` tag database. The switch wipes the local tag database, so the first reconciliation after the upgrade rescans every `ImageRepository`. `--feature-gates=FluxStorage=false` keeps BadgerDB.
+
+Find affected manifests with the two `grep` commands in Phase 3 of `/platform-gitops:gitops audit`. Source: [Flux v2.10.0 release notes](https://github.com/fluxcd/flux2/releases/tag/v2.10.0).
+
 ### Current stable API versions (post-v2.8)
 
 | Kind | Current apiVersion |
@@ -50,22 +69,7 @@ All `v1beta2` versions were removed:
 flux migrate -f . --dry-run
 ```
 
-Or run the deprecated-API helper from `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`.
-
-### Where the scripts come from
-
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
-
-```bash
-audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
-bash "$audit_dir/scripts/check-deprecated.sh" -d .
-```
-
-The helper fails when deprecated versions are found or the Flux CLI fails. See `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/fluxcd/repo-audit/README.md` for prerequisites and provenance.
+A line with an arrow such as `v1beta3 -> v1` names a resource on a deprecated API version. The command needs `flux >= 2.9.0`.
 
 ---
 
@@ -163,10 +167,10 @@ The Flux Operator automatically handles in-cluster API migrations when the versi
 ## Post-migration validation
 
 ```bash
-# Validate manifests and overlays with the audit helper
-# ($PLATFORM_SKILLS_HOME as set in "Where the scripts come from" above)
-audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
-bash "$audit_dir/scripts/validate.sh" -d .
+# Validate standalone manifests and each rendered overlay. Repeat per directory and per overlay
+flags="--schema-location=ecosystem --skip-json-path=/sops --skip-missing-schemas --verbose --output=text"
+flux-schema validate $flags clusters/production/*.yaml
+kustomize build apps/production | flux-schema validate $flags
 
 # Check Flux component health
 flux check

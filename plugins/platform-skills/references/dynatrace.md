@@ -188,16 +188,20 @@ try {
 
 ### Python (OneAgent auto-instruments Django, Flask, FastAPI, SQLAlchemy)
 
-```bash
-pip install oneagent-sdk
+Add the SDK to the service's dependencies, for example in `requirements.txt`:
+
+```text
+oneagent-sdk
 ```
 
 ```python
 import oneagent
 
-with oneagent.sdk.get_sdk().trace_custom_service(
-    "processPayment", "orders-service"
-) as tracer:
+# initialize() returns False when the SDK cannot be set up; call oneagent.shutdown() at exit
+if not oneagent.initialize():
+    print("Error initializing OneAgent SDK.")
+
+with oneagent.get_sdk().trace_custom_service("processPayment", "orders-service"):
     process_payment(order)
 ```
 

@@ -183,6 +183,10 @@ REQUIRED_REFERENCES=(
   references/kubescape-operator.md
   references/gcp.md
   references/incident-response.md
+  references/dev-setup.md
+  references/dockerfile.md
+  references/gitlab-ci.md
+  references/cert-manager.md
 )
 
 for ref in "${REQUIRED_REFERENCES[@]}"; do
@@ -281,7 +285,7 @@ echo "=== Skill descriptions trigger without the typed command ==="
 # is short, says what the skill does in its first sentence (COMMANDS.md prints
 # that sentence) and then when to use it, in words a developer would type.
 DESC_MAX=300
-DESC_TOTAL_MAX=16800
+DESC_TOTAL_MAX=18000
 desc_total=0
 for skill_file in skills/*/SKILL.md; do
   desc_line="$(sed -n '2,/^---$/{/^description:/p;}' "$skill_file" | head -n 1)"
@@ -306,6 +310,25 @@ for skill_file in skills/*/SKILL.md; do
   frontmatter="$(sed -n '2,/^---$/p' "$skill_file")"
   if grep -qE '^(when_to_use|disable-model-invocation|user-invocable):' <<< "$frontmatter"; then
     fail "$skill_file: fold when_to_use into description (other agents read only description), and do not disable model invocation"
+  fi
+done
+for skill_file in skills/*/SKILL.md; do
+  skill_name="$(basename "$(dirname "$skill_file")")"
+  case "$skill_name" in
+    platform-skills|start) ;;
+    *)
+      if grep -q '^When this skill loads from a plain-language request' "$skill_file"; then
+        pass "$skill_file says what to do when it loads from a plain request"
+      else
+        fail "$skill_file has no 'When this skill loads from a plain-language request' paragraph (copy it from another skill)"
+      fi
+      ;;
+  esac
+  if grep -q '^If a step in this skill proves wrong or out of date' "$skill_file" \
+    && grep -q 'only after the user says yes' "$skill_file"; then
+    pass "$skill_file offers to report a wrong step, and asks first"
+  else
+    fail "$skill_file has no 'If a step in this skill proves wrong or out of date' paragraph (copy it from another skill)"
   fi
 done
 if [ "$desc_total" -le "$DESC_TOTAL_MAX" ]; then

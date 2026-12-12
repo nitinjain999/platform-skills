@@ -9,7 +9,9 @@ custom_edit_url: null
 
 ---
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Interactive Wizard (fires when $ARGUMENTS is empty)
 
@@ -26,7 +28,7 @@ Enter 1 or 2:
 
 **Q2 — Context** (after mode selected, one at a time):
 - **debug**: `Describe the symptom or paste the flux get / kubectl output (error message, resource name, namespace):`
-- **audit**: `Provide the repo path or paste the directory listing (or run: bash "$SCRIPTS/discover.sh" -d . if tooling is set up):`
+- **audit**: `Provide the repo path or paste the directory listing (or run: flux-schema discover . -o json if flux-schema is installed):`
 
 Then proceed with the relevant mode below.
 
@@ -229,6 +231,17 @@ kubectl logs -n <namespace> <pod-name> --tail=100
 
 For a scannable symptom → cause → fix cheat-sheet across all failure categories, see `references/fluxcd-troubleshooting.md`.
 
+**Corner cases around a Flux upgrade** (Flux 2.10.0 release notes; `flux migrate` as of 2.10.2):
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Alert messages lose their summary, or a Provider stops using its proxy or CA, after the upgrade to 2.10 | Converting `v1beta3` to `v1` drops `Alert.spec.summary`, `Provider.spec.interval`, and TLS or proxy settings in `Provider.spec.secretRef` | `flux get alerts -A` and `flux get alert-providers -A`, then read each manifest for `eventMetadata.summary`, `certSecretRef` and `proxySecretRef` | Set the replacement fields in Git (`references/fluxcd-migration.md`, "Flux v2.10") |
+| `flux migrate -f .` rewrote the manifests and some fields are gone | In file mode, spec fields that do not exist in the latest API version are removed from the manifests | Run `flux migrate -f . --dry-run` first; read `git diff` after the real run | Carry each removed value to its replacement field before the commit |
+| After `flux migrate -f .`, manifests use an API version the cluster does not serve yet | The target defaults to the version of the CLI, which can be newer than the controllers | `flux version --client` against the Flux version the cluster runs | Pass the cluster's minor, for example `flux migrate -f . --version=2.9` |
+| A controller can no longer create ServiceAccount tokens after the upgrade to 2.10 | Object identity is always enabled, and the default Flux RBAC no longer grants `create` on `serviceaccounts/token` | `kubectl auth can-i create serviceaccounts --subresource=token --as=system:serviceaccount:flux-system:kustomize-controller -n <namespace>` | Before upgrading, bind a ClusterRole with that permission to the controller ServiceAccount; fluxcd/flux2#6139 has the manifests |
+| Every `ImageRepository` rescans its registry on the first reconciliation after the upgrade to 2.10 | The Flux artifact storage backend is now the default tag database, and the switch wipes the local one | `grep -rn "kind: ImageRepository" . --include="*.yaml"` shows how many will rescan | Upgrade in a quiet window and watch registry rate limits, or keep BadgerDB with `--feature-gates=FluxStorage=false` |
+| Flux 2.10 is planned for a cluster on an older Kubernetes | 2.10 supports Kubernetes 1.35 from 1.35.2, 1.36 from 1.36.1, and 1.37 | `kubectl version` | Upgrade Kubernetes first, or stay on the previous Flux minor |
+
 ---
 
 ### 3. Argo CD debug workflows
@@ -300,11 +313,24 @@ flux resume kustomization <name>
 
 Use before merging, before a release, or when onboarding an unfamiliar repo. Read-only — do not apply any changes.
 
-### Bundled tooling
+### Tooling
 
-The audit runs the scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`. No script is downloaded during an audit.
+The audit uses installed tools only. Nothing is downloaded during an audit.
+
+**Prerequisites:** installed `flux-schema >= 0.10.0` (standalone CLI or Flux schema plugin), `kustomize` or `kubectl` (validate), and `flux >= 2.9.0` (deprecated API check).
+
+Verify versions before proceeding:
+```bash
+flux-schema version   # or: flux schema version, if installed as a plugin
+kubectl version --client   # or: kustomize version
+flux version --client
+```
+
+[//]: # (full-plugin-only)
 
 #### Where the scripts come from
+
+The full plugin bundles phases 1 to 3 as scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`. Each script walks the whole repository, applies the exclusions for you and exits non-zero on a finding. Use them in place of the plain commands in those phases. See the bundled audit README for provenance and tool setup.
 
 Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
 
@@ -315,26 +341,30 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 ```bash
 audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 SCRIPTS="$audit_dir/scripts"
-```
 
-**Prerequisites:** installed `flux-schema >= 0.10.0` (standalone CLI or Flux schema plugin), `kustomize` or `kubectl` (validate), and `flux >= 2.9.0` (check-deprecated). See the bundled audit README for provenance and tool setup.
+# Phase 1
+bash "$SCRIPTS/discover.sh" -d .
+bash "$SCRIPTS/discover.sh" -d . -e terraform   # exclude dirs if needed
 
-Verify versions before proceeding:
-```bash
-flux-schema version   # or: flux schema version, if installed as a plugin
-kubectl version --client   # or: kustomize version
-flux version --client
+# Phase 2
+bash "$SCRIPTS/validate.sh" -d .
+bash "$SCRIPTS/validate.sh" -d . -e terraform -e helm-charts
+
+# Phase 3
+bash "$SCRIPTS/check-deprecated.sh" -d .   # fails for deprecated APIs or CLI errors
 ```
 
 > Scripts copyright The Flux authors, Apache-2.0, vendored from `fluxcd/agent-skills` v0.2.0 at `9b05787530a3e200a9ac031fc8a477566e0b7adc`. The bundled deprecated-API helper also preserves migration failures.
+
+[//]: # (/full-plugin-only)
 
 ---
 
 ### Phase 1 — Discovery
 
 ```bash
-bash "$SCRIPTS/discover.sh" -d .
-bash "$SCRIPTS/discover.sh" -d . -e terraform   # exclude dirs if needed
+flux-schema discover . -o json                         # or: flux schema discover . -o json, with the Flux schema plugin
+flux-schema discover . -o json --skip-file terraform   # skip a file or directory by basename
 ```
 
 Outputs an `Inventory` JSON document with `inventory.summary`, `inventory.directories`, `inventory.resources` and `inventory.flux`.
@@ -358,23 +388,34 @@ Check for `gotk-sync.yaml` — if present, flag for Flux Operator migration.
 ### Phase 2 — Manifest Validation
 
 ```bash
-bash "$SCRIPTS/validate.sh" -d .
-bash "$SCRIPTS/validate.sh" -d . -e terraform -e helm-charts
+flags="--schema-location=ecosystem --skip-json-path=/sops --skip-missing-schemas --verbose --output=text"
+
+# Standalone manifests. Leave out directories that hold a kustomization.yaml, a Chart.yaml or Terraform files
+flux-schema validate $flags clusters/production/*.yaml
+
+# Each kustomize overlay, rendered first (kubectl kustomize apps/production works in place of kustomize build)
+kustomize build apps/production | flux-schema validate $flags
 ```
 
-What it checks: Kubernetes manifests and rendered kustomize overlays through `flux-schema`, using `.fluxschema.yml` when present or its ecosystem schema catalog otherwise.
+What it checks: Kubernetes manifests and rendered kustomize overlays through `flux-schema`, using its ecosystem schema catalog. When the repository has a `.fluxschema.yml`, pass `--config=.fluxschema.yml` in place of the flags above. Repeat the two commands for every manifest directory and every overlay, and count a failed `kustomize build` as a finding.
 
-The default flags strip SOPS metadata and skip resources whose schemas are missing. Report skipped resources as coverage gaps. A repository config or flags after `--` can change that behavior; do not treat a successful exit as validation of skipped resources.
+The default flags strip SOPS metadata and skip resources whose schemas are missing. Report skipped resources as coverage gaps. A repository config can change that behavior; do not treat a successful exit as validation of skipped resources.
 
 ---
 
 ### Phase 3 — API Compliance
 
 ```bash
-bash "$SCRIPTS/check-deprecated.sh" -d .   # fails for deprecated APIs or CLI errors
+flux migrate -f . --dry-run   # a line with an arrow such as "v1beta3 -> v1" is a deprecated API
 grep -rn "fluxcd.controlplane.io" . --include="*.yaml" | grep "apiVersion"
 grep -rn "type: oci" . --include="*.yaml"
+
+# Flux 2.10: fields dropped when Alert and Provider convert from v1beta3 to v1
+grep -rn -A25 "kind: Alert" . --include="*.yaml" | grep -e "-  summary:"
+grep -rn -A25 "kind: Provider" . --include="*.yaml" | grep -e "-  interval:"
 ```
+
+**Flux 2.10 notification check.** Flux 2.10 promotes `Alert` and `Provider` to `notification.toolkit.fluxcd.io/v1`. Converting from `v1beta3` drops `Alert.spec.summary`, `Provider.spec.interval`, and TLS or proxy settings kept in `Provider.spec.secretRef`. Treat each match of the last two commands as a candidate: confirm the object is in the `notification.toolkit.fluxcd.io` group, then report it as a Warning with the replacement from `references/fluxcd-migration.md` ("Flux v2.10"). Also check every `Provider` whose `secretRef` Secret carries TLS or proxy keys.
 
 **Current stable API versions:**
 

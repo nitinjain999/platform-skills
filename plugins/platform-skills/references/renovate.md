@@ -123,7 +123,7 @@ Always set on automerge rules to prevent typosquatting and freshly-published mal
 
 ## 4. Dependency Dashboard
 
-Renovate creates a GitHub Issue titled "Renovate Dependency Dashboard" when `dependencyDashboard: true`.
+Renovate creates a GitHub Issue titled "Renovate Dependency Dashboard" when `dependencyDashboard.enabled` is `true`.
 
 **What it shows:**
 - All pending updates grouped by status (Awaiting Schedule / Open PRs / Rate-limited / Ignored)
@@ -145,8 +145,10 @@ Close and reopen the issue — Renovate recreates it on the next run.
 **Enable explicitly** (already in `config:recommended` but good to be explicit):
 ```json
 {
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard"
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  }
 }
 ```
 
@@ -189,7 +191,7 @@ Or scope the `kubernetes` manager to only non-Flux paths:
 ```json
 {
   "matchManagers": ["kubernetes"],
-  "matchPaths": ["apps/**", "workloads/**"],
+  "matchFileNames": ["apps/**", "workloads/**"],
   "automerge": false
 }
 ```
@@ -207,7 +209,7 @@ Or scope the `kubernetes` manager to only non-Flux paths:
 }
 ```
 
-This converts `uses: actions/checkout@v4` → `uses: actions/checkout@<sha>  # v4.x.x`, making the action tamper-proof.
+This converts `uses: actions/checkout@v7` → `uses: actions/checkout@<sha>  # v7.x.x`, making the action tamper-proof.
 
 ### OSV vulnerability alerts
 
@@ -367,7 +369,7 @@ Set `prHourlyLimit: 0` to disable hourly cap entirely (use with caution on large
 
 ### Dependency Dashboard not appearing
 
-1. Confirm `"dependencyDashboard": true` is in `renovate.json`
+1. Confirm `"dependencyDashboard": { "enabled": true }` is in `renovate.json`
 2. Check that the Renovate App has Issues write permission on the repo
 3. Trigger a manual run via the App settings or by pushing a trivial change
 
@@ -621,8 +623,7 @@ Use `customManagers` (`customType: "regex"`) when a dependency version appears i
 Test your `matchStrings` pattern against actual file content:
 
 ```bash
-# Install renovate locally
-npm install -g renovate
+# Needs the Renovate CLI already installed: https://docs.renovatebot.com/getting-started/running/
 
 # Dry-run against a single file — prints what Renovate would extract
 LOG_LEVEL=debug renovate --dry-run --print-config 2>&1 | grep -A5 "customManagers"
@@ -646,7 +647,7 @@ Add to `.pre-commit-config.yaml` (create the file if it does not exist):
 ```yaml
 repos:
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 43.150.0
+    rev: 45.30.3
     hooks:
       - id: renovate-config-validator
 ```
@@ -654,8 +655,7 @@ repos:
 Install and activate:
 
 ```bash
-pip install pre-commit    # or: brew install pre-commit
-pre-commit install
+pre-commit install    # needs pre-commit: https://pre-commit.com/#install
 pre-commit run renovate-config-validator --all-files
 ```
 
@@ -671,7 +671,7 @@ pre-commit autoupdate --freeze
 
 This replaces the semver tag with the commit SHA:
 ```yaml
-rev: 43.150.0  # frozen: sha256:<digest>
+rev: 45.30.3  # frozen: sha256:<digest>
 ```
 
 ### Skipping the hook for a single commit

@@ -8,7 +8,9 @@ argument-hint: "[baseline|rbac|workload|debug] [namespace or manifest path]"
 
 Structured guidance for cluster baseline standards, RBAC, workload patterns, and operational debugging on Kubernetes.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -16,7 +18,7 @@ When this skill loads from a plain-language request instead of the typed command
 /platform-kubernetes:kubernetes baseline   # generate namespace, RBAC, network policy, PDB, quota scaffold
 /platform-kubernetes:kubernetes rbac       # diagnose 401/403; generate Role/RoleBinding; simulate access
 /platform-kubernetes:kubernetes workload   # Deployment, HPA, probes, securityContext hardening
-/platform-kubernetes:kubernetes debug      # pod crashloop, OOMKill, pending scheduling, image pull errors
+/platform-kubernetes:kubernetes debug      # pod crashloop, OOMKill, pending scheduling, image pull errors, no shell in the image (kubectl debug)
 ```
 
 ---
@@ -31,7 +33,7 @@ What do you need?
   1. baseline  — namespace, RBAC, network policy, PDB, resource quota scaffold
   2. rbac      — diagnose 401/403, generate Role/RoleBinding, simulate access
   3. workload  — Deployment, HPA, probes, securityContext, PDB hardening
-  4. debug     — crashloop, OOMKill, pending, image pull, general troubleshoot
+  4. debug     — crashloop, OOMKill, pending, image pull, no shell in the image, general troubleshoot
 
 Enter 1–4 or mode name:
 ```
@@ -401,7 +403,7 @@ Find these gaps across a whole manifest tree or cluster at once: `kubescape scan
 
 ## Mode: debug
 
-**Triggers:** crashloop, OOMKilled, pending, ImagePullBackOff, ErrImagePull, error, not starting, debug
+**Triggers:** crashloop, OOMKilled, pending, ImagePullBackOff, ErrImagePull, error, not starting, debug, distroless, no shell, kubectl debug, ephemeral container, node shell
 
 Apply the structured checklist:
 
@@ -477,6 +479,54 @@ kubectl get pod <pod-name> -n <namespace> \
   -o jsonpath='{.spec.imagePullSecrets}'
 ```
 
+**No shell in the image, or the container exits before you can exec**
+
+`kubectl exec` is not enough when the container has crashed or the image has no debugging tools (distroless). `kubectl debug` gives three ways in. Each one changes the cluster (an ephemeral container in the pod, a second pod, or a pod on the node), so show the command and wait for the user to confirm, or leave it to the user to run.
+
+```bash
+# 1. Pod is running but the image has no tools: add an ephemeral container that
+#    shares the process namespace of the target container
+kubectl debug <pod-name> -n <namespace> -it --profile=general \
+  --image=busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662 \
+  --target=<container-name>
+
+# 2. Container exits at once: copy the pod and put a debug container next to it,
+#    with the process namespace shared
+kubectl debug <pod-name> -n <namespace> -it --profile=general \
+  --copy-to=<pod-name>-debug --share-processes \
+  --image=busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+
+#    or, when the image has a shell, start the same container with a shell instead of its command
+kubectl debug <pod-name> -n <namespace> -it --copy-to=<pod-name>-debug --container=<container-name> -- sh
+
+# 3. The problem is on the node: a pod in the node's host IPC, network and PID namespaces,
+#    with the node's root filesystem mounted at /host
+kubectl debug node/<node-name> -it --profile=general \
+  --image=busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+```
+
+Name the profile every time instead of relying on the default, and pick the one that fits the namespace's Pod Security level:
+
+| `--profile` | What the debug container gets |
+|---|---|
+| `general` | a reasonable set of generic properties for debugging |
+| `baseline` | properties compatible with the Pod Security Standard baseline policy |
+| `restricted` | properties compatible with the Pod Security Standard restricted policy |
+| `netadmin` | network administrator privileges |
+| `sysadmin` | system administrator (root) privileges; the container runs privileged |
+
+- `--target` must be supported by the container runtime. Where it is not, the ephemeral container may not start, or it starts with an isolated process namespace and `ps` shows nothing from the other container.
+- The node pod from 3 is not privileged with `general`, so reading some process information or `chroot /host` may fail. Use `--profile=sysadmin` only when that is needed and the user agrees to a privileged pod on the node.
+- When the target pod sets a non-root user for the whole pod, some capabilities a profile grants may not work.
+
+Clean up when the session ends. Copies and node pods keep running until they are deleted:
+
+```bash
+kubectl delete pod <pod-name>-debug -n <namespace>     # the copy from 2
+kubectl get pods | grep node-debugger                  # the node pod from 3 is named node-debugger-<node-name>-<suffix>
+kubectl delete pod node-debugger-<node-name>-<suffix>
+```
+
 ### Validation
 
 After applying a fix, confirm the pod reaches `Running` and passes readiness:
@@ -495,6 +545,21 @@ kubectl rollout undo deployment/<name> -n <namespace>
 # Check rollout history
 kubectl rollout history deployment/<name> -n <namespace>
 ```
+
+---
+
+## Corner cases
+
+Situations where the modes above give a confusing result. Checked against the Kubernetes v1.37 documentation.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A Deployment applies cleanly in a namespace that has a `pod-security.kubernetes.io/enforce` label, but no pods appear | `enforce` is applied only to the resulting Pod objects. `audit` and `warn` are also applied to workload resources such as Deployments and Jobs | `kubectl get events -n app-team --sort-by='.lastTimestamp'` shows the ReplicaSet failing to create pods | Set `pod-security.kubernetes.io/warn` and `pod-security.kubernetes.io/audit` to the level you enforce, so `kubectl apply` warns at once. Then fix the pod template (see the hardened Deployment template) |
+| You want to enforce `restricted` on a namespace and do not know what breaks | The baseline scaffold above sets no Pod Security labels. Levels are `privileged`, `baseline` and `restricted`; modes are `enforce`, `audit` and `warn` | `kubectl label --dry-run=server --overwrite ns app-team pod-security.kubernetes.io/enforce=restricted` runs the checks against the existing pods without changing the label | Start with `enforce: baseline`, `audit: restricted` and `warn: restricted`, clear the warnings, then raise `enforce`. Changing the label changes the cluster: show the command and ask first |
+| A container has a CPU limit and is throttled although its manifest sets none | A LimitRange `default` block injects limits into containers that set none, and the baseline LimitRange above has `default.cpu: 500m`. With two or more LimitRange objects in a namespace it is not deterministic which default applies | `kubectl get pod <pod-name> -n app-team -o jsonpath='{.spec.containers[*].resources}'` and `kubectl describe limitrange -n app-team` | If the team's rule is no CPU limit, remove `cpu` from the LimitRange `default` block and keep `defaultRequest`. LimitRange is checked only at pod admission, so running pods keep the injected limit until they are recreated |
+| A pod is rejected with `Invalid value: "700m": must be less than or equal to cpu limit` | The container sets a CPU request and no limit, and the request is higher than the default limit the LimitRange injects | `kubectl describe limitrange -n app-team`, then compare `default` with the container's request | Set both request and limit on the container, or raise the LimitRange default |
+| New pods are rejected with `403 Forbidden` after the ResourceQuota is applied, while running pods are untouched | With a quota on `cpu` or `memory`, every new pod must set requests or limits for that resource. The scaffold's quota includes `limits.cpu`, so a pod that follows the no CPU limit advice is admitted only when a LimitRange injects a default CPU limit. Quota changes do not affect resources that already exist | `kubectl describe resourcequota app-team-quota -n app-team` and the ReplicaSet events | Decide per namespace: keep `limits.cpu` in the quota together with a LimitRange default, or drop `limits.cpu` from the quota and govern CPU with `requests.cpu` only |
+| The default-deny NetworkPolicy is applied and traffic still flows | NetworkPolicy is implemented by the network plugin: creating one without a controller that implements it has no effect. Traffic to and from the node a pod runs on is always allowed | `kubectl get networkpolicy -n app-team` proves only that the object exists. Prove enforcement with the throwaway pod from baseline Validation: DNS must resolve and a connection to a pod in another namespace must fail | Confirm with the cluster owner that the network plugin enforces NetworkPolicy before treating the policy as a control |
 
 ---
 

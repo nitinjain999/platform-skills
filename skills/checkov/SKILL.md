@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Check that Checkov is installed and scan Terraform code for security misconfigurations — locally, before CI catches them.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/checkov.md` before responding. It contains all mode logic, the bootstrap check, provider detection, and fix patterns.
 
@@ -83,6 +85,19 @@ Do not pepper the user with questions. Only prompt for inputs where getting it w
 | scaffold writes a new file | "Write .checkov.yaml to <path>? (y/N)" |
 
 These have a fixed answer, so the wizard has no question for them: output format (default `cli`), the bootstrap check (it runs before every scan, only reads tool versions and installs nothing), adding the scan's output files to `.gitignore` (always done, and reported), and pre-commit detection (a read-only check on every run).
+
+## Corner cases
+
+Situations where the normal path gives a wrong or confusing result (Checkov 3.4.14 documentation).
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A `#checkov:skip` comment works in `static`, but the same check fails when a plan JSON is scanned by hand | A plan file carries no comments. Checkov reads skip comments from the Terraform files only when `--repo-root-for-plan-enrichment` points at them | The plan scan's command line lacks that flag | Use `plan` mode, which passes it, or add `--repo-root-for-plan-enrichment <root>` |
+| A skip comment has no effect in `static` | Checkov reads `checkov:skip=<check_id>:<reason>` only inside the scope of the block it suppresses | The result says `FAILED`, not `SKIPPED` with a `Suppress comment:` line | Move the comment inside the resource block. Always give the reason, with the owner and review date the reference asks for |
+| A resource passes in `plan` and fails in `static` on CKV_AWS_217, CKV_AWS_233, CKV_AWS_237 or CKV_GCP_82 | These four checks read the `lifecycle` block, which a plan file does not store, so Checkov ignores them in plan scans | The check ID is one of the four | Take the `static` result as the answer for them |
+| `--deep-analysis` finds nothing extra | It joins the plan graph to the graph of the Terraform files, so it is documented only together with `--repo-root-for-plan-enrichment` | The command has `--deep-analysis` without the other flag | Pass both, as `plan` mode does |
+| A severity is wanted as the gate (`--check HIGH`, `--skip-check MEDIUM`) | Filtering by severity needs the platform integration with an API key; the open source run has check IDs only | The run has no API key | Gate by check ID or wildcard, for example `--skip-check CKV_AWS*`, or treat every failed check as blocking |
+| A CI job with `--soft-fail-on` still exits non-zero | A failed check that matches neither `--soft-fail-on` nor `--hard-fail-on` is a hard fail by default. Adding `--soft-fail` flips exactly those unmatched results to pass | Which failed check is in neither list | Add that check to a list. Add `--soft-fail` only knowingly: every unmatched failure then passes |
 
 ## Cross-references
 

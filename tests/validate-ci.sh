@@ -252,6 +252,22 @@ while IFS= read -r md_file; do
     [ -z "$target" ] && continue
     # Strip trailing slash for directory link resolution
     target_path="${target%/}"
+    # A link that starts with "/" in a website page is a route of the docs
+    # site, not a file path: /commands/<skill> is built from skills/<skill>/
+    # and /docs/<guide> from references/<guide>.md. Check the source exists.
+    if [[ "$md_file" == ./website/src/pages/* && "$target_path" == /* ]]; then
+      case "$target_path" in
+        /commands/*) resolved="./skills/${target_path#/commands/}/SKILL.md" ;;
+        /docs/*)     resolved="./references/${target_path#/docs/}.md" ;;
+        *)           resolved="./website/src/pages${target_path}.md"
+                     [ -e "$resolved" ] || resolved="./website/src/pages${target_path}.tsx" ;;
+      esac
+      if [ ! -e "$resolved" ]; then
+        fail "Broken site link in $md_file: [$target] → $resolved does not exist"
+        BROKEN=$((BROKEN + 1))
+      fi
+      continue
+    fi
     # Resolve relative to the markdown file's directory
     resolved="$dir/$target_path"
     if [ ! -e "$resolved" ]; then

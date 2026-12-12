@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Design, debug, and review KEDA (Kubernetes Event-Driven Autoscaling) ScaledObject and ScaledJob resources.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Mode: generate
 
@@ -121,3 +123,16 @@ Steps:
 - Default (not set) → leaves replicas at the last scaled value, which may be 0 if scale-to-zero was active
 
 Verify: `kubectl get deployment <name> -n <namespace> -o jsonpath='{.spec.replicas}'` — if replicas are 0, manually scale up: `kubectl scale deployment <name> -n <namespace> --replicas=<desired>`.
+
+## Corner cases
+
+Checked against the KEDA 2.21 ScaledObject specification and the KEDA changelog.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `cooldownPeriod: 600` is set, but replicas still drop from many to 1 quickly | `cooldownPeriod` only applies to the last step to 0. Scaling between 1 and N belongs to the HPA | `kubectl get hpa keda-hpa-<scaledobject-name> -n <namespace> -o jsonpath='{.spec.behavior}'` | Set `advanced.horizontalPodAutoscalerConfig.behavior.scaleDown.stabilizationWindowSeconds` |
+| A new workload is scaled to 0 right after it is deployed | On creation KEDA scales straight to `minReplicaCount`; `cooldownPeriod` only applies after a trigger has been active | `kubectl get scaledobject <name> -n <namespace> -o jsonpath='{.spec.initialCooldownPeriod}'` | Set `initialCooldownPeriod` (default 0 seconds) to cover startup |
+| `idleReplicaCount: 1` or higher does not hold | The only supported value is 0, a limit of the HPA controller, and it must be less than `minReplicaCount` | `kubectl get scaledobject <name> -n <namespace> -o jsonpath='{.spec.idleReplicaCount}'` | Use 0, or remove it and rely on `minReplicaCount` |
+| `fallback` never takes over when the metric source is down | Fallback is not supported for CPU and memory triggers, and not for ScaledJobs | `kubectl get scaledobject <name> -n <namespace> -o jsonpath='{.spec.triggers[*].type}'` | Add a non-resource trigger, or alert on scaler errors instead |
+| Changing `pollingInterval` changes nothing | With `minReplicaCount` above 0 and none of `idleReplicaCount`, `useCachedMetrics` or `scalingModifiers`, the HPA drives all scaling and KEDA reuses the HPA's own metric queries (documented for 2.21) | `kubectl get scaledobject <name> -n <namespace> -o yaml` | Expected behaviour; tune the HPA behaviour, not the polling interval |
+| A ScaledObject that worked stops scaling after a KEDA upgrade | Removed over time: `metricName` in trigger metadata (2.12.0), AAD Pod Identity and AWS KIAM authentication (2.15.0), the NATS Streaming scaler (2.19.0), `subscriptionSize` on GCP Pub/Sub (2.20.0, use `mode` and `value`) | `kubectl describe scaledobject <name> -n <namespace>` and the operator logs | Read the changelog's breaking changes for every minor crossed and fix the specs before the upgrade |

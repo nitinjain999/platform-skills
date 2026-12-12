@@ -7,7 +7,7 @@ custom_edit_url: null
 
 Covers all `/platform-skills:gateway-api` mode logic: why and when to leave ingress-nginx, choosing an implementation, the ownership model, translating ingress-nginx annotations, cert-manager integration, Flux layering, a parallel-run cutover, validation, rollback and troubleshooting.
 
-**Verified against:** Gateway API v1.6.1 (standard channel), Envoy Gateway v1.10.1, cert-manager v1.21.2, ingress2gateway v1.2.0, Flux v2.9. Version-sensitive claims are marked inline.
+**Verified against:** Gateway API v1.6.1 (standard channel), Envoy Gateway v1.10.1, cert-manager v1.21.3, ingress2gateway v1.2.0, Flux v2.9. Version-sensitive claims are marked inline.
 
 ## Contents
 
@@ -222,7 +222,7 @@ ingress2gateway emits its own `Gateway` objects alongside the routes. In the sha
 cert-manager v1.15+ issues certificates for Gateway listeners. Enable it explicitly:
 
 ```yaml
-# cert-manager Helm values (v1.21.2)
+# cert-manager Helm values (v1.21.3)
 config:
   apiVersion: controller.config.cert-manager.io/v1alpha1
   kind: ControllerConfiguration
@@ -318,13 +318,62 @@ kubectl get httproute -A -o json | jq -r '.items[] | .metadata.namespace + "/" +
 kubectl get certificate -A
 # Flux layers healthy, in order
 flux get kustomizations
-# The platform-skills reference layout (examples/fluxcd/basic-monorepo and the
-# examples/gateway-api pair); takes no path argument. $PLATFORM_SKILLS_HOME is set
-# as in "Where the scripts come from" in skills/gateway-api/SKILL.md.
-bash "$PLATFORM_SKILLS_HOME/examples/gateway-api/gateway-api-validate.sh"
 ```
 
 An empty list after the colon in the route check means every condition is `True`.
+
+### Check the layout in Git
+
+Run these from the root of your own GitOps layout (the one `scaffold` started), before the first reconcile and after every structural change. They only read files. They need `kubectl`, mikefarah `yq` v4 and `kubeconform`; repeat the `production` paths for each environment.
+
+```bash
+CRD_CATALOG='https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e231d4f1f8396d229a1de512bcf0a34/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+# 1. Every overlay builds and passes strict schema validation
+for overlay in infrastructure/production infrastructure/configs/production apps/production; do
+  kubectl kustomize "$overlay" | kubeconform -strict -summary \
+    -schema-location default -schema-location "$CRD_CATALOG" -
+done
+
+# 2. Nothing depends on the retired controller or on Ingress objects: both print nothing
+grep -rIl --include='*.yaml' 'ingress-nginx' .
+grep -rIlE '^kind: Ingress$' .
+
+# 3. CRD Kustomizations never delete CRDs: every line prints true
+yq -N 'select(.kind == "Kustomization") | (.spec.prune == false and .spec.deletionPolicy == "Orphan")' \
+  clusters/production/gateway-crds.yaml
+
+# 4. The infrastructure layer waits for both CRD Kustomizations: prints envoy-gateway-crds and gateway-api-crds
+yq -N '.spec.dependsOn[].name' clusters/production/infrastructure.yaml
+
+# 5. The controller chart installs no CRDs (false) and cert-manager watches Gateways (true)
+yq '.spec.values.crds.enabled' infrastructure/base/envoy-gateway/helmrelease.yaml
+yq '.spec.values.config.gatewayAPI.enabled' infrastructure/base/cert-manager/helmrelease.yaml
+
+# 6. Each HTTPS listener is bound to one namespace: every line reads "<listener> Selector <namespace>"
+kubectl kustomize infrastructure/configs/production \
+  | yq -N 'select(.kind == "Gateway") | .spec.listeners[] | select(.protocol == "HTTPS")
+           | .name + " " + (.allowedRoutes.namespaces.from // "Same") + " "
+             + (.allowedRoutes.namespaces.selector.matchLabels["kubernetes.io/metadata.name"] // "-")'
+
+# 7. Every route hostname has an HTTPS listener: each hostname in the second list appears in the first
+kubectl kustomize infrastructure/configs/production \
+  | yq -N 'select(.kind == "Gateway") | .spec.listeners[] | select(.protocol == "HTTPS") | .hostname'
+kubectl kustomize apps/production | yq -N 'select(.kind == "HTTPRoute") | .spec.hostnames[]'
+
+# 8. The apps layer waits for the Gateway layer: prints infrastructure-configs
+yq '.spec.dependsOn[].name' clusters/production/apps.yaml
+```
+
+[//]: # (full-plugin-only)
+
+In the full plugin, one script runs the same checks against the platform-skills reference layout (`examples/fluxcd/basic-monorepo` and the `examples/gateway-api` pair). It takes no path argument, so it confirms the starting point, not an adapted copy. `$PLATFORM_SKILLS_HOME` is set as in "Where the scripts come from" in `skills/gateway-api/SKILL.md`.
+
+```bash
+bash "$PLATFORM_SKILLS_HOME/examples/gateway-api/gateway-api-validate.sh"
+```
+
+[//]: # (/full-plugin-only)
 
 ## Rollback
 

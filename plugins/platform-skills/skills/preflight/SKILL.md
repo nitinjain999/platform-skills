@@ -11,7 +11,9 @@ You are a senior platform engineer performing a production-readiness preflight c
 
 Input: `$ARGUMENTS`
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -26,9 +28,11 @@ Scan `$ARGUMENTS` for flags before determining scope. Strip them from the string
 | `--bot` | Sets output format to Bot | Q4 |
 | `--json` | Sets output format to JSON (see Step 8) | Q4 |
 | `--changed-only[=<ref>]` | Restricts folder-mode discovery to files changed vs `<ref>` | N/A — modifies Step 3 discovery, not an interview answer |
-| `--no-interview` | Skips all remaining interview questions; unanswered ones take documented defaults | Q1, Q2, Q3, Q4 |
+| `--no-interview` | Skips all remaining interview questions; unanswered ones take documented defaults. It does not skip the confirmation before a PR comment is posted (Step 8) | Q1, Q2, Q3, Q4 |
 
 **Rule:** any question already answered by a flag is skipped in Step 2. If every question ends up answered — via flags, or because `--no-interview` supplies defaults for the rest — skip the interview entirely and proceed straight to Step 3. Q2 ("what is this change doing?") has no flag; under `--no-interview` it is simply omitted, and blast-radius/intent-matching findings that depend on it are marked `Not verified` with a note that intent capture was skipped, rather than guessed at.
+
+`--no-interview` answers interview questions only. Two things still need the user and are never assumed from it: posting or updating a PR comment in Bot mode (Step 8), and a server-side `kubectl` dry run against a cluster (Step 6). With nobody to ask, print the comment body without posting it, and keep the dry run client-side.
 
 `--bot` and `--json` select different output formats for the same Q4. If both are passed, `--json` takes precedence and silently wins — no warning is printed, since correctness of automated parsing matters more than a flag-conflict notice a CI author would notice from their own command line anyway.
 
@@ -190,7 +194,7 @@ Every finding below carries a `Confidence` value — exactly one of three:
 | Detected type | Tool attempted | Command shape | Runs automatically? |
 |---|---|---|---|
 | Terraform | `terraform` | `terraform fmt -check` and `terraform validate` — only if `.terraform/` is already initialized; never run `init` as a side effect | Yes, if installed and initialized |
-| Kubernetes manifests | `kubectl` | `kubectl apply --dry-run=server -f <file>` if a cluster context is configured, else `kubectl apply --dry-run=client -f <file>` | Yes, if installed |
+| Kubernetes manifests | `kubectl` | `kubectl apply --dry-run=client -f <file>`; use `--dry-run=server` only when the user names the cluster context to check against, and never under `--no-interview` | Client-side: yes, if installed. Server-side: only on request |
 | Kubernetes manifests, Helm chart, Kustomize (posture) | `kubescape` | `kubescape scan framework nsa <path> --format json --output /tmp/preflight-kubescape.json` (charts: `helm dependency build` first if dependencies are not vendored). Fold each failed control into the findings as `C-XXXX <name>` with Kubescape's severity and the resource; never pass a gate flag — preflight reports, it does not gate | Yes, if installed |
 | Flux Kustomization/HelmRelease | `flux` | `flux --version` gate only — live reconciliation checks stay `Static review` and belong to `/platform-skills:gitops` | No — version gate only |
 | Terraform (deeper policy) | `checkov` | Not run automatically — stays a Step 7 handoff to `/platform-skills:checkov` | No |
@@ -552,7 +556,7 @@ Validation steps: <commands>
 *Generated by [platform-skills](https://nitinjain999.github.io/platform-skills/)*
 ```
 
-**Updating existing comment:**
+**Updating existing comment:** show the comment body first, and post or update it only after the user says yes. `--bot` selects the format, not permission to post: under `--no-interview`, or in any run with nobody to answer, print the body and stop. A pipeline that wants the comment posts the printed body in its own step.
 
 ```bash
 COMMENT_ID=$(gh api repos/{owner}/{repo}/issues/{pr}/comments --paginate \
@@ -628,11 +632,22 @@ In fully interactive mode (no flags), no exit call is made — behavior is uncha
 
 ---
 
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `--changed-only` tries to check a file that no longer exists | `git diff --name-only` also lists deleted paths | `git diff --name-status <base-ref>...HEAD` shows `D` for the path | Build the list with `git diff --name-only --diff-filter=d <base-ref>...HEAD`: a lower-case letter excludes that change type. Report the deleted files as removed, not as failed checks |
+| A Critical "not valid YAML" finding on a file under a Helm chart's `templates/` directory | A chart template holds Go template actions (`{{ ... }}`), so it is not YAML until it is rendered | The path is `<chart>/templates/`, next to a `Chart.yaml` | Do not parse it as YAML. Render with `helm template <release> <chart>` and check the output, or hand off to `/platform-skills:helmchart` |
+| Preflight reports zizmor findings for a workflow under a vendored directory that the repository's own zizmor check never shows | Preflight passes each file to zizmor explicitly, and an explicit file is always audited. Since zizmor v1.32.0, `zizmor .` at a Git repository root collects only the workflows GitHub Actions would use | The file is outside the root `.github/workflows/`; `zizmor --version` is v1.32.0 or later | Report those findings as a vendored copy that GitHub Actions does not run, and do not let them decide the verdict |
+
+---
+
 ## Common mistakes
 
 - **Marking a finding `Tool verified` without actually running the tool** — the user trusts an unverified claim as if a real tool confirmed it. Always show the command and output snippet as evidence for every `Tool verified` finding; never assign the label without it.
 - **Running `terraform init` as a side effect of a validate check** — preflight silently mutates `.terraform/` state or downloads providers on a read-only review. Only run `terraform validate`/`fmt -check` when `.terraform/` already exists, otherwise mark `Static review` with a note.
 - **`--changed-only` silently checking nothing when not in a git repo** — the user thinks the whole folder was checked when in fact 0 files were. Print the explicit fallback note when `--changed-only` can't resolve a base ref, and run full folder-mode discovery instead.
 - **Treating `NEEDS_FIX` as a CI failure** — pipelines block on High findings that don't warrant a hard gate. The exit-code contract (Step 9) only fails on `BLOCKED`.
+- **Posting the bot comment because `--bot` or `--no-interview` was passed** — a PR comment appears that nobody approved. Those flags choose format and skip interview questions; the comment is shown first and posted only after a yes (Step 8).
 - **`--json` and `--bot` both passed** — ambiguous which format renders. `--json` wins silently with no warning printed, keeping output strictly parseable.
 - **KEDA/HPA conflict check false-negative in single-file mode** — the conflicting HPA lives in a different file never seen by this run. The conflict check only fires in folder/repo mode where both files are discovered together; single-file mode notes this limitation inline.

@@ -332,7 +332,7 @@ For the CI gate on images, use `/platform-security:trivy`: it is the repository'
 
 ## CI
 
-Copy `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml` to `.github/workflows/kubescape.yml` ("Where the scripts come from" in `skills/kubescape/SKILL.md` says how `$PLATFORM_SKILLS_HOME` is set). The workflow:
+Copy `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml` to `.github/workflows/kubescape.yml` ("Where the example files come from" in `skills/kubescape/SKILL.md` says how `$PLATFORM_SKILLS_HOME` is set). The workflow:
 
 - Installs the pinned CLI and verifies it with cosign before use.
 - Pull requests: scans the base branch from a `git worktree` and gates with `--baseline … --baseline-fail-on-new --baseline-severity-threshold high`; a new `SCAN_PATH` without a base falls back to `--severity-threshold high`.

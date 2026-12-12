@@ -6,7 +6,9 @@ argument-hint: "[analyze|generate|stage|validate] [optional: type/scope override
 
 Analyze changes and generate a Conventional Commits message explaining the motivation behind the change.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Mode: analyze
 
@@ -102,3 +104,16 @@ Steps:
 5. Report: PASS or list of violations with the exact rule broken and the corrected line
 
 Reference: `references/conventional-commits.md` → Validation Rules
+
+## Corner cases
+
+From Conventional Commits 1.0.0 and commitlint 21.3.0 (`config-conventional`, default ignores).
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `feat!: ...` with no footer fails validate | The specification says `BREAKING CHANGE:` MAY be omitted when `!` is used; the footer is this skill's stricter rule | Read the repository's commitlint config | Report it as a style note, not a specification error |
+| A `BREAKING-CHANGE:` footer | The specification treats it as a synonym of `BREAKING CHANGE:`; lowercase is not allowed | The footer token | Accept the hyphen form; flag `breaking change:` |
+| A footer such as `Reviewed by: Sam` | A footer token must use `-` in place of spaces | The token before `:` | Write `Reviewed-by: Sam` |
+| A message passes here and fails commitlint, or the reverse | `config-conventional` allows a 100-character header and the types `build` and `style`; this skill uses 72 and has neither type | `commitlint.config.*` or `.commitlintrc*` in the repository | The repository's config wins |
+| `git revert` wrote `Revert "feat: ..."` | The specification defines no revert format and suggests the `revert` type with a `Refs:` footer; commitlint ignores messages that start with `Revert` | Whether commitlint is the only gate | Keep git's message, or write `revert: <subject>` with `Refs: <sha>` |
+| `fixup!`, `squash!`, `amend!` and merge commits fail validate | commitlint ignores them by default | The subject prefix | Do not rewrite them; validate the commit they fold into |

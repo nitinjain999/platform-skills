@@ -8,7 +8,9 @@ argument-hint: "[gke|identity|iam|debug] [description, error message or manifest
 
 Preview in 2.0.0: a first draft, checked against Google Cloud documentation on 2026-12-12 but not yet exercised against a live project. Report problems as issues.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Structured guidance for GKE cluster decisions, keyless identity, least-privilege IAM, and GKE troubleshooting on Google Cloud.
 
@@ -260,6 +262,20 @@ Answer in the handbook's shape: **Problem, Evidence to collect, Common causes, F
 | `Unable to connect to the server: ... i/o timeout` | The cluster's authorized networks and endpoint configuration | Client IP not in the authorized networks, or the kubeconfig points at an endpoint the client cannot reach |
 
 Anything outside these four: `/platform-kubernetes:debug`; in-cluster symptoms: `/platform-kubernetes:kubernetes debug`.
+
+---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Pods on new node pools authenticate, Pods on older pools get 403 | Setting the workload pool on a cluster leaves existing node pools unaffected | `gcloud container node-pools describe POOL --cluster=payments-prod --location=europe-west4 --format="value(config.workloadMetadataConfig.mode)"` for each pool | Update each old pool to `GKE_METADATA`. Show the command and ask first: it switches every workload in the pool at once |
+| A binding exists, the Pod still gets 403 | The principal takes the project number after `projects/` and the project ID in the pool name `PROJECT_ID.svc.id.goog` | Compare the member in the resource's IAM policy with `gcloud projects describe YOUR_PROJECT_ID --format="value(projectNumber)"` | Re-create the binding with the right pair, after the user agrees |
+| A renamed or deleted GitHub organization or repository is still trusted | Someone else may claim the freed name, and a condition on a name then matches them | The `--attribute-condition` the provider was created with | Map and test the numeric `*_id` claims, such as `repository_id`, instead of names |
+| Direct federation holds the role, one API still refuses | Some Google Cloud products have API limitations with direct resource access | Whether the workflow's `auth` step sets `service_account` | Use service account impersonation for that call |
+| An HCP Terraform run is refused with a direct grant | Direct resource access is not supported for HCP Terraform | The member of the grant: `principalSet://` or a service account | Grant through service account impersonation |
+
+Sources, read 2026-12-12: [Workload Identity Federation for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/workload-identity), [federation with deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
 
 ---
 

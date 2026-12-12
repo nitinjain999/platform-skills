@@ -46,9 +46,9 @@ CRED+='|security find-generic-password'
 DL='(curl|wget)\b[^|;]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh\b'
 DL+='|(curl|wget)\b[^|;]*\|[[:space:]]*(sudo[[:space:]]+)?(python3?|perl|ruby|node)\b'
 DL+='|(ba)?sh[[:space:]]+<\([[:space:]]*(curl|wget)'
-DL+='|\b(iex|Invoke-Expression)\b[^\n]*\b(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b'
+DL+='|\b(iex|Invoke-Expression)\b.*\b(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b'
 DL+='|kubectl[[:space:]]+(apply|create)[[:space:]]+(-[fk]|--filename)[[:space:]]+https?://'
-DL+='|(curl|wget)\b[^\n]*&&[^\n]*(chmod[[:space:]]+\+?[0-7]*x|sudo[[:space:]]+(mv|install|cp)|install[[:space:]]+-m|[[:space:]]\./[A-Za-z])'
+DL+='|(curl|wget)\b.*&&.*(chmod[[:space:]]+\+?[0-7]*x|sudo[[:space:]]+(mv|install|cp)|install[[:space:]]+-m|[[:space:]]\./[A-Za-z])'
 DL+='|git[[:space:]]+clone[[:space:]][^|;&]*https?://'
 DL+='|\([[:space:]]*`(curl|wget)\b[^`]*`[[:space:]]*\)'
 
@@ -62,7 +62,12 @@ PERM+='|"defaultMode"[[:space:]]*:[[:space:]]*"(acceptEdits|bypassPermissions)"'
 status=0
 scan() { # scan <category> <regex> <file>
   local hits
-  hits="$(grep -nEo -- "$2" "$3" 2>/dev/null || true)"
+  local rc=0
+  hits="$(grep -nEo -- "$2" "$3" 2>/dev/null)" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "directory-scan: grep failed on $3 (exit $rc)" >&2
+    exit 2
+  fi
   [ -n "$hits" ] || return 0
   while IFS= read -r hit; do
     local line="${hit%%:*}" text

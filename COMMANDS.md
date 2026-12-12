@@ -16,7 +16,7 @@ Do not edit the tables by hand. `scripts/build-commands.sh` writes them from the
 
 <!-- BEGIN GENERATED COMMANDS: edit skills/<name>/SKILL.md, then run bash scripts/build-commands.sh -->
 
-55 commands in 6 domain groups, plus the router skill.
+59 commands in 6 domain groups, plus the router skill.
 
 ## Kubernetes
 
@@ -35,6 +35,7 @@ Also published on its own as the `platform-kubernetes` plugin, where each comman
 | [`/platform-skills:cluster-upgrade`](skills/cluster-upgrade/SKILL.md) | Plan, run and roll back a Kubernetes minor-version upgrade, EKS first. | `[plan\|scan\|addons\|drain\|rotate\|rollback\|validate] [cluster or target version]` |
 | [`/platform-skills:backup-dr`](skills/backup-dr/SKILL.md) | Back up and restore Kubernetes workloads with Velero, and prove recovery works with restore drills. | `[install\|schedule\|drill\|restore\|dr\|debug] [namespace or cluster]` |
 | [`/platform-skills:linux`](skills/linux/SKILL.md) | Diagnose Linux hosts and networks: DNS, load balancers, VPC routing, systemd, disk, cgroups and sysctl tuning. | `[topic: dns \| lb \| vpc \| process \| disk \| network \| security-groups \| troubleshoot]` |
+| [`/platform-skills:cert-manager`](skills/cert-manager/SKILL.md) | Preview: issue, renew and debug TLS certificates on Kubernetes with cert-manager. | `[debug\|issuer\|certificate\|review\|renew] [certificate name and namespace, error text or manifest path]` |
 
 ## GitOps
 
@@ -80,6 +81,7 @@ Also published on its own as the `platform-cicd` plugin, where each command runs
 | [`/platform-skills:triage`](skills/triage/SKILL.md) | Triage review comments on a pull request: classify each, fix the valid ones, reply and resolve. | `<PR number> <comment ID> [--dry-run] [--no-resolve] \| --all <PR number> [--dry-run] [--no-resolve] [--repo OWNER/REPO]` |
 | [`/platform-skills:preflight`](skills/preflight/SKILL.md) | Production-readiness check of a folder, repository or file before merge or deploy. | `[path/to/folder or file] [--bot\|--json] [--env prod\|staging\|dev] [--focus security\|correctness\|ops\|deprecations\|all] [--changed-only[=<ref>]] [--no-interview]` |
 | [`/platform-skills:kingfisher`](skills/kingfisher/SKILL.md) | Find leaked secrets with Kingfisher, show which are still live and guide revoking them. | `[scan\|audit\|validate\|revoke\|baseline\|triage\|config\|ci\|precommit\|explain] [target\|finding]` |
+| [`/platform-skills:gitlab-ci`](skills/gitlab-ci/SKILL.md) | Preview: write, review, secure and debug GitLab CI/CD pipelines in .gitlab-ci.yml. | `[review\|generate\|secure\|debug\|migrate] [path to .gitlab-ci.yml, error message or description]` |
 
 ## Cloud and Operations
 
@@ -109,6 +111,8 @@ Also published on its own as the `platform-devex` plugin, where each command run
 | [`/platform-skills:awesome-docs`](skills/awesome-docs/SKILL.md) | Generate, convert and maintain Markdown documents with animated, GitHub-safe SVG diagrams. | `[generate\|convert\|update\|diff\|audit\|preview\|export] [doc type or file path]` |
 | [`/platform-skills:document`](skills/document/SKILL.md) | Generate and validate code documentation: docstrings, JSDoc, OpenAPI specs, docs sites and developer guides. | `[docstrings\|openapi\|site\|guide] [language/framework] [path or description]` |
 | [`/platform-skills:product`](skills/product/SKILL.md) | Product thinking for platform work: friction audits, RFCs, ADRs, incident updates, postmortems, capacity and cost. | `[topic: devex \| friction \| rfc \| adr \| incident \| postmortem \| capacity \| cost \| review]` |
+| [`/platform-skills:dockerfile`](skills/dockerfile/SKILL.md) | Preview: write, review, harden, slim and debug Dockerfiles and image builds. | `[review\|write\|slim\|debug\|ci] [Dockerfile path, stack, or error message]` |
+| [`/platform-skills:dev-setup`](skills/dev-setup/SKILL.md) | Preview: get a fresh clone to a working dev environment with pinned tools, a dev container and a kind cluster. | `[check\|tools\|devcontainer\|cluster\|doctor] [path, version manager or error message]` |
 
 ## Full plugin only
 

@@ -39,24 +39,6 @@
       "title": "Primary cloud",
       "description": "aws, azure, gcp, or multi. Skills lead with this provider's commands and services.",
       "default": "aws"
-    },
-    "aws_profile_convention": {
-      "type": "string",
-      "title": "AWS CLI profile naming",
-      "description": "How your AWS CLI profiles are named, for example <env>-workload-<team>. Used in printed aws commands. A naming pattern only: never a credential or key.",
-      "default": ""
-    },
-    "required_tag_keys": {
-      "type": "string",
-      "title": "Required tag keys",
-      "description": "Comma-separated tag and label keys every resource must carry, for example owner,cost-center,environment. Used by finops and review checks.",
-      "default": "owner,cost-center,environment"
-    },
-    "github_org": {
-      "type": "string",
-      "title": "GitHub organisation",
-      "description": "Your GitHub organisation, used in workflow, CODEOWNERS and OIDC examples.",
-      "default": ""
     }
   }
 }

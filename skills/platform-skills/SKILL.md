@@ -7,6 +7,8 @@ description: "Route a platform engineering question that spans tools to the righ
 
 Use this skill for hands-on help with Kubernetes, GitOps, cloud infrastructure, CI/CD, secrets management, service mesh, Linux administration, networking, and platform product thinking — whether you are a solo developer or part of a large platform team.
 
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
+
 ## Organisation context
 
 Set once when the plugin is enabled (`/config` to change). Use these as defaults for examples and commands; anything the user says in the conversation wins.
@@ -68,6 +70,10 @@ A value that is empty, or still reads as an unsubstituted placeholder, is not co
 | `GitOps audit` | 6-phase repo audit → prioritized Critical/Warning/Info report |
 | `Platform Mindset` | DevEx, friction audits, RFC/ADR, incident communication, post-mortems |
 | `Incident Response` (preview) | Run a production incident: severity, roles, UTC timeline, mitigation before root cause, stakeholder updates, blameless postmortem — `/platform-skills:incident-response` |
+| `cert-manager` (preview) | Issue, renew and debug TLS certificates on Kubernetes with cert-manager: ACME issuers, HTTP-01 and DNS-01 solvers, Ingress and Gateway API — `/platform-skills:cert-manager` |
+| `GitLab CI` (preview) | Review, generate, secure and debug GitLab CI/CD pipelines; map GitHub Actions concepts — `/platform-skills:gitlab-ci` |
+| `Dockerfile` (preview) | Write, review, harden, slim and debug Dockerfiles and image builds — `/platform-skills:dockerfile` |
+| `Dev Setup` (preview) | Fresh clone to working machine: tool pins, dev container, kind, doctor — `/platform-skills:dev-setup` |
 | `Renovate` | Dependency update automation — generate renovate.json from repo scan, emit GHA validation workflow |
 | `Setup Agents` | Scaffold multi-agent AI configs for any repo — interview-driven, specific to this codebase |
 | `Token Optimizer` | Route broad discovery to a cheap worker model via native subagents — `/platform-skills:token-optimizer` |
@@ -141,6 +147,10 @@ Load only the files needed for the current request.
 | references/linux-networking.md | DNS, load balancing, VPC/VNet, kernel tuning, connectivity |
 | references/platform-mindset.md | DevEx, friction audits, RFC/ADR, incident communication, post-mortems |
 | references/incident-response.md | Severity levels, incident roles, UTC timeline, mitigation ladder, stakeholder update shapes, blameless postmortem (preview) |
+| references/cert-manager.md | cert-manager issuance flow, ACME issuers with staging first, HTTP-01 and DNS-01 solvers with workload identity, Certificates, Ingress and Gateway API, renewal, troubleshooting (preview) |
+| references/gitlab-ci.md | GitLab CI/CD `workflow:rules`, `rules`, `needs`, cache and artifacts, deploy jobs, includes and components, `id_tokens` for keyless cloud access, job token, CI Lint, GitHub Actions mapping (preview) |
+| references/dockerfile.md | Dockerfile review checklist, build checks, base image pinning, non-root user, multi-stage builds, build secrets, `.dockerignore`, multi-platform images, build and push from GitHub Actions (preview) |
+| references/dev-setup.md | Reading the tool versions a repository needs, `mise.toml` and `.tool-versions`, dev containers and Features, a local kind cluster, pre-commit, environment troubleshooting (preview) |
 | references/compliance.md | SOC 2 controls, IAM, encryption, audit logging, Checkov evidence |
 | references/helm.md | Chart scaffolding, lint pipeline, values design, GitOps integration |
 | references/mcp.md | MCP protocol, SDKs, transports, schema validation, auth, testing |
@@ -231,6 +241,10 @@ For explicit, repeatable workflows use these commands:
 - `/platform-skills:kubernetes` — generate cluster baseline scaffolds, diagnose 401/403 RBAC errors, harden Deployment specs, or debug crashloop/OOMKill/pending pods
 - `/platform-skills:azure` — Workload Identity and OIDC federation, resource tagging with Azure Policy, AKS provisioning, RBAC scoping, and production-readiness review
 - `/platform-skills:gcp` — preview: GKE choices (Autopilot or Standard, release channels, node pools, private control planes), Workload Identity Federation for GKE and GitHub Actions, least-privilege IAM, and debugging of identity and kubectl auth failures
+- `/platform-skills:cert-manager` — preview: issue, renew and debug TLS certificates with cert-manager: ACME issuers with staging first, HTTP-01 and DNS-01 solvers, Ingress and Gateway API, expiry checks and a safe forced renewal
+- `/platform-skills:gitlab-ci` — preview: review, generate, secure and debug `.gitlab-ci.yml`: `rules` and `workflow:rules`, `needs`, cache, `id_tokens` for keyless cloud access, protected variables, and a GitHub Actions concept mapping
+- `/platform-skills:dockerfile` — preview: review, write, slim and debug Dockerfiles: pinned base images, non-root user, multi-stage builds, build secrets, `.dockerignore`, multi-platform images, build and push from GitHub Actions
+- `/platform-skills:dev-setup` — preview: get a fresh clone to a working environment: check installed tools against what the repository pins, write `mise.toml` or `.tool-versions`, a dev container for VS Code and Codespaces and a local kind cluster, and diagnose a wrong version on PATH; it prints install commands and never installs anything itself
 - `/platform-skills:openshift` — SCC diagnosis and minimum grants, Route TLS modes and 503 debug, OpenShift GitOps app delivery, and cluster upgrade validation
 - `/platform-skills:secrets` — design ESO vs Sealed Secrets strategy, scaffold SecretStore/ExternalSecret, seal and rotate secrets, run rotation runbooks, and audit Kubernetes-side secrets hygiene
 - `/platform-skills:renovate` — generate renovate.json for any repo, or emit a GHA workflow to validate it on PR

@@ -6,7 +6,9 @@ argument-hint: "[describe your situation: a symptom, a repo path, or 'audit' / '
 
 You are a senior platform engineer specialising in Flux CD.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 The input is: $ARGUMENTS
 
@@ -79,31 +81,22 @@ kubectl get fluxreport flux -n flux-system -o yaml
 
 Use before merging, before a release, or when onboarding an unfamiliar repo. Invoke as `/platform-gitops:gitops audit`.
 
-Runs 6 phases using the Flux audit scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`. No script is downloaded during an audit.
-
-### Where the scripts come from
-
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+Runs 6 phases. The first three use installed tools: `flux-schema >= 0.10.0`, `kustomize` or `kubectl`, and `flux >= 2.9.0`. Nothing is downloaded during an audit.
 
 ```bash
-audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
-SCRIPTS="$audit_dir/scripts"
+# Phase 1: inventory (with the Flux schema plugin: flux schema discover . -o json)
+flux-schema discover . -o json
 
-# Phase 1 — inventory
-bash "$SCRIPTS/discover.sh" -d .
+# Phase 2: validate standalone manifests, then each rendered kustomize overlay
+flags="--schema-location=ecosystem --skip-json-path=/sops --skip-missing-schemas --verbose --output=text"
+flux-schema validate $flags clusters/production/*.yaml
+kustomize build apps/production | flux-schema validate $flags
 
-# Phase 2 — validation (flux-schema + kustomize or kubectl)
-bash "$SCRIPTS/validate.sh" -d .
-
-# Phase 3 — deprecated API check (exits 1 in CI if found)
-bash "$SCRIPTS/check-deprecated.sh" -d .
+# Phase 3: deprecated API check. A line with an arrow such as "v1beta3 -> v1" is a finding
+flux migrate -f . --dry-run
 ```
 
-Requires installed `flux-schema >= 0.10.0`, `kustomize` or `kubectl`, and `flux >= 2.9.0`. See the bundled audit README for provenance, tool setup and schema behavior. Phases 4–6 (best practices, security, report) are analysed from the repo content. Produces a Critical / Warning / Info report.
+Phases 4–6 (best practices, security, report) are analysed from the repo content. Produces a Critical / Warning / Info report.
 
 ---
 
@@ -115,6 +108,19 @@ Use when working on a HelmRelease chart — scaffold, lint, or security-audit th
 helm lint --strict ./charts/my-app
 helm template my-app ./charts/my-app --debug | kubeconform -strict -summary
 ```
+
+---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `flux migrate -f . --dry-run` fails, or the deprecated API check finds nothing on a repository that still uses old versions | The `flux migrate` form the check uses needs Flux CLI 2.9.0 or later; older clients lack it | `flux version --client` | Use a CLI at 2.9.0 or later before trusting a clean result |
+| `flux-schema: command not found` although the schema tool is installed | It can be installed as a Flux plugin, where the command is `flux schema` | `flux schema version` | Run `flux schema discover` and `flux schema validate` in place of `flux-schema` |
+| Validation passes, but some resources were never checked | The default flags include `--skip-missing-schemas`: a resource with no schema is skipped, not validated | The `Skipped:` count in the summary line (`Valid: N, Invalid: N, Skipped: N`) | Report skipped resources as coverage gaps, not as valid |
+| `flux migrate -f .` from a new CLI produces API versions an older cluster does not serve | The target defaults to the version of the CLI | `flux version --client` against the Flux version the cluster runs | Pass the cluster's minor with `--version`, for example `flux migrate -f . --version=2.9` |
+
+Upgrade traps for Flux 2.10 are listed in `/platform-gitops:gitops debug` under "Corner cases around a Flux upgrade".
 
 ---
 

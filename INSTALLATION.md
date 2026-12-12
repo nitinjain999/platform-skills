@@ -1,6 +1,6 @@
 # Install platform-skills
 
-platform-skills is a handbook for platform engineers: 55 command workflows, the reference guides they read, and working examples. You can read [references/](references/) and [examples/](examples/) on GitHub without installing anything. Install it when you want your coding agent to use it.
+platform-skills is a handbook for platform engineers: 59 command workflows, the reference guides they read, and working examples. You can read [references/](references/) and [examples/](examples/) on GitHub without installing anything. Install it when you want your coding agent to use it.
 
 ## Pick your tool
 
@@ -225,14 +225,14 @@ The Claude plugin directory lists the handbook as six plugins, split by domain. 
 
 | Plugin | Skills |
 |---|---|
-| `platform-kubernetes` | `kubernetes` `debug` `helmchart` `karpenter` `keda` `gateway-api` `linkerd` `openshift` `cluster-upgrade` `backup-dr` `linux` |
+| `platform-kubernetes` | `kubernetes` `debug` `helmchart` `karpenter` `keda` `gateway-api` `linkerd` `openshift` `cluster-upgrade` `backup-dr` `linux` `cert-manager` |
 | `platform-gitops` | `fluxcd` `gitops` `argocd` `progressive-delivery` `renovate` `terraform` `commit` |
 | `platform-security` | `pr-review` `kyverno` `opa` `supply-chain` `kubescape` `kubescape-operator` `trivy` `checkov` `runtime-security` `secrets` `compliance` |
-| `platform-cicd` | `github-actions` `composite-actions` `zizmor` `triage` `preflight` `kingfisher` |
+| `platform-cicd` | `github-actions` `composite-actions` `zizmor` `triage` `preflight` `kingfisher` `gitlab-ci` |
 | `platform-cloud-ops` | `aws` `mcp` `azure` `gcp` `finops` `observability` `datadog` `dynatrace` `dora` `chaos` `incident-response` |
-| `platform-devex` | `start` `awesome-docs` `document` `product` |
+| `platform-devex` | `start` `awesome-docs` `document` `product` `dockerfile` `dev-setup` |
 
-Commands there are named `/<plugin>:<skill>`, for example `/platform-kubernetes:keda`. A workflow that needs a script, such as `triage`, asks for the path of your own clone of this repository and stops if you have none.
+Commands there are named `/<plugin>:<skill>`, for example `/platform-kubernetes:keda`. They run no script: where the full plugin runs a bundled one, such as the `triage` helper, the directory edition uses plain commands instead.
 
 The full plugin, installed from this repository's marketplace as shown under [Claude Code](#claude-code), has every skill above with its scripts and examples, plus the router and five skills the directory edition leaves out:
 

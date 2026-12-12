@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Route broad repository discovery to a cheaper worker model using each client's native subagent mechanism. Keep the main agent for decisions and targeted verification.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/token-optimizer.md` before responding.
 
@@ -697,3 +699,12 @@ fi
 
 git status --short
 ```
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| `mode: redirect` on Claude Code, yet no read is ever redirected | `.token-optimizer/state/` is missing, and the core denies nothing when it cannot record recovery state (`optimize.sh`) | `test -d .token-optimizer/state && echo present` | Create it as setup step 7 does: `mkdir -p .token-optimizer/state` |
+| `degraded` lines with `optimizer_unavailable` in the log, and every read passes | `yq` or `jq` is missing. The core's own failure never blocks a call | `command -v yq jq`; `grep -c optimizer_unavailable .token-optimizer/decisions.log` | Ask the user to install the missing tool. Do not install it |
+| Copilot CLI reports `capped to audit: redirection unsupported on copilot` | The cap is in the core. The Copilot hooks reference (CLI v1.0.125) now lists `agentId` and `agentType` on subagent hooks, but this release has not been probed against it | `.token-optimizer/optimize.sh --mode=explain --platform=copilot --path=/dev/null` | Keep `audit`. Do not edit the script to lift the cap |
+| The hook fails for teammates: `optimize.sh` not found | `.gitignore` excludes the whole `.token-optimizer/` directory, and git cannot re-include a file whose parent directory is excluded, so `!.token-optimizer/optimize.sh` has no effect | `git check-ignore -v .token-optimizer/optimize.sh` names the rule; `git ls-files .token-optimizer/optimize.sh` prints nothing | Replace the directory rule with the entries setup step 12 writes, then add the script. Ask before editing `.gitignore` |

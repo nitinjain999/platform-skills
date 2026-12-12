@@ -6,19 +6,17 @@ argument-hint: "[estimate|allocate|tags|audit] [path, PR or namespace]"
 
 Make cost visible before a change merges, attributable after it runs, and impossible to leave untagged.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost workflow and CLI, OpenCost configuration, and rollback. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/finops`.
 
 The required tag keys for this organisation are `${user_config.required_tag_keys}`. If that reads as a literal placeholder or is empty, it is not configured: use `owner, cost-center, environment` and say so.
 
-## Where the scripts come from
+## Where the example files come from
 
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode dispatch
 
@@ -34,6 +32,19 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 - Keep the tag key list identical in every layer, and state it once at the top of the output.
 - Never suggest bypassing the CI gate for a single change; fix the tags or change the rule in Git.
 - Treat Infracost output as a direction: name the usage assumptions it could not know.
+
+## Corner cases
+
+All four concern layer three, the AWS Config rule `REQUIRED_TAGS`.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| An untagged Lambda function or EKS cluster never shows as non-compliant | The rule evaluates a fixed list of resource types (EC2 and VPC resources, load balancers, RDS, Redshift, DynamoDB tables, S3 buckets, Auto Scaling groups, ACM certificates, CloudFormation stacks, CodeBuild projects); other types are not checked | The Resource Types list on the rule's documentation page | Rely on layers one and two for those types, and report untagged spend separately |
+| A tagged resource is flagged, or an untagged one passes | AWS Config does not record tags for every resource type | Whether the resource's configuration item in AWS Config lists its tags, and refreshes when a tag changes | Treat the rule's result for that type as unreliable and cover it in CI |
+| Remediation with `AWS-SetRequiredTags` does nothing | That AWS-managed automation document does not work as a remediation with this rule | The remediation action configured on the rule | Write your own Systems Manager automation document, or fix the tags in Terraform |
+| A seventh required key is not enforced | The rule checks at most six tags, `tag1Key` to `tag6Key` | The rule's input parameters | Add a second rule for the remaining keys |
+
+Source: AWS Config Developer Guide, [required-tags](https://docs.aws.amazon.com/config/latest/developerguide/required-tags.html), read on 2026-12-12.
 
 ## Output format
 

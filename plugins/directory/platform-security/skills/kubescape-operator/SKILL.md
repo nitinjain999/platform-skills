@@ -6,7 +6,9 @@ argument-hint: "[install|vulns|runtime|netpol|exceptions|metrics|debug] [namespa
 
 Run Kubescape inside the cluster: posture that updates itself, CVEs ranked by whether they load, alerts on behaviour a container never showed, and NetworkPolicies drafted from real traffic.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/kubescape-operator.md` before responding. It holds the preflight, the capability matrix and install profiles, the scanner image override, result commands, runtime and NetworkPolicy details, exceptions, metrics and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/kubescape-operator`.
 
@@ -43,13 +45,9 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, or
 
 ---
 
-## Where the scripts come from
+## Where the example files come from
 
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 Four modes need it, each for files under `$PLATFORM_SKILLS_HOME/examples/kubescape-operator`: `install` copies `flux/`, `runtime` the opt-in `ci-runners/`, `exceptions` the template `security-exception.yaml`, and `metrics` the alert rules in `prometheusrule.yaml`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
 
@@ -220,6 +218,16 @@ Use the systematic order: evidence first, one hypothesis, smallest test, then th
 - Show the Step 0 findings before the first question.
 - State blast radius and rollback for install and upgrade.
 - End with the status card and one next command.
+
+## Corner cases
+
+From the chart 1.42.0 README and values; the guide's Troubleshooting covers the rest.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| After a plain `helm upgrade`, new `SecurityException` fields are rejected or dropped | Helm installs the CRDs in the chart's `crds/` once and never upgrades them | `kubectl get crd securityexceptions.kubescape.io -o yaml` lacks the field | Show `kubectl apply --server-side --force-conflicts -f crds/` from the pulled chart; run it only after a yes. Flux: keep `upgrade.crds: CreateReplace` |
+| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `helm get values kubescape -n kubescape` | Remove it from the list. An empty list in a scan request does not clear it |
+| `excludeNamespaces` seems ignored | `includeNamespaces` takes precedence over it | Both are set in the values | Keep one of the two |
 
 ## Cross-references
 

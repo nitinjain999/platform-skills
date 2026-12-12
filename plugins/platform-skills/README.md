@@ -34,6 +34,7 @@ Configure service authentication in the selected CLI or tool before using its wo
 - `/platform-skills:aws-profile`: Find, check and switch the AWS CLI profile your MCP servers use (SSO, Granted, role chains).
 - `/platform-skills:azure`: Set up and review Azure Workload Identity, GitHub Actions OIDC, required tags, AKS and RBAC scope.
 - `/platform-skills:backup-dr`: Back up and restore Kubernetes workloads with Velero, and prove recovery works with restore drills.
+- `/platform-skills:cert-manager`: Preview: issue, renew and debug TLS certificates on Kubernetes with cert-manager.
 - `/platform-skills:chaos`: Design, run and debug chaos experiments on Kubernetes with Litmus Chaos or Chaos Mesh.
 - `/platform-skills:checkov`: Scan Terraform source and plans for security misconfigurations with Checkov, then fix or baseline the findings.
 - `/platform-skills:cluster-upgrade`: Plan, run and roll back a Kubernetes minor-version upgrade, EKS first.
@@ -42,6 +43,8 @@ Configure service authentication in the selected CLI or tool before using its wo
 - `/platform-skills:composite-actions`: Generate, review, harden, test and publish composite GitHub Actions.
 - `/platform-skills:datadog`: Set up and troubleshoot Datadog: Agent on Kubernetes, APM, monitors, dashboards, SLOs and LLM Observability.
 - `/platform-skills:debug`: Troubleshoot any platform symptom: classify the layer, gather evidence, find the cause, propose a fix and rollback.
+- `/platform-skills:dev-setup`: Preview: get a fresh clone to a working dev environment with pinned tools, a dev container and a kind cluster.
+- `/platform-skills:dockerfile`: Preview: write, review, harden, slim and debug Dockerfiles and image builds.
 - `/platform-skills:document`: Generate and validate code documentation: docstrings, JSDoc, OpenAPI specs, docs sites and developer guides.
 - `/platform-skills:dora`: Instrument, chart, benchmark and debug DORA delivery metrics with GitHub Actions, Prometheus and Grafana.
 - `/platform-skills:dynatrace`: Deploy and query Dynatrace: Operator and OneAgent on Kubernetes, custom spans, alerting, SLOs and dashboards.
@@ -50,6 +53,7 @@ Configure service authentication in the selected CLI or tool before using its wo
 - `/platform-skills:gateway-api`: Migrate from the retired ingress-nginx controller to Kubernetes Gateway API with Envoy Gateway, and debug routes.
 - `/platform-skills:gcp`: Preview: decide and debug Google Cloud GKE, keyless identity and IAM.
 - `/platform-skills:github-actions`: Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions.
+- `/platform-skills:gitlab-ci`: Preview: write, review, secure and debug GitLab CI/CD pipelines in .gitlab-ci.yml.
 - `/platform-skills:gitops`: Debug live GitOps failures in Flux CD or Argo CD and audit a GitOps repository read-only.
 - `/platform-skills:helmchart`: Scaffold, lint, review, security-audit and test Helm charts, and check that a helm upgrade is safe.
 - `/platform-skills:incident-response`: Preview: run a live production incident from first alert to blameless postmortem.

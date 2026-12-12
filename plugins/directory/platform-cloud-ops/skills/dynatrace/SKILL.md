@@ -6,14 +6,16 @@ argument-hint: "[setup|instrument|monitor|slo|dashboard|investigate|debug] [serv
 
 Configure, troubleshoot, or investigate incidents in Dynatrace.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Mode: setup
 
 Deploy the Dynatrace Operator and OneAgent on Kubernetes.
 
 Steps:
-1. Ask for: environment ID, Kubernetes distribution (EKS/AKS/GKE), monitoring mode (fullStack / cloudNativeFullStack)
+1. Ask for: environment ID, Kubernetes distribution (EKS/AKS/GKE), monitoring mode (classicFullStack / cloudNativeFullStack)
 2. Install the Operator from its Helm chart at a pinned version, never the newest release: `helm upgrade --install dynatrace-operator oci://public.ecr.aws/dynatrace/dynatrace-operator --version 1.11.0 --namespace dynatrace --create-namespace --atomic` (Helm 4: `--rollback-on-failure` instead of `--atomic`)
 3. Sync a Secret named after the DynaKube with keys `apiToken` and `dataIngestToken` from the secrets manager (an External Secrets `ExternalSecret`), so no token passes through a shell or lands in Git
 4. Generate `DynaKube` CR with `cloudNativeFullStack` for automatic injection — no pod restarts required
@@ -189,3 +191,16 @@ curl "https://{env}.live.dynatrace.com/api/v2/problems?problemSelector=status(OP
 `YOUR_DT_API_TOKEN` is a placeholder: the user pastes a read-only access token with just those scopes, kept in their secrets manager. Never write the real token into a file or script that gets committed. For interactive work, prefer the Dynatrace MCP server connected through OAuth (`references/dynatrace.md` → MCP Server Setup), so no token passes through a shell.
 
 Provide: symptom → root cause hypothesis → evidence command → fix → validation step
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Helm refuses the Operator chart | Chart 1.11.0 declares `kubeVersion: >=1.25.0-0` | `kubectl version` | Upgrade the cluster before the Operator |
+| A DynaKube is rejected for its `apiVersion` | Operator 1.11.0 serves only `v1beta6` and the deprecated `v1beta5` | `kubectl get crd dynakubes.dynatrace.com -o jsonpath='{.spec.versions[*].name}'` | Rewrite the manifest to `dynatrace.com/v1beta6` |
+| A manifest sets `oneAgent.fullStack` | It is not a field. The v1beta6 modes are `classicFullStack`, `cloudNativeFullStack`, `applicationMonitoring` and `hostMonitoring` | `kubectl explain dynakube.spec.oneAgent` | Use the exact mode name |
+| The DynaKube or the MCP server does not connect | `apiUrl` is the classic URL with `/api` at the end (`https://ENVIRONMENTID.live.dynatrace.com/api`). The MCP server uses the platform URL (`apps.dynatrace.com`) | Read `spec.apiUrl` and the MCP server URL | Keep each URL in its own place |
+| The MCP server lists Problems but a log query fails | Each tool has its own permissions. All need `mcp-gateway:servers:invoke` and `mcp-gateway:servers:read`; a log query also needs `storage:buckets:read` and `storage:logs:read` | Compare the user's permissions with the tool table in the Dynatrace MCP documentation | Grant the missing permission, nothing wider |
+| An investigation misses rows | A query returns up to 1,000 records, and the problem list the 200 most recent | Count the rows returned | Narrow the timeframe and filter in DQL |
+
+Sources: Operator chart and DynaKube CRD 1.11.0, Dynatrace [deployment](https://docs.dynatrace.com/docs/ingest-from/setup-on-k8s/deployment/full-stack-observability) and [MCP](https://docs.dynatrace.com/docs/dynatrace-intelligence/dynatrace-mcp) documentation.

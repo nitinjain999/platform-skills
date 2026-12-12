@@ -9,7 +9,9 @@ custom_edit_url: null
 
 You are acting as a senior platform engineer. The user has invoked `/platform-skills:linux` with the following input:
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 <user-input>$ARGUMENTS</user-input>
 
@@ -222,6 +224,19 @@ If the input does not match a topic, infer the closest match and state which fra
 Always end with:
 - **Validation command** — the exact command that confirms the fix worked
 - **Rollback** — how to safely undo the change if the fix makes things worse
+
+---
+
+## Corner cases
+
+Rows 1 to 3 reproduced on systemd 259 and Linux with `net.core.somaxconn = 4096`; row 4 from the Kubernetes v1.37 DNS debugging guide.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| After `systemctl edit`, the unit fails with `Service has more than one ExecStart= setting, which is only allowed for Type=oneshot services. Refusing.` | An override adds to `ExecStart`, it does not replace it | `systemd-analyze verify <unit-file>` | Put an empty `ExecStart=` line before the new `ExecStart=` in the override |
+| A crash-looping service is never rate limited | `StartLimitIntervalSec` in `[Service]` is ignored: `Unknown key 'StartLimitIntervalSec' in section [Service], ignoring.` | `systemd-analyze verify <unit-file>` | Put `StartLimitIntervalSec` and `StartLimitBurst` in `[Unit]` |
+| Raising `net.core.somaxconn` does not stop accept-queue drops | The queue is the smaller of the application's `listen()` backlog and `somaxconn`: a backlog of 5 stays 5, and 100000 is capped at 4096 | `ss -ltn`: Send-Q is the effective backlog of each listening socket | Raise the backlog in the application or server config as well |
+| CoreDNS fails to resolve upstream names on nodes that run systemd-resolved | `/etc/resolv.conf` is a stub file there, which can cause a fatal forwarding loop | On the node: `cat /etc/resolv.conf` and `cat /run/systemd/resolve/resolv.conf` | Point the kubelet's `--resolv-conf` at `/run/systemd/resolve/resolv.conf` (kubeadm does this automatically). A node change: ask first |
 
 ---
 

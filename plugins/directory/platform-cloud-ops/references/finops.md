@@ -2,7 +2,7 @@
 
 Covers all `/platform-cloud-ops:finops` mode logic: cost estimates on pull requests with Infracost, in-cluster cost allocation with OpenCost, and a tag-enforcement pattern that holds across Terraform, CI, the AWS account and Kubernetes.
 
-**Verified against:** Infracost CLI 0.10.x and `infracost/actions/diff` v4.2.0, OpenCost chart 2.5.32 (OpenCost 1.121.3), AWS Config managed rule `REQUIRED_TAGS`, Kyverno `policies.kyverno.io/v1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/finops`.
+**Verified against:** Infracost CLI 0.10.x and `infracost/actions/diff` v4.2.0, OpenCost chart 2.5.33 (OpenCost 1.121.3), AWS Config managed rule `REQUIRED_TAGS`, Kyverno `policies.kyverno.io/v1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/finops`.
 
 ## Ownership boundary
 

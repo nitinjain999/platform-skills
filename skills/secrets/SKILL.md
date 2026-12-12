@@ -11,7 +11,9 @@ custom_edit_url: null
 
 Structured guidance for secrets strategy, External Secrets Operator, Sealed Secrets, rotation, and Kubernetes-side secrets audit.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -493,11 +495,26 @@ kubectl get secretstores -A -o json \
 
 ### Operational rules to validate
 
-- [ ] No plain `Secret` manifests committed to Git — verify with `git log --all -- '*.yaml' | xargs grep -l 'kind: Secret'`
+- [ ] No plain `Secret` manifests committed to Git — verify the current tree with `git grep -l -E '^kind: Secret$' -- '*.yaml' '*.yml'` and the history with `git log --all --oneline -G'^kind: Secret$' -- '*.yaml' '*.yml'`
 - [ ] All workloads use dedicated service accounts, not `default`
 - [ ] No `kubernetes.io/service-account-token` type secrets for application API auth
 - [ ] `ClusterSecretStore` used only for platform-wide secrets; namespace-scoped `SecretStore` for everything else
 - [ ] Provider permissions scoped to minimum required paths — not `Resource: "*"` or all secrets in the vault
+
+---
+
+## Corner cases
+
+Sources: External Secrets Operator v2.15.0 lifecycle guide, Sealed Secrets v0.41.2 README, Kubernetes Secrets documentation.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The value changed in the provider but the Secret never updates | `spec.refreshInterval: 0` behaves like `refreshPolicy: CreatedOnce`: ESO syncs once and never again | `kubectl get externalsecret <name> -n <namespace> -o jsonpath='{.spec.refreshInterval} {.spec.refreshPolicy}'` | Set a non-zero `refreshInterval` |
+| The Secret disappears when its ExternalSecret is deleted, renamed or pruned by GitOps | `creationPolicy: Owner` is the default: the Secret carries an `ownerReference` and is garbage collected with its ExternalSecret | `kubectl get secret <name> -n <namespace> -o jsonpath='{.metadata.ownerReferences[*].kind}'` | Use `creationPolicy: Orphan` where the Secret must outlive the ExternalSecret |
+| A SealedSecret stops decrypting after it was renamed or moved to another namespace | The default scope is `strict`: name and namespace are part of the encrypted data | Compare `metadata.name` and `metadata.namespace` with the values used at sealing time | Re-seal for the new name or namespace, or seal with `kubeseal --scope namespace-wide` or `--scope cluster-wide` |
+| A SealedSecret is applied, but a Secret of that name already exists and keeps its old content | The controller manages an existing Secret only when the Secret is annotated `sealedsecrets.bitnami.com/managed: "true"`. It then overwrites the Secret and takes ownership of it | `kubectl get secret <name> -n <namespace> -o jsonpath='{.metadata.annotations}'` | Propose the annotation and let the user add it. `sealedsecrets.bitnami.com/patch: "true"` (v0.23.0 and later) keeps keys the SealedSecret does not carry |
+| A sealing key or a SealedSecret file leaked, and the team waits for the 30-day key renewal | Renewal adds a key and keeps the old ones, so old SealedSecret files stay decryptable. `kubeseal --re-encrypt` does not update the object in the cluster and cannot protect copies already taken | List the sealing keys, names only: `kubectl get secret -n <controller-namespace> -l sealedsecrets.bitnami.com/sealed-secrets-key` | Rotate the real values at their source, and renew the sealing key early (README: Early key renewal) |
+| After a rotation a pod still reads the old value from a mounted file | A container that mounts the Secret through `subPath` receives no updates. A Secret with `immutable: true` cannot be changed at all, only deleted and recreated | `kubectl get deploy <name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[*].volumeMounts[*].subPath}'` and `kubectl get secret <name> -n <namespace> -o jsonpath='{.immutable}'` | Restart the workload after rotation. For an immutable Secret, recreate it and the pods that mount it |
 
 ---
 

@@ -7,7 +7,7 @@
 # Secret management: do NOT commit Kafka credentials to Git.
 # Use External Secrets Operator to render the Secret from your vault:
 #
-#   apiVersion: external-secrets.io/v1beta1
+#   apiVersion: external-secrets.io/v1
 #   kind: ExternalSecret
 #   metadata:
 #     name: kafka-credentials

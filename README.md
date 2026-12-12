@@ -2,8 +2,8 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-v2.0.0-0e1117)](CHANGELOG.md)
-[![Domains](https://img.shields.io/badge/Domains-73-4c8eda)](references/)
-[![Commands](https://img.shields.io/badge/Commands-55-e87c2b)](skills/)
+[![Domains](https://img.shields.io/badge/Domains-77-4c8eda)](references/)
+[![Commands](https://img.shields.io/badge/Commands-59-e87c2b)](skills/)
 [![Examples](https://img.shields.io/badge/Examples-39-6f42c1)](examples/)
 [![Editors](https://img.shields.io/badge/Editors-VSCode%20%7C%20Cursor%20%7C%20Copilot-2ea44f)](INSTALLATION.md)
 [![GitHub Stars](https://img.shields.io/github/stars/nitinjain999/platform-skills?style=flat&label=Stars&color=0e1117)](https://github.com/nitinjain999/platform-skills/stargazers)
@@ -35,7 +35,7 @@ Cursor, Codex, updates, uninstall and troubleshooting are in [INSTALLATION.md](I
 
 ## Try these first
 
-You do not have to type a command. Say what you need ("address the review comments on my pull request", "pods in payments are crash-looping since the last deploy") and the matching skill loads by itself, in Claude Code and in GitHub Copilot. Each skill's description says when it applies, and every description is kept short so all of them fit in the agent's skill listing. Type the command when you want one skill in particular.
+You do not have to type a command. Say what you need ("address the review comments on my pull request", "pods in payments are crash-looping since the last deploy") and the matching skill loads by itself, in Claude Code and in GitHub Copilot. Each skill's description says when it applies, and every description is kept to 300 characters so the agent's skill listing stays small. When the listing is still too long for the model's context window, the agent drops the descriptions of the skills you use least. Typing the command always works.
 
 Open your agent in a repository that has Kubernetes manifests, Terraform or CI workflows. The names below are the Claude Code ones. In Copilot and Cursor type `/platform-skills-preflight`, and in Codex `$platform-skills-preflight`.
 
@@ -79,12 +79,12 @@ Each name below is a command: `/platform-skills:<name>` in Claude Code. [COMMAND
 
 | Domain | Commands |
 |---|---|
-| Kubernetes | `kubernetes`, `debug`, `helmchart`, `karpenter`, `keda`, `gateway-api`, `linkerd`, `openshift`, `cluster-upgrade`, `backup-dr`, `linux` |
+| Kubernetes | `kubernetes`, `debug`, `helmchart`, `karpenter`, `keda`, `gateway-api`, `linkerd`, `openshift`, `cluster-upgrade`, `backup-dr`, `linux`, `cert-manager` (preview) |
 | GitOps | `fluxcd`, `gitops` (Flux CD and Argo CD), `argocd` (preview), `progressive-delivery`, `renovate`, `terraform`, `commit` |
 | Security | `pr-review`, `kyverno`, `opa`, `supply-chain`, `kubescape`, `kubescape-operator`, `trivy`, `checkov`, `runtime-security`, `secrets`, `compliance` |
-| CI/CD | `github-actions`, `composite-actions`, `zizmor`, `triage`, `preflight`, `kingfisher` |
+| CI/CD | `github-actions`, `composite-actions`, `zizmor`, `triage`, `preflight`, `kingfisher`, `gitlab-ci` (preview) |
 | Cloud and operations | `aws`, `aws-profile`, `azure`, `gcp` (preview), `mcp`, `finops`, `observability`, `datadog`, `dynatrace`, `dora`, `chaos`, `incident-response` (preview) |
-| Developer experience | `start`, `token-optimizer`, `self-improve`, `ai-governance`, `setup-agents`, `awesome-docs`, `document`, `product` |
+| Developer experience | `start`, `token-optimizer`, `self-improve`, `ai-governance`, `setup-agents`, `awesome-docs`, `document`, `product`, `dockerfile` (preview), `dev-setup` (preview) |
 
 ## How it works
 
@@ -116,7 +116,7 @@ The agent sees your cluster only through commands you let it run or output you p
 ## Where it is listed
 
 - This repository is a plugin marketplace. It publishes the full plugin, `platform-skills`, with every skill, reference and example, and the optional `platform-guardrails`.
-- The Claude plugin directory lists the handbook as six domain plugins: `platform-kubernetes`, `platform-gitops`, `platform-security`, `platform-cicd`, `platform-cloud-ops` and `platform-devex`. Each one carries its domain's skills and the references they read, without scripts or examples, and its commands run as `/<plugin>:<name>`. The router and `aws-profile` are only in the full plugin.
+- The Claude plugin directory lists the handbook as six domain plugins: `platform-kubernetes`, `platform-gitops`, `platform-security`, `platform-cicd`, `platform-cloud-ops` and `platform-devex`. Each one carries its domain's skills and the references they read, without scripts or examples, and its commands run as `/<plugin>:<name>`. Six skills are only in the full plugin: the router, `aws-profile`, `setup-agents`, `self-improve`, `token-optimizer` and `ai-governance`.
 
 ## Documentation
 
@@ -127,15 +127,17 @@ The agent sees your cluster only through commands you let it run or output you p
 - [docs/TEAM_ROLLOUT.md](docs/TEAM_ROLLOUT.md): rolling it out across a team's repositories
 - [CHANGELOG.md](CHANGELOG.md): version history
 
-**Current release: v2.0.0** — 55 commands, 73 domain reference guides, 39 example folders.
+**Current release: v2.0.0** — 59 commands, 77 domain reference guides, 39 example folders.
 
-Planned: taking the `gcp`, `argocd` and `incident-response` previews to full skills with validated examples, then GCP landing zones, Istio, SOC 2 for Kubernetes, OpenShift operator lifecycle and multi-cloud networking.
+Planned: taking the Preview commands to full skills with validated examples, then GCP landing zones, Istio, SOC 2 for Kubernetes, OpenShift operator lifecycle and multi-cloud networking.
 
 ## Contributing
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the workflow and the checklist for adding a domain. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 Questions go to [GitHub Discussions](https://github.com/nitinjain999/platform-skills/discussions), bugs and gaps to [GitHub Issues](https://github.com/nitinjain999/platform-skills/issues).
+
+When a step in a skill turns out wrong or out of date, the skill says so and offers to report it: it drafts an issue for this repository with your project's names, paths and secrets left out, shows it to you, tells you it is public and posted from your GitHub account, and files it only if you agree.
 
 Contributors ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 

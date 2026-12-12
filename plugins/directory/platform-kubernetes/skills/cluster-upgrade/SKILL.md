@@ -6,7 +6,9 @@ argument-hint: "[plan|scan|addons|drain|rotate|rollback|validate] [cluster or ta
 
 Upgrade a cluster one minor version without an outage, and know before starting how each step is undone.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/cluster-upgrade.md` before responding. It holds the scan commands for each place removed APIs hide, the add-on checks, the drain-blocker query, node rotation per pool type, the EKS rollback rules (one minor version, 7 days, in-place upgrades only) and blue/green as the fallback.
 
@@ -70,6 +72,19 @@ Never recommend `--force` without naming the specific insight it bypasses and wh
 ## Mode: validate
 
 Run the reference's validation block for the phase just finished and report each check as pass or fail.
+
+## Corner cases
+
+Checked against the Amazon EKS user guide (update, managed node group update behaviour, cluster insights, version rollback) in December 2026.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A plan stacks two control plane upgrades and rotates nodes at the end | AWS asks that managed and Fargate nodes run the control plane's minor version before each control plane update. The skew policy (kubelet up to three minors older, from 1.28) is a tolerance, not the plan | `kubectl get nodes` (VERSION column) | Rotate nodes between control plane steps; for Fargate, delete the pod so it restarts on the new version |
+| The control plane update fails for lack of addresses | EKS needs up to five available IP addresses in the subnets given at cluster creation | `aws eks describe-cluster --name <cluster> --query cluster.resourcesVpcConfig.subnetIds`, then the available address count of each subnet (`aws ec2 describe-subnets --subnet-ids <ids>`) | Free addresses before starting |
+| A managed node group update ends with `PodEvictionFailure` | Pods did not leave a node within 15 minutes and no force flag was set. Known causes: an aggressive PDB or several PDBs on one pod, and a Deployment that tolerates every taint | The PDB query in the reference's Phase 3 | Fix the PDB or the toleration and retry. The force flag deletes the pods, so name what it overrides first |
+| A managed node group update times out although pods are healthy | Each new node must bootstrap and join within 15 minutes | `kubectl get nodes` for the new node, then its bootstrap logs | Fix the AMI, user data or network path before retrying |
+| A rollback request fails and `--force` does not help | An EKS feature enabled on the cluster is not supported on the previous version; this check cannot be bypassed | `aws eks list-insights --cluster-name <cluster> --filter '{"categories": ["ROLLBACK_READINESS"]}'` | Turn the feature off if that is possible, otherwise go blue/green |
+| An insight still shows an issue that was fixed, or rollback readiness misses an add-on | Insights refresh every 24 hours unless refreshed by hand, and rollback readiness only checks EKS-managed add-on versions | The insight's last refresh time in `aws eks list-insights` | Refresh before deciding; validate self-managed add-ons against the previous version yourself |
 
 ## Output format
 

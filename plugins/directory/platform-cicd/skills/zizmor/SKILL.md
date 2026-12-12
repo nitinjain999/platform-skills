@@ -6,9 +6,11 @@ argument-hint: "[scan|audit|fix|triage|config|ci|precommit|explain] [path|findin
 
 Audit GitHub Actions workflows for security findings — before an attacker reads them for you.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
-Read `references/zizmor.md` before responding. It contains bootstrap steps, the full 41-audit catalogue with persona and online gating, `zizmor.yml` schema and discovery rules, exit-code semantics, auto-fix blast radius, and the CI and pre-commit templates.
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
+
+Read `references/zizmor.md` before responding. It contains bootstrap steps, the full 42-audit catalogue with persona and online gating, `zizmor.yml` schema and discovery rules, exit-code semantics, auto-fix blast radius, and the CI and pre-commit templates.
 
 **This command is interactive by default.** With no arguments, run the three-layer wizard below. Never dump a raw `zizmor` invocation and stop — the useful output is a triaged verdict, not a finding list.
 
@@ -93,9 +95,10 @@ What should I audit? (press Enter for the recommended value)
 Run these read-only checks without a question; anything that writes a file is asked first:
 
 - Run `zizmor --version`. It is a read-only check, so the wizard has no separate question for it. Not installed → stop, say so, and link zizmor's own installation page (https://docs.zizmor.sh/installation/); continue once `zizmor --version` works. Never install zizmor, and never fetch it through a package runner such as `uvx`.
-- Never look for, read, print or create a GitHub token. zizmor reads `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN` from the environment itself. When its output says it is running in offline mode, state plainly that the four online audits were skipped, and that they run once the user exports one of those variables in the shell that starts Claude Code.
+- Never look for, read, print or create a GitHub token. zizmor reads `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN` from the environment itself. When its output says it is running in offline mode, state plainly that the four online audits were skipped, and that they run in CI, where the workflow passes the token to zizmor (see the CI template in `references/zizmor.md`).
 - Check for `.github/zizmor.yml` or `zizmor.y{a,}ml` at the repo root. Found → say which file will apply. Not found → note that defaults apply, including blanket SHA-pinning for **all** actions.
 - Check whether the target is inside a Git repo. If yes, warn that config discovery starts **and ends** at the repo root, so a `zizmor.yml` in a subdirectory is never read.
+- Compare `zizmor --version` with v1.32.0. From that release collection is root-aware: at a Git repository root only the inputs GitHub Actions would use are collected, so a workflow copy under a vendored directory such as `third_party/<name>/.github/workflows/` is not audited. Name the skipped directory in the report, and pass it as its own path when the user wants it audited (`references/zizmor.md` → "Root-aware collection").
 
 ### Layer 3 — Concerns (surface trade-offs; ask only where a wrong default causes harm)
 
@@ -295,7 +298,7 @@ Enter a, b, or c:
 
 This choice matters more than it looks. **`--format=sarif` suppresses exit codes 11–14**, so a SARIF-only workflow passes even with high-severity findings. If the user says "fail the build", (a) alone will not do it — say so rather than shipping a gate that cannot fail.
 
-Copy the matching template from `references/zizmor.md` → "CI integration": Option A (`zizmorcore/zizmor-action`), Option B (`uvx` hard-fail gate), Option C (both). All three ship with `permissions: {}` at the top, job-scoped `security-events: write` only where SARIF is uploaded, `persist-credentials: false` on checkout, and SHA-pinned action refs with version comments.
+Copy the template from `references/zizmor.md` → "CI integration". Option A (`zizmorcore/zizmor-action`) is the template for every shape: as written for (a), and with the severity gate step of Option D added to the same run for (b) and (c). Say for (b) that the alerts still reach the Security tab, because the gate reads the SARIF the action produced. Option A ships with `permissions: {}` at the top, job-scoped `security-events: write` only where SARIF is uploaded, `persist-credentials: false` on checkout, and SHA-pinned action refs with version comments.
 
 Two action-specific traps to state when using Option A:
 
@@ -329,6 +332,18 @@ Given an audit id (`template-injection`) or a pasted finding, produce:
 6. **When suppression is legitimate** — and the exact suppression syntax for that case.
 
 Pull the facts from the audit catalogue in `references/zizmor.md`. Never invent an audit id, a `config:` key, or a persona requirement — if it is not in the catalogue, say so and point at `https://docs.zizmor.sh/audits/`.
+
+## Corner cases
+
+Checked against the zizmor v1.29.0 usage guide.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Exit code `3` and no findings | No inputs were collected (code `3` exists from v1.21.0) | Check the path given and that it holds workflows or actions | Rerun from the repository root or with the right path; never report it as clean |
+| A workflow under a git-ignored path is missing from the results | The default, `--collect=default`, respects `.gitignore` patterns | Rerun with `--collect=all`, which can be much slower | Keep `--collect=all` for that repository and say why |
+| `# zizmor: ignore[id]` has no effect | Inside a block scalar (the body under `run:`) the comment is part of the string, not a YAML comment | Look at where the comment sits | Move it onto the `run:` line itself, after the block indicator |
+| `--fix` does not pin an `unpinned-uses` finding in offline mode | Finding it works offline, but the fix needs online access and a GitHub token to fetch the commit SHA | The output says offline mode | Pin by hand with the SHA steps in `/platform-cicd:github-actions`; do not ask for a token |
+| `--fix` on an `owner/repo` or stdin (`-`) input fixes nothing | Fixes edit files in place, so remote and stdin inputs are not supported | Look at the input given | Run `fix` on a local checkout |
 
 ---
 
@@ -372,7 +387,7 @@ A bare mention of Dependabot is not a handoff signal. Split on intent, not on th
 
 - **Ask the pinning policy explicitly** — hash-pin (SHA) or ref-pin (semver tag) — and recommend hash-pin, before reporting `unpinned-uses` findings or writing a config. Never infer it from what the repo happens to do today.
 - Report the **operating mode, persona, and config file** alongside every result.
-- Add `--strict-collection` to every **CLI** invocation, so "0 findings" cannot mean "0 files audited". It has no equivalent in `zizmorcore/zizmor-action` — no input, no env var, and `rules` is the only top-level key the config file accepts. So when generating an action-based workflow (CI Options A and D), never claim strict parse coverage: state that a file with a syntax or schema error is skipped with a warning while the rest are audited, that `fail-on-no-inputs: true` only catches an *empty* collection, and offer Option B if the distinction matters.
+- Add `--strict-collection` to every **CLI** invocation, so "0 findings" cannot mean "0 files audited". It has no equivalent in `zizmorcore/zizmor-action` — no input, no env var, and `rules` is the only top-level key the config file accepts. So when generating an action-based workflow (CI Options A and D), never claim strict parse coverage: state that a file with a syntax or schema error is skipped with a warning while the rest are audited, that `fail-on-no-inputs: true` only catches an *empty* collection, and say that a local `scan`, which passes `--strict-collection`, is what closes that gap.
 - Pair any hash-pinning work with a Renovate or Dependabot handoff — pins that are never updated rot into `stale-action-refs` and unpatched advisories.
 - After writing or fixing anything, run the audit again and report what remains.
 
@@ -389,4 +404,4 @@ A bare mention of Dependabot is not a handoff signal. Split on intent, not on th
 - `/platform-cicd:preflight` — production-readiness sweep across mixed file types, including workflows
 - `/platform-security:pr-review` — PR-level review: ownership, blast radius, rollback feasibility
 - `/platform-gitops:commit` — conventional commit message for the resulting fix
-- `/platform-skills:self-improve` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) — after completing a task here, log errors and learnings with `/platform-skills:self-improve log`
+- `/platform-skills:self-improve` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) — after completing a task here, offer to log errors and learnings with `/platform-skills:self-improve log`

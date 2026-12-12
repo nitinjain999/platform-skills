@@ -6,7 +6,9 @@ argument-hint: "[scan|cluster|ci|exceptions|fix|vap|image] [path, chart, framewo
 
 Find out how a Kubernetes change or cluster measures up against a security framework, in plain language, and stop new problems at the pull request.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/kubescape.md` before responding. It holds where to install the CLI from, the framework table, gate exit codes, the baseline recipe, how the two exception actions really behave, fix limits, the VAP rollout, and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/kubescape`.
 
@@ -43,13 +45,9 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, or
 
 ---
 
-## Where the scripts come from
+## Where the example files come from
 
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 Two modes need it: `ci` copies the workflow `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml`, and `exceptions` can start from the template `$PLATFORM_SKILLS_HOME/examples/kubescape/exceptions.json`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
 
@@ -225,6 +223,19 @@ State plainly: `alertOnly` does not stop a gate; only `disable` does.
 - Say what the scan did not cover (images, host settings without the operator).
 - End with the result card and one next command.
 - Pin `--controls-version` in anything that gates.
+
+## Corner cases
+
+Situations where the normal path gives a wrong or confusing result. Flag behaviour is from the CLI source at v4.0.21; more cases with evidence are in `references/kubescape.md` → Troubleshooting.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A job that passes `--min-severity high` stays green with High findings | `--min-severity` and `--max-severity` only filter the output. Exit codes are computed on the full, unfiltered report, and without a gate flag that code is 0 | The command has no `--severity-threshold`, `--compliance-threshold` or baseline gate | Gate with `--severity-threshold high`; keep `--min-severity` for a shorter report only |
+| `--severity-threshold high` fails on a control that is not High | A failed control whose severity is unknown (no base score) is treated as exceeding any threshold | The failed control shows no severity in the report | Fix the control or write an exception for it; do not lower the threshold |
+| A cluster scan with `--exclude-namespaces` reports no RBAC or other cluster-wide findings | With that flag Kubescape does not scan cluster-scoped objects at all | The command uses `--exclude-namespaces` | Run a second scan without the flag for cluster-scoped objects. It cannot be combined with `--include-namespaces` |
+| Results still change overnight although `--controls-version` is pinned | The pin has no effect when `--account` is set: controls then come from the cloud backend | The command, or the cached Kubescape configuration, sets an account | Run gating scans without an account so the pinned regolibrary release is used |
+| A gate behaves as if the exceptions file or the controls configuration were not there | When either cannot be loaded from its configured source, Kubescape falls back to bundled defaults and carries on | Run the same scan with `--fail-on-degraded-config`: it exits 1 when that fallback happened | Keep `--fail-on-degraded-config` in CI, and fix the path |
+| A control is skipped in the repository scan and fails in the cluster scan of the same workload | `kubescape.io/skip-*` annotations are honoured by default for local manifest files and ignored for live-cluster scans | The workload carries a `kubescape.io/skip-controls` annotation | Set `--honor-inline-exceptions` explicitly on both scans. In a gate it stays `=false`, as `ci` mode requires |
 
 ## Cross-references
 

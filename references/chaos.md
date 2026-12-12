@@ -62,9 +62,11 @@ helm repo update
 helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
   --namespace chaos-mesh \
   --create-namespace \
-  --version 2.7.0 \
+  --version 2.8.9 \
   -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
 ```
+
+From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 Verify:
 ```bash
@@ -256,16 +258,21 @@ Experiments are **time-bound and self-terminating**. On `duration` expiry, the t
 
 Manual abort:
 ```bash
-# Litmus
+# Litmus: stop the engine (.spec.engineState takes active or stop), or delete it
+kubectl patch chaosengine pod-delete-engine -n my-namespace \
+  --type merge -p '{"spec":{"engineState":"stop"}}'
 kubectl delete chaosengine pod-delete-engine -n my-namespace
 # Chaos Mesh
 kubectl delete networkchaos network-loss-20pct -n my-namespace
 ```
 
-Chaos Mesh also has a pause API:
+Chaos Mesh can also pause an experiment with an annotation. Pausing starts recovering the injected fault, and the paused time still counts toward `duration`:
 ```bash
 kubectl annotate networkchaos network-loss-20pct \
-  chaos-mesh.org/pause=true -n my-namespace
+  experiment.chaos-mesh.org/pause=true -n my-namespace
+# Resume: remove the annotation
+kubectl annotate networkchaos network-loss-20pct \
+  experiment.chaos-mesh.org/pause- -n my-namespace
 ```
 
 ---

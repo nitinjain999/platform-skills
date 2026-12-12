@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Run Kubescape inside the cluster: posture that updates itself, CVEs ranked by whether they load, alerts on behaviour a container never showed, and NetworkPolicies drafted from real traffic.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/kubescape-operator.md` before responding. It holds the preflight, the capability matrix and install profiles, the scanner image override, result commands, runtime and NetworkPolicy details, exceptions, metrics and troubleshooting. The working files are in `examples/kubescape-operator`.
 
@@ -223,6 +225,16 @@ Use the systematic order: evidence first, one hypothesis, smallest test, then th
 - Show the Step 0 findings before the first question.
 - State blast radius and rollback for install and upgrade.
 - End with the status card and one next command.
+
+## Corner cases
+
+From the chart 1.42.0 README and values; the guide's Troubleshooting covers the rest.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| After a plain `helm upgrade`, new `SecurityException` fields are rejected or dropped | Helm installs the CRDs in the chart's `crds/` once and never upgrades them | `kubectl get crd securityexceptions.kubescape.io -o yaml` lacks the field | Show `kubectl apply --server-side --force-conflicts -f crds/` from the pulled chart; run it only after a yes. Flux: keep `upgrade.crds: CreateReplace` |
+| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `helm get values kubescape -n kubescape` | Remove it from the list. An empty list in a scan request does not clear it |
+| `excludeNamespaces` seems ignored | `includeNamespaces` takes precedence over it | Both are set in the values | Keep one of the two |
 
 ## Cross-references
 

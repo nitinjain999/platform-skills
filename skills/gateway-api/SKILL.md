@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Move ingress traffic off the retired ingress-nginx controller onto Gateway API without a user-visible change, and keep a fast rollback until the old path is provably unused.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/gateway-api.md` before responding. It holds the implementation matrix, the ownership model, CRD channel rules, the ingress2gateway v1.2.0 annotation coverage table, cert-manager requirements, Flux layering, the seven-phase cutover, rollback by stage, and the troubleshooting table. The working layout is `examples/fluxcd/basic-monorepo`; a before/after pair for one Ingress is in `examples/gateway-api`.
 
@@ -45,7 +47,13 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 - Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
 - Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
-Only `scaffold` needs it: it copies its starting layout from `$PLATFORM_SKILLS_HOME/examples/fluxcd/basic-monorepo` and runs `gateway-api-validate.sh` at step 9. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
+Only `scaffold` needs it: it copies its starting layout from `$PLATFORM_SKILLS_HOME/examples/fluxcd/basic-monorepo`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
+
+[//]: # (full-plugin-only)
+
+In the full plugin, `scaffold` step 9 can also run `gateway-api-validate.sh` from that path as a shortcut.
+
+[//]: # (/full-plugin-only)
 
 ## Mode: assess
 
@@ -122,7 +130,13 @@ Generate the layout from `$PLATFORM_SKILLS_HOME/examples/fluxcd/basic-monorepo`,
 6. **TLS:** cert-manager v1.15+ with `config.gatewayAPI.enabled: true`, the `cert-manager.io/cluster-issuer` annotation on the Gateway, and the `gatewayHTTPRoute` HTTP-01 solver. cert-manager must start after the CRDs exist (its layer `dependsOn` the CRD Kustomizations)
 7. **Delivery:** for Flux, three layers (`infrastructure` → `infrastructure-configs` → `apps`) with a `healthCheckExprs` entry on Gateway `Programmed`. For Argo CD, sync waves in the same order
 8. **NetworkPolicy:** allow app ingress only from the proxy pods (namespace **and** pod selector)
-9. Validate the adapted copy: run the kubeconform command above on each overlay's rendered output (`kubectl kustomize <overlay> | kubeconform -strict -summary -schema-location default -schema-location '<the CRDs-catalog URL above>' -`). `bash "$PLATFORM_SKILLS_HOME/examples/gateway-api/gateway-api-validate.sh"` takes no path argument and checks only the reference layout in that checkout, so it confirms the starting point; carry its structural checks (listener binding, CRD Kustomizations with `prune: false`, no `kind: Ingress` left) over to the copy by hand
+9. Validate the adapted copy: run the kubeconform command above on each overlay's rendered output (`kubectl kustomize <overlay> | kubeconform -strict -summary -schema-location default -schema-location '<the CRDs-catalog URL above>' -`). Then run the layout checks in `references/gateway-api.md` (Validation, Check the layout in Git) from the root of the copy: listener binding, CRD Kustomizations with `prune: false` and `deletionPolicy: Orphan`, controller chart CRDs off, cert-manager Gateway support on, route hostnames covered by listeners, no `kind: Ingress` left. They are read-only `kubectl kustomize`, `yq` and `grep` commands
+
+[//]: # (full-plugin-only)
+
+Shortcut in the full plugin: `bash "$PLATFORM_SKILLS_HOME/examples/gateway-api/gateway-api-validate.sh"` takes no path argument and checks only the reference layout in that checkout, so it confirms the starting point, not the adapted copy.
+
+[//]: # (/full-plugin-only)
 
 ## Mode: cutover
 
@@ -181,6 +195,18 @@ Ask which stage was reached, then apply the rollback table in `references/gatewa
 | After cutover, ingress-nginx still running | Point DNS back at the ingress-nginx address |
 | After decommission | Revert the decommission commit; Flux or Argo re-creates ingress-nginx and the Ingress objects; then switch DNS |
 | Bad CRD upgrade | Revert the CRD source tag in Git. Never delete a CRD or its Kustomization |
+
+## Corner cases
+
+Checked against ingress2gateway v1.2.0 (ingress-nginx provider) and the Gateway API v1.6.1 standard channel.
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| ingress2gateway prints nothing, or misses some Ingresses | The ingress-nginx provider only selects Ingresses of class `nginx` unless told otherwise | `kubectl get ingress -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,CLASS:.spec.ingressClassName` | Run `convert` once per class with `--ingress-nginx-ingress-class=<class>` |
+| Reverting a Gateway API CRD upgrade is denied | The standard channel ships the `safe-upgrades.gateway.networking.k8s.io` ValidatingAdmissionPolicy. In v1.6.1 it rejects CRDs with a bundle version before v1.5.0, and experimental CRDs over standard ones | `kubectl get validatingadmissionpolicy safe-upgrades.gateway.networking.k8s.io`; the denial reads `Installing CRDs with version before v1.5.0 is prohibited by default` | Treat v1.5.0 as the floor for the "revert the CRD source tag" rollback; below it, roll forward. Removing the policy is the platform owner's decision, never a step to run |
+| The shared Gateway rejects one more hostname listener | `spec.listeners` is capped at 64 entries, and this model uses one HTTPS listener per hostname | `kubectl get gateway platform-gateway -n envoy-gateway-system -o json \| jq '.spec.listeners \| length'` | Plan a second Gateway before the cap, or evaluate ListenerSet, which is in the v1.6.1 standard channel |
+| Regex paths match differently after conversion | `use-regex: "true"` becomes path type `RegularExpression`, and the dialect is whatever the implementation supports | `grep -n RegularExpression converted-<namespace>.yaml` | Exercise every regex route in the shadow test before cutover |
+| CORS is wider than intended after conversion | With `enable-cors` and no explicit values the provider's defaults apply: origins `*`, credentials allowed, max age `1728000` | Search the converted output for the CORS filter and read its origins | Set explicit origins on the Ingress before converting, or edit the output |
 
 ## Output format
 

@@ -6,7 +6,9 @@ argument-hint: "[audit|sign|sbom|scan|enforce|slsa] [description or file path]"
 
 Secure the software supply chain — from the build pipeline to running containers.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -69,7 +71,7 @@ Steps:
 2. Generate the signing workflow step:
    ```yaml
    - name: Install Cosign
-     uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a  # v3.8.1
+     uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
 
    - name: Sign image
      run: |
@@ -89,7 +91,8 @@ Steps:
 Key rules:
 - Never store signing keys in CI secrets — use keyless only
 - Always sign the digest, not the tag
-- Pin `cosign-installer` to a full SHA, e.g.: `sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a`
+- `cosign-installer` v4 installs Cosign v3, which by default stores the signature as an OCI 1.1 referring artifact in the Sigstore bundle format. Test whatever verifies the image (the `enforce` policy included) against a newly signed image before relying on it
+- Pin `cosign-installer` to a full SHA, e.g.: `sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab`
 
 Reference: `references/supply-chain.md` → Keyless signing, Rekor transparency log
 
@@ -101,7 +104,7 @@ Steps:
 1. Add the SBOM generation step after build and push (digest is only available after registry push):
    ```yaml
    - name: Generate SBOM
-     uses: anchore/sbom-action@e11c554f704a0b820cbf8c51673f6945e0731532  # v0.20.0
+     uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
      with:
        image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
        format: spdx-json
@@ -118,7 +121,7 @@ Steps:
    ```bash
    cosign download attestation \
      --predicate-type https://spdx.dev/Document \
-     ghcr.io/<org>/<image>@<digest> | jq '.payload | @base64d | fromjson'
+     ghcr.io/<org>/<image>@<digest> | jq '(.dsseEnvelope.payload // .payload) | @base64d | fromjson'
    ```
 3. Note: use `spdx-json` format for broadest tooling compatibility; `cyclonedx-json` is an alternative
 
@@ -132,7 +135,7 @@ Steps:
 1. Add Trivy scan step:
    ```yaml
    - name: Scan image for vulnerabilities
-     uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5  # v0.30.0
+     uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
      with:
        image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
        format: table
@@ -145,7 +148,7 @@ Steps:
 3. For Grype (alternative), show:
    ```yaml
    - name: Scan with Grype
-     uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2  # v7.4.0
+     uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6  # v7.4.3
      with:
        image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
        fail-build: true
@@ -217,7 +220,7 @@ Steps:
        steps:
          - name: Build and push image
            id: build
-           uses: docker/build-push-action@48aba3b46d1b1fec4febb7c5d0c644b249a11355  # v6.10.0
+           uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
            with:
              push: true
              tags: ghcr.io/<org>/<image>:${{ github.sha }}
@@ -228,7 +231,7 @@ Steps:
          actions: read
          id-token: write
          packages: write
-       uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@5a775b367a56d5bd118a224a811bba288150a563  # v2.0.0
+       uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0  # upstream requires a full tag here, a SHA fails
        with:
          image: ghcr.io/<org>/<image>
          digest: ${{ needs.build.outputs.digest }}
@@ -245,6 +248,16 @@ Steps:
    ```
 4. Note: `generator_container_slsa3.yml` produces L2 provenance by default; L3 requires hermetic builds not available on standard GitHub-hosted runners
 
+Corner cases of the generator (slsa-github-generator v2.1.0, container README):
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The provenance job fails although every action is pinned by SHA | The generator must be referenced by a full tag, `@vX.Y.Z`. A commit SHA, `@vX` or `@vX.Y` makes the build fail | Read the `uses:` line of the provenance job | Keep the full tag on this one line and SHA pins everywhere else |
+| The job errors in a private repository | The generator refuses to write to the public Rekor log from a private repository unless `private-repository: true` is set, and setting it publishes the repository name in that log | Check the repository visibility and the `with:` block | Ask the owner whether the name may be public before setting the input |
+| No provenance on pull request builds | `pull_request` is the one trigger the generator does not support. `push`, `release`, `schedule` and `workflow_dispatch` are tested | Read the workflow's `on:` block | Generate provenance on push or release |
+| The job fails on a registry other than GHCR after `packages: write` was removed | The container workflow always needs `packages: write`, whatever the registry | Read the `permissions:` of the provenance job | Keep `packages: write` |
+| The job rejects the `image` input | `image` must not include a tag or a digest. The digest goes in `digest`, in the form `sha256:...` | Read the `with:` block | Pass the bare image name and the build job's digest output |
+
 Reference: `references/supply-chain.md` → SLSA levels, slsa-github-generator
 
 ---
@@ -253,4 +266,4 @@ Signing and SBOMs cover what the pipeline *produces*. They say nothing about the
 
 ---
 
-After completing this task, log errors and learnings via `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed).
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed), and run it only after the user says yes.

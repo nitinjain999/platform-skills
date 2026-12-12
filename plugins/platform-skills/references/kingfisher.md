@@ -9,7 +9,15 @@ Covers all `/platform-skills:kingfisher` mode logic: bootstrap, scan usage, rule
 
 Kingfisher is a Rust secret scanner from MongoDB. It detects candidate secrets with a SIMD-accelerated regex engine (Vectorscan) and language-aware parsing, then **live-validates** each candidate against the issuing provider's API to tell "a string that looks like a key" apart from "a credential that still authenticates." Optionally it maps the **blast radius** of a validated credential — identity, permissions, reachable resources — and can **revoke** it directly.
 
-**Verified against Kingfisher `v2.0.0`.** This is a recent major version: built-in rule IDs moved from a `kingfisher.*` namespace to `betterleaks.*` / `veles.*` (see [Rule namespaces and the v2 migration](#rule-namespaces-and-the-v2-migration) below). Version-sensitive claims are marked inline.
+**Checked against the Kingfisher `v2.13.0` documentation, the version the examples pin, not against a live run.** In v2.0.0 the built-in rule IDs moved from a `kingfisher.*` namespace to `betterleaks.*` / `veles.*` (see [Rule namespaces and the v2 migration](#rule-namespaces-and-the-v2-migration) below). Version-sensitive claims are marked inline.
+
+## Who runs each command
+
+Read every example in this guide with these three rules:
+
+- **The skill runs only local static scans, and each one carries `--no-validate --redact`.** The target is a path or a local Git checkout on this machine. `--no-validate` means no candidate is sent to a provider; `--redact` replaces each finding's value with a one-way hash, so no secret value is printed into the conversation. An example below that shows a scan without `--no-validate` shows Kingfisher's own behaviour, not what the skill runs.
+- **Everything that touches a live credential is for the user's own terminal or their CI.** That is a scan with live validation on (Kingfisher's default), any `--blast-radius` or `--view-report` run, `kingfisher validate`, `kingfisher revoke`, and a scan that sends alerts to a webhook. It is also every scan of a remote target: a Git URL, and each target in [Platform-specific targets](#platform-specific-targets), which is everything that needs a `KF_*` variable or cloud credentials. The skill asks whether the user is authorized, prints the command with `--redact`, never runs it from the conversation, and afterwards asks only for the redacted summary (counts by rule and by outcome, file paths).
+- **The skill never reads, prints or passes a credential value.** Values appear only as `YOUR_...` placeholders for the user to fill in. For a platform target the skill names the `KF_*` variable the command needs and leaves setting it to the user: it never sets, reads, echoes or checks the value of one, and never asks the user to paste, export or show a token. Kingfisher reads the variable itself.
 
 ---
 
@@ -71,20 +79,26 @@ docker run --rm -v "$(pwd)":/src \
 
 `kingfisher scan` auto-detects whether a path is a Git repo, a directory of many repos, or a plain folder — no extra flag needed.
 
-**Every scan `/platform-skills:kingfisher` runs itself carries `--redact`**, which replaces each finding's value with a one-way hash so a found secret is never printed into the conversation. The examples in this guide show only the flags under discussion; add `--redact` to any of them the command runs.
+**Every scan `/platform-skills:kingfisher` runs itself carries `--redact`**, which replaces each finding's value with a one-way hash so a found secret is never printed into the conversation.
+
+**Every scan `/platform-skills:kingfisher` runs itself takes a local path or a local Git checkout and also carries `--no-validate`**, so no candidate is sent to a provider from the conversation and nothing signs in to a remote system. Kingfisher's own default is live validation; a scan with validation on, and any `--blast-radius` scan, is printed for the user to run in their own terminal.
 
 ```bash
-# Local checkout, with live validation (the default)
-kingfisher scan /path/to/code
+# What the skill runs: static only, no candidate is sent to a provider
+kingfisher scan /path/to/code --no-validate --redact
 
 # Explicitly skip Git commit history, scan only the working tree
-kingfisher scan /path/to/code --git-history=none
+kingfisher scan /path/to/code --git-history=none --no-validate --redact
 
-# Skip live validation entirely (fast, offline, static-only)
-kingfisher scan ~/src/myrepo --no-validate
+# Pipe text in on stdin, here a build log
+cat build.log | kingfisher scan - --no-validate --redact
+```
 
-# Pipe arbitrary text in
-cat generated.env | kingfisher scan - ./src ./tests
+For the user's own terminal:
+
+```bash
+# The same scan with live validation, which is Kingfisher's default
+kingfisher scan /path/to/code --redact
 ```
 
 > **Remote clone vs. local checkout give different counts.** A remote URL target clones `--mirror`/bare by default, so only Git history is scanned. A local working-tree target scans the filesystem *and* history, so a secret still present in a tracked file shows up twice — once from the file, once from the commit it entered on. To reproduce remote behavior locally, scan a bare clone or pass `--git-history=none`.
@@ -98,8 +112,9 @@ cat generated.env | kingfisher scan - ./src ./tests
 | `actionable` | `verified_active`, `assumed`, and `locally_derived` |
 
 ```bash
-kingfisher scan /path/to/repo --only-valid              # alias for --validation-filter active
-kingfisher scan /path/to/repo --validation-filter actionable
+# In your own terminal: both filters select on a live-validation result
+kingfisher scan /path/to/repo --only-valid --redact              # alias for --validation-filter active
+kingfisher scan /path/to/repo --validation-filter actionable --redact
 ```
 
 `--only-valid` and `--validation-filter` are mutually exclusive — pick one. In JSON/JSONL, read `finding.validation.outcome` for automation rather than parsing the human label.
@@ -107,10 +122,10 @@ kingfisher scan /path/to/repo --validation-filter actionable
 ### Output formats
 
 ```bash
-kingfisher scan . --format json | tee kingfisher.json
-kingfisher scan . --format toon                                    # token-efficient, for LLM/agent consumption
-kingfisher scan /path/to/repo --format sarif --output findings.sarif
-kingfisher scan /path/to/repo --format html --output kingfisher-audit.html   # standalone evidence report
+kingfisher scan . --format json --no-validate --redact | tee kingfisher.json
+kingfisher scan . --format toon --no-validate --redact                                    # token-efficient, for LLM/agent consumption
+kingfisher scan /path/to/repo --format sarif --output findings.sarif --no-validate --redact
+kingfisher scan /path/to/repo --format html --output kingfisher-audit.html --no-validate --redact   # standalone evidence report
 ```
 
 `pretty` (default), `json`, `jsonl`, `bson`, `toon`, `sarif`, `html`. `toon` exists specifically for LLM/agent callers — it front-loads the scan summary and flattens each finding into a token-cheap row, so prefer it over `json` when *this* command is the consumer.
@@ -118,8 +133,9 @@ kingfisher scan /path/to/repo --format html --output kingfisher-audit.html   # s
 ### Blast radius / access map
 
 ```bash
-kingfisher scan /path/to/repo --blast-radius              # alias: --access-map
-kingfisher scan /path/to/repo --view-report                # generate report, launch local viewer, open browser
+# In your own terminal, after confirming authorization. Never run from the conversation.
+kingfisher scan /path/to/repo --blast-radius --redact              # alias: --access-map
+kingfisher scan /path/to/repo --view-report --redact                # generate report, launch local viewer, open browser
 ```
 
 `--blast-radius` authenticates as each validated credential against its provider (AWS, GCP, Azure Storage, Entra ID/Graph, Azure RBAC, Azure DevOps, GitHub, GitLab, Slack, Microsoft Teams) and enriches the report's `access_map` field with the resources and permissions it can reach, grouped when identical. **Use it only when authorized to inspect the target account** — it is an authenticated reconnaissance action against a live account, not a passive read.
@@ -164,16 +180,16 @@ The alias resolves to the **whole provider family**, not the original single rul
 
 ```bash
 # Family prefix match: loads every betterleaks.aws-* rule
-kingfisher scan /path/to/repo --rule betterleaks.aws
+kingfisher scan /path/to/repo --rule betterleaks.aws --no-validate --redact
 
 # Exact IDs, repeatable, prefix optional for short selectors
-kingfisher scan ./repo \
+kingfisher scan ./repo --no-validate --redact \
   --rule betterleaks.github-pat \
   --rule betterleaks.github-fine-grained-pat \
   --exclude-rule betterleaks.openai-api-key
 
 # The betterleaks. prefix is optional for short selectors
-kingfisher scan ./repo --rule github-pat
+kingfisher scan ./repo --rule github-pat --no-validate --redact
 ```
 
 No wildcards (`betterleaks.g*` does not work) — use a family prefix instead. `--rule-stats` prints rule performance stats for a scan.
@@ -191,7 +207,9 @@ These act on a single known secret string — no scan, no surrounding file conte
 ```bash
 kingfisher validate --rule github-pat "YOUR_GITHUB_TOKEN"
 
-# Read the secret from stdin: paste the value, press Enter, then Ctrl-D
+# Read the secret from stdin: in your own terminal, enter the value when the
+# command waits for input, then press Enter and Ctrl-D. The value never goes
+# into the chat.
 kingfisher validate --rule github-pat -
 
 kingfisher validate --rule mongodb-connection-string \
@@ -232,7 +250,7 @@ kingfisher validate --rule github-pat \
   "YOUR_GITHUB_TOKEN"
 ```
 
-Supported keys: `github`, `gitlab`, `gitea`, `jira`, `jira-cloud`, `confluence`, `artifactory`. `--endpoint-config FILE` loads a reusable YAML mapping of the same keys. For an internal/private-IP endpoint, pair with `--allow-internal-ips` (see [SSRF protection](#ssrf-protection) below).
+Supported keys: `github`, `gitlab`, `gitea`, `jira`, `jira-cloud`, `confluence`, `artifactory`. `--endpoint-config FILE` loads a reusable YAML mapping of the same keys. For an internal/private-IP endpoint, pair with `--allow-internal-ips` (see [SSRF protection](#ssrf-protection-and-tls) below).
 
 ---
 
@@ -242,13 +260,13 @@ A baseline records known findings so later scans report only what's new **for th
 
 ```bash
 # Create (low confidence is common, to capture every existing candidate)
-kingfisher scan /path/to/code \
+kingfisher scan /path/to/code --no-validate --redact \
   --confidence low \
   --manage-baseline \
   --baseline-file ./baseline-file.yml
 
 # Use on later scans — repository section is selected automatically
-kingfisher scan /path/to/code --baseline-file /path/to/baseline-file.yml
+kingfisher scan /path/to/code --baseline-file /path/to/baseline-file.yml --no-validate --redact
 ```
 
 `--manage-baseline` implies `--no-dedup`, so every repository occurrence is observed for the update. After a multi-repo managed scan, Kingfisher performs one deterministic atomic write once **every** repository worker has finished — a single failed repository leaves the existing baseline untouched rather than partially pruning it. Repositories not included in a given managed run keep their existing section unchanged; repositories that *are* included are replaced with exactly what that run found (so a narrower rule/path selection than last time can silently drop entries — use the same scan scope for baseline creation and management).
@@ -281,8 +299,8 @@ kingfisher config init \
   --output ./kingfisher.sarif \
   > kingfisher.yaml
 
-kingfisher scan . --config ./kingfisher.yaml
-kingfisher scan . --config ./kingfisher.yaml --confidence low   # per-run override
+kingfisher scan . --config ./kingfisher.yaml --no-validate --redact
+kingfisher scan . --config ./kingfisher.yaml --confidence low --no-validate --redact   # per-run override
 ```
 
 **Never pass `--alert-webhook` to `config init`.** A webhook URL is a bearer credential — anyone who can trigger a call to it can post as your security channel — and `kingfisher.yaml` is meant to be committed. Leave webhooks out of the generated file and inject them at scan time from a CI secret instead, as the [CI pattern](#ci-pattern) below does.
@@ -358,7 +376,7 @@ Unknown fields are rejected (typo protection). `rules.enabled` only *replaces* t
     # The webhook URL is a repository or organization Actions secret.
     SLACK_SECURITY_WEBHOOK: ${{ secrets.SLACK_SECURITY_WEBHOOK }}
   run: |
-    kingfisher scan . \
+    kingfisher scan . --redact \
       --config ./kingfisher.yaml \
       --alert-webhook "$SLACK_SECURITY_WEBHOOK"
 # kingfisher.yaml intentionally has no webhooks baked in (see the config
@@ -377,7 +395,7 @@ Full worked example, including alert routing, in [CI integration](#ci-integratio
 Keep CI fast and still block new secrets by scanning only what changed, instead of the whole tree every run.
 
 ```bash
-kingfisher scan . \
+kingfisher scan . --redact \
   --since-commit origin/main \
   --branch "$CI_BRANCH"
 ```
@@ -388,12 +406,12 @@ kingfisher scan . \
 
 ```bash
 # CI systems that expose base/head SHAs directly, scanning a Git URL with no local checkout
-kingfisher scan https://github.com/org/repo.git \
+kingfisher scan https://github.com/org/repo.git --redact \
   --since-commit "$BASE_COMMIT" \
   --branch "$PR_HEAD_COMMIT"
 
 # Resume from where a hotfix branch forked from main
-kingfisher scan /path/to/repo --branch hotfix \
+kingfisher scan /path/to/repo --branch hotfix --redact \
   --branch-root-commit "$(git merge-base main hotfix)"
 ```
 
@@ -405,23 +423,25 @@ Exits `200` on any finding, `205` if any is validated-live — a CI job can fail
 
 Beyond a local path or Git URL, `scan` takes a provider subcommand. All of these need an auth token env var for private content; public content works without one.
 
+**Every command in this section, and a scan of a Git URL, is for the user's own terminal.** `/platform-skills:kingfisher` confirms authorization, prints the command with `--redact`, names the variable it needs and afterwards asks for the redacted summary (counts by rule and by outcome, file paths). It never runs one of these scans, never sets, reads, echoes or checks the value of a `KF_*` variable or a cloud credential, and never asks the user to paste, export or show a token. Create the token on the provider's own token page, scoped read-only to what is being scanned. A Git URL is on this list even for a public repository, because Kingfisher uses the matching `KF_*` token for the clone when one is set.
+
 | Platform | Subcommand | Auth env var | Example |
 |---|---|---|---|
-| GitHub org | `scan github --organization <org>` | `KF_GITHUB_TOKEN` | `kingfisher scan github --organization my-org --repo-clone-limit 500` |
-| GitHub public events | `scan github --public-events` | `KF_GITHUB_TOKEN` (raises rate limit) | `kingfisher scan github --public-events --user alice --event-lookback-hours 12` |
-| GitLab group | `scan gitlab --group <group>` | `KF_GITLAB_TOKEN` | `kingfisher scan gitlab --group my-group` |
-| Azure Repos org | `scan azure --azure-organization <org>` | `KF_AZURE_TOKEN` / `KF_AZURE_PAT` | `kingfisher scan azure --azure-organization my-org` |
-| Bitbucket workspace | `scan bitbucket --workspace <ws>` | `KF_BITBUCKET_TOKEN` (or `KF_BITBUCKET_OAUTH_TOKEN`) | `kingfisher scan bitbucket --workspace my-team` |
-| Gitea org | `scan gitea --organization <org>` | `KF_GITEA_TOKEN` | `kingfisher scan gitea --organization my-org` |
-| Hugging Face org | `scan huggingface --huggingface-organization <org>` | `KF_HUGGINGFACE_TOKEN` | `kingfisher scan huggingface --huggingface-organization my-org` |
-| S3 bucket | `scan s3 <bucket> [--prefix path/]` | `KF_AWS_KEY` + `KF_AWS_SECRET` (or `--profile`, or anonymous for public) | `kingfisher scan s3 my-bucket --prefix logs/` |
-| GCS bucket | `scan gcs <bucket> [--prefix path/]` | `GOOGLE_APPLICATION_CREDENTIALS` or `--service-account` | `kingfisher scan gcs my-bucket --prefix data/` |
-| Docker image | `scan docker <image>` or `scan docker --archive <tar>` | `KF_DOCKER_TOKEN` (else Docker keychain) | `kingfisher scan docker ghcr.io/org/image:latest` |
-| Jira issues | `scan jira --url <url> --jql "<query>"` | `KF_JIRA_TOKEN` (+ `KF_JIRA_USER` for Cloud) | `kingfisher scan jira --url https://jira.example.com --jql "project = SEC"` |
-| Confluence pages | `scan confluence --url <url> --cql "<query>"` | `KF_CONFLUENCE_TOKEN` (+ `KF_CONFLUENCE_USER` for Cloud) | `kingfisher scan confluence --url https://wiki.example.com --cql "label = secret"` |
-| Slack | `scan slack "<search query>"` | `KF_SLACK_TOKEN` | `kingfisher scan slack "api_key OR password"` |
-| Microsoft Teams | `scan teams "<search query>"` | `KF_TEAMS_TOKEN` (Graph API) | `kingfisher scan teams "password OR api_key"` |
-| Postman | `scan postman --all` (or `--workspace`, `--collection`) | `KF_POSTMAN_TOKEN` / `POSTMAN_API_KEY` | `kingfisher scan postman --all` |
+| GitHub org | `scan github --organization <org>` | `KF_GITHUB_TOKEN` | `kingfisher scan github --organization my-org --repo-clone-limit 500 --redact` |
+| GitHub public events | `scan github --public-events` | `KF_GITHUB_TOKEN` (raises rate limit) | `kingfisher scan github --public-events --user alice --event-lookback-hours 12 --redact` |
+| GitLab group | `scan gitlab --group <group>` | `KF_GITLAB_TOKEN` | `kingfisher scan gitlab --group my-group --redact` |
+| Azure Repos org | `scan azure --azure-organization <org>` | `KF_AZURE_TOKEN` / `KF_AZURE_PAT` | `kingfisher scan azure --azure-organization my-org --redact` |
+| Bitbucket workspace | `scan bitbucket --workspace <ws>` | `KF_BITBUCKET_TOKEN` (or `KF_BITBUCKET_OAUTH_TOKEN`) | `kingfisher scan bitbucket --workspace my-team --redact` |
+| Gitea org | `scan gitea --organization <org>` | `KF_GITEA_TOKEN` | `kingfisher scan gitea --organization my-org --redact` |
+| Hugging Face org | `scan huggingface --huggingface-organization <org>` | `KF_HUGGINGFACE_TOKEN` | `kingfisher scan huggingface --huggingface-organization my-org --redact` |
+| S3 bucket | `scan s3 <bucket> [--prefix path/]` | `KF_AWS_KEY` + `KF_AWS_SECRET` (or `--profile`, or anonymous for public) | `kingfisher scan s3 my-bucket --prefix logs/ --redact` |
+| GCS bucket | `scan gcs <bucket> [--prefix path/]` | `GOOGLE_APPLICATION_CREDENTIALS` or `--service-account` | `kingfisher scan gcs my-bucket --prefix data/ --redact` |
+| Docker image | `scan docker <image>` or `scan docker --archive <tar>` | `KF_DOCKER_TOKEN` (else Docker keychain) | `kingfisher scan docker ghcr.io/org/image:latest --redact` |
+| Jira issues | `scan jira --url <url> --jql "<query>"` | `KF_JIRA_TOKEN` (+ `KF_JIRA_USER` for Cloud) | `kingfisher scan jira --url https://jira.example.com --jql "project = SEC" --redact` |
+| Confluence pages | `scan confluence --url <url> --cql "<query>"` | `KF_CONFLUENCE_TOKEN` (+ `KF_CONFLUENCE_USER` for Cloud) | `kingfisher scan confluence --url https://wiki.example.com --cql "label = secret" --redact` |
+| Slack | `scan slack "<search query>"` | `KF_SLACK_TOKEN` | `kingfisher scan slack "api_key OR password" --redact` |
+| Microsoft Teams | `scan teams "<search query>"` | `KF_TEAMS_TOKEN` (Graph API) | `kingfisher scan teams "password OR api_key" --redact` |
+| Postman | `scan postman --all` (or `--workspace`, `--collection`) | `KF_POSTMAN_TOKEN` / `POSTMAN_API_KEY` | `kingfisher scan postman --all --redact` |
 
 **Scanning Slack, Jira, Confluence, Teams, or Postman content is a compliance action, not just a technical one** — you are pulling private organizational communications and search results through a scanner. Confirm you're authorized to search that workspace/site before running any of these, the same caution as blast-radius mapping.
 
@@ -433,9 +453,9 @@ Two separate flags matter, and they're not interchangeable:
 - `--endpoint github=<url>` — the **validation** root, so PATs discovered in scanned source are checked against your GHE instance instead of `api.github.com`.
 
 ```bash
-# Run in your own shell, with your token in place of YOUR_GITHUB_TOKEN.
+# Run in your own terminal, in a shell where KF_GITHUB_TOKEN is already set.
 # Kingfisher reads KF_GITHUB_TOKEN itself; /platform-skills:kingfisher never sets, reads or prints it.
-KF_GITHUB_TOKEN="YOUR_GITHUB_TOKEN" kingfisher scan github \
+kingfisher scan github --redact \
   --organization my-org \
   --api-url https://ghe.corp.example.com/api/v3/ \
   --endpoint github=https://ghe.corp.example.com
@@ -469,6 +489,8 @@ They're usually the same host, but stay separate because some deployments front 
 
 No token → public content still works everywhere it's publicly readable.
 
+The user sets these in their own shell or CI secret store. `/platform-skills:kingfisher` names the one a command needs and does nothing else with it.
+
 ---
 
 ## Exit codes
@@ -482,7 +504,7 @@ No token → public content still works everywhere it's publicly readable.
 `kingfisher validate` and `kingfisher revoke` use a separate, simpler pair: `0` = at least one rule succeeded (valid / revoked), `1` = all failed or errored.
 
 ```bash
-kingfisher scan . --since-commit origin/main --branch "$CI_BRANCH"
+kingfisher scan . --since-commit origin/main --branch "$CI_BRANCH" --redact
 rc=$?
 case "$rc" in
   0)   echo "✅ no findings" ;;
@@ -524,6 +546,8 @@ repos:
         args: [scan, ., --staged, --quiet, --no-update-check, --redact]
 ```
 
+`/platform-skills:kingfisher` shows this change and writes `.pre-commit-config.yaml` only after the user says yes. Turning the hook on is the user's step: they run `pre-commit install` in the repository themselves. pre-commit fetches the hook definition from the `mongodb/kingfisher` repository at the pinned `rev` when the hook is installed or first run, and each commit then runs the `kingfisher` binary already on `PATH` with the `args` above.
+
 The full `args` list is required because `pre-commit` replaces the hook's default arguments. The configured hook runs `kingfisher scan . --staged --quiet --no-update-check --redact`: it snapshots the staged index into a temporary commit, diffs against `HEAD` (or an empty tree pre-first-commit), and scans only the staged delta. `--quiet` controls status/progress output; `--redact` masks finding values. Exit codes surface straight to `pre-commit`, so a `205` (live credential staged) fails the commit with no extra plumbing. Trigger it in CI without installing to `.git/hooks`:
 
 ```bash
@@ -531,6 +555,8 @@ pre-commit run kingfisher --all-files
 ```
 
 Use the `kingfisher` hook: it runs the binary you installed at a pinned version. Upstream's other two hooks fetch code when the hook runs. `kingfisher-auto` downloads the binary on first use, `latest` unless `KINGFISHER_VERSION` is set, with no checksum check. `kingfisher-docker` runs `ghcr.io/mongodb/kingfisher:latest`.
+
+[//]: # (full-plugin-only)
 
 ### Standalone hook (no `pre-commit` framework)
 
@@ -560,11 +586,14 @@ fi
 
 This installs only in the current repository and skips installation with a message when a hook or configured `core.hooksPath` already exists. The setup block leaves shell options unchanged and returns control to an interactive shell after a guard. The installed hook runs the scanner on `PATH` and preserves its exit code; a missing scanner fails the commit. Nothing is downloaded during setup or at commit time. To undo, remove the hook you installed, after verifying it still matches the bundled file.
 
+[//]: # (/full-plugin-only)
+
 ### Husky (Node.js)
 
-Add Husky as an exact-pinned dev dependency and run its `init`, following Husky's get-started guide: https://typicode.github.io/husky/get-started.html. `init` creates `.husky/pre-commit` and adds a `prepare` script to `package.json`. Then append the scan to that hook:
+These are the user's steps: `/platform-skills:kingfisher` prints the commands and does not run them. The user adds Husky as an exact-pinned dev dependency and runs its `init`, following Husky's get-started guide: https://typicode.github.io/husky/get-started.html. `init` creates `.husky/pre-commit` and adds a `prepare` script to `package.json`. The user then appends the scan to that hook:
 
 ```bash
+# Run this yourself, in the repository.
 # Runs the kingfisher already on PATH (see Bootstrap) with the flags upstream's
 # own hooks use. Nothing is downloaded when the hook runs.
 echo 'kingfisher scan . --staged --quiet --redact --no-update-check' >> .husky/pre-commit
@@ -659,7 +688,7 @@ jobs:
           # in a separate step against the live exit code (Option A), not this one.
 
       - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@cdf488f595d80d6e07e03d4674febd5ab45fa938  # v4.37.9
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
         with:
           sarif_file: kingfisher.sarif
           category: kingfisher
@@ -676,7 +705,7 @@ Where a job cannot run containers, put a pinned release binary on the runner ins
 Do not start by hard-failing on exit code `200` (any candidate). A first run against an established repo typically turns up a long tail of test fixtures, documentation examples, and intentionally-fake keys (`AKIAIOSFODNN7EXAMPLE` is AWS's own canonical example key and will match). Start advisory, or gate on `205` (confirmed-live) only, while you build the baseline:
 
 ```bash
-kingfisher scan . \
+kingfisher scan . --no-validate --redact \
   --confidence low \
   --manage-baseline \
   --baseline-file ./baseline-file.yml

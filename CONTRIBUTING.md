@@ -334,26 +334,18 @@ vale references/*.md
 
 ### Testing Changes Locally
 
-If you have Claude Code installed:
+If you have Claude Code installed, load your clone for one session without installing it:
 
 ```bash
-# Register the local repo as a marketplace and install
-claude plugin marketplace add "$(pwd)"
-claude plugin install platform-skills@platform-skills
+# The source tree, as you edited it
+claude --plugin-dir "$(pwd)"
 
-# Verify version and status
-claude plugin list
-
-# Uninstall after testing
-claude plugin uninstall platform-skills
+# The folder users install, rebuilt from the source tree
+bash scripts/build-plugin.sh
+claude --plugin-dir "$(pwd)/plugins/platform-skills"
 ```
 
-To upgrade after making further changes, re-run:
-
-```bash
-claude plugin marketplace update platform-skills
-claude plugin update platform-skills@platform-skills
-```
+Adding the clone as a marketplace does not test your edits: `marketplace.json` pins the plugin to a released commit, so the install fetches that commit and not your working tree.
 
 ## Release Process
 

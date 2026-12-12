@@ -168,6 +168,56 @@ customRules:
       priority: WARNING
 ```
 
+### Tuning a noisy default rule
+
+Do not copy a default rule to change it. State only the difference in the custom rules file, in an `override` section. The custom file must load after the default file `/etc/falco/falco_rules.yaml`; the order is set by `rules_files` in `falco.yaml` (chart value `falco.rules_files`).
+
+Add a condition to a default rule:
+
+```yaml
+# custom-rules.yaml
+- rule: Terminal shell in container
+  condition: and not container.image.repository in (ghcr.io/acme/debug-toolbox)
+  override:
+    condition: append
+```
+
+For a rule, `condition`, `output`, `desc`, `tags` and `exceptions` can be appended. `priority`, `enabled`, `warn_evttypes` and `skip-if-unknown-filter` can only be replaced, for example `enabled: true` with `override: {enabled: replace}`. The older `append: true` key is deprecated and is to be removed in Falco 1.0.0.
+
+In your own rule, keep the allowed cases out of the condition with `exceptions` (Falco 0.28.0 and later). Each exception has a name, the fields it compares, the operators and the allowed value tuples:
+
+```yaml
+- rule: Shell spawned in container
+  desc: A shell was spawned inside a container
+  condition: spawned_process and container and shell_procs
+  output: Shell spawned in container (container=%container.name image=%container.image.repository shell=%proc.name)
+  priority: WARNING
+  exceptions:
+    - name: known_shell_images
+      fields: [container.image.repository, proc.name]
+      comps: [=, =]
+      values:
+        - [ghcr.io/acme/debug-toolbox, bash]
+```
+
+More values are added later, from another file, with the same rule name, the exception name, its `values` and `override: {exceptions: append}`.
+
+To switch a rule off on one cluster without touching the rules files, use the `rules` section of `falco.yaml` (Falco 0.38.0 and later). Entries are applied in order and win over `enabled` in the files and over any override:
+
+```yaml
+rules:
+  - disable:
+      rule: Terminal shell in container
+```
+
+Validate after every change, then confirm the rule still fires for the cases you kept:
+
+```bash
+kubectl exec -n falco daemonset/falco -- falco --validate /etc/falco/rules.d/custom-rules.yaml
+```
+
+Sources: Falco documentation, [overriding rules](https://github.com/falcosecurity/falco-website/blob/master/content/en/docs/concepts/rules/overriding.md), [exceptions](https://github.com/falcosecurity/falco-website/blob/master/content/en/docs/concepts/rules/exceptions.md) and [controlling rules](https://github.com/falcosecurity/falco-website/blob/master/content/en/docs/concepts/rules/controlling-rules.md).
+
 ### Testing rules
 
 ```bash

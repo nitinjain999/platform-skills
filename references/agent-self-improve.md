@@ -488,7 +488,7 @@ Add to `~/.claude/settings.json`:
 }
 ```
 
-`"timeout": 10` on `SessionEnd` is not optional in practice: all `SessionEnd` hooks share a 1.5-second budget by default, and the error drain plus daily-note write can exceed it. `"async": true` on `PostToolUseFailure` keeps the capture off the critical path of a tool call.
+`"timeout": 10` on `SessionEnd` is not optional in practice: all `SessionEnd` hooks share a 1.5-second budget by default, and the error drain plus daily-note write can exceed it. A `timeout` in a settings file raises that budget to match, up to 60 seconds. A `timeout` on a plugin-provided hook does not, so with the `platform-guardrails` wiring the drain has the default 1.5 seconds unless the user starts Claude Code with a larger budget themselves, for example `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=10000 claude` (milliseconds; before Claude Code v2.1.268 the variable raised only the overall budget, not the per-hook limit). `"async": true` on `PostToolUseFailure` keeps the capture off the critical path of a tool call.
 
 `PreCompact` is the safety net for `SessionEnd` never running. A session killed outright, or one whose window is closed, leaves `.pending-errors.log` undrained indefinitely; a long session compacts several times, so the drain becomes recurring rather than once-at-the-end. It takes no `matcher` — the event carries a `trigger` field (`manual` or `auto`) rather than a tool name. It must also never fail: `PreCompact` is one of the events where exit 2 aborts the operation, and a hook that stopped compaction would strand the session with a full context window.
 

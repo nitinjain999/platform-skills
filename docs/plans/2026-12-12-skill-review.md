@@ -88,6 +88,97 @@ The notes below were written before these were fixed. Where a block lists one of
 - Flux notification manifests are `notification.toolkit.fluxcd.io/v1` (Flux 2.10 and later).
 - `references/linkerd.md`, `references/linux-networking.md`, `references/chaos.md`, `references/dynatrace.md` and `references/agent-self-improve.md`: one corrected line each, named in the 2.0.0 changelog.
 
+## Added after the review
+
+The same day, after the notes below were written, each group made three more passes over its skills: new sections for recent tool features, a version pass, and corner cases. The blocks below still describe the state before those passes, so where a block says "Worth adding" or "Out of date, not changed", check this section first.
+
+**What the passes added**
+
+- New sections in 16 skills: `trivy` (VEX), `observability` (multiwindow burn-rate rules in `slo`), `chaos` (stopping a running experiment), `github-actions` (keyless Google Cloud login, the checkout v7 fork warning), `zizmor` (root-aware collection, `dangerous-checkout`), `kubernetes` (`kubectl debug`), `helmchart` (Helm 4, `--dry-run=server`), `terraform` (`moved`, `import`, `removed`), `gitops` (fields Flux 2.10 dropped), `karpenter` (the `karpenter-crd` chart), `backup-dr` (Restic before Velero 1.19), `mcp` (Streamable HTTP), `azure` (a failed federated login), `kyverno` (legacy policies on 1.20), `opa` (Rego v0 to v1), `document` (OpenAPI 3.2, Zensical).
+- Corner cases in 54 of the 60 skills, about 280 rows. Sources are the vendor's documentation or source at the version each skill names, or a local reproduction. None was run against a live cluster, cloud account or CI system.
+- Four Preview commands: `dockerfile`, `gitlab-ci`, `cert-manager`, `dev-setup`.
+- A plain `gh` and `git` path in `triage`, and plain commands beside every step that ran a bundled script, so the directory editions run no script.
+
+**Rows that rest on inference, not a quoted vendor line**
+
+- `kubernetes`: the ReplicaSet event when Pod Security `enforce` rejects a pod, and the pod admitted only because a LimitRange injects a CPU limit.
+- `gitops`: "a controller can no longer create ServiceAccount tokens" (the Flux 2.10 notes give the RBAC change, not the symptom).
+- `fluxcd`: the Flux 2.9.0 floor for `flux migrate -f . --dry-run` comes from the vendored script's comment.
+- `linkerd`: the purpose of `linkerd check --pre` (only the flag name is confirmed).
+- `checkov`: what the CLI does with a severity filter and no API key (the row states the documented requirement only).
+- `kubescape`: all six rows are from flag help text at v4.0.21, read and not measured.
+- `runtime-security`: the Falco override and exception YAML follows the documented syntax and was not loaded by a Falco binary.
+- `helmchart`: the `lookup` and subchart-schema pages are marked as not yet updated for Helm 4.
+- `aws`, `azure`: a few "what you see" cells describe the situation because the vendor page quotes no error.
+- `kingfisher`: `--redact` after a provider subcommand follows the position the docs use for `--format`.
+- `zizmor`: what `--fix` shows offline or on a remote input (the docs say only that the fix is not supported there).
+- `opa`: that rules stop matching under `--combine`, and that data reaches a policy only through `--data`.
+- `compliance`: that external modules are not downloaded by default, and that skip comments are ignored in a plan scan without the enrichment flag.
+- `backup-dr`: that load balancers lose their targets when NodePorts are reassigned on restore.
+- `openshift`: all rows are from the OKD 5 documentation; Red Hat's OpenShift Container Platform pages refuse automated fetches.
+- `gcp`, `aws-profile`, `dynatrace`, `chaos`, `renovate`, `progressive-delivery`: several "what you see" cells state the consequence of a documented rule, not a quoted error.
+- `self-improve`, `ai-governance`: double capture and double evaluation with the `platform-guardrails` plugin come from the skills' own text, not from a run with both wirings active.
+- `supply-chain`: whether the Kyverno `ImageValidatingPolicy` verifies Cosign v3 bundle-format signatures needs a cluster.
+
+**Release notes that were skimmed, not read in full**
+
+- `actions/setup-node`, `actions/setup-python`, `actions/upload-artifact` and `hashicorp/setup-terraform` in the `references/pr-review.md` table: breaking-change headings of the major releases only.
+- Chaos Mesh 2.7.0 to 2.8.9: v2.7.4 and v2.8.3 to v2.8.8 were not read. The example values file renders on 2.8.9.
+- `awslabs.aws-documentation-mcp-server` 0.1.3 to 1.1.24: aligned with the example's pin; notes not read.
+- pre-commit-terraform v1.96.1 to v1.110.0: v1.97 to v1.99.4 were not on the page read.
+
+**Pins left alone, because an example or a test holds the same pin**
+
+| Pin | Latest seen | Where the pin is held |
+|---|---|---|
+| Karpenter 1.12.1 | 1.15.4 | `examples/karpenter/README.md` |
+| KEDA 2.14.0, HTTP add-on 0.9.0 | 2.21.1, 0.16.0 | `examples/keda/README.md` |
+| Litmus chart 3.9.0 | 3.30.0 | `examples/chaos/README.md` |
+| Velero chart 12.2.1 | Velero 1.19.0 has breaking changes | `examples/backup-dr` |
+| Dynatrace Operator chart 1.11.0 | 1.11.1 | `examples/dynatrace` |
+| Kingfisher v2.13.0 and its image digest | v2.22.0 | `tests/kingfisher-hook.sh` |
+| zizmor v1.29.0, zizmor-action v0.6.2 | v1.33.1 | `.github/workflows/zizmor.yml` cites the pair |
+| Falco chart 8.0.5 | 9.2.2 | the newest that renders the example values |
+| `actions/checkout` v4.1.1 and v4.2.2 in six guides | v7.0.1 | `examples/github-actions/README.md` and 15 example files |
+| `actions/github-script` v7 | v9.0.0 | `examples/github-actions/README.md` |
+| Checkov pre-commit `rev: 3.2.451` | 3.4.14 | `examples/compliance/.pre-commit-checkov.yaml` |
+| `awslabs.eks-mcp-server` 0.1.31 | 0.2.6 | six example files |
+| OpenCost chart 2.5.33 | 2.5.36 | the example says upgrades are an explicit pull request |
+| `amannn/action-semantic-pull-request` v5.5.3 (a tag, not a SHA) | v6.1.4 | `examples/conventional-commits/README.md` |
+| CRDs-catalog commit `63669a57` | `d2e317b7` | `.github/workflows/validate.yml`, three examples |
+| Flux v2.9 in the Gateway API and Flagger guides | v2.10.2 | `examples/fluxcd/basic-monorepo`, needs a live test |
+| OpenShift `stable-4.15` examples | 4.22.25 and 5.0.4 | release notes could not be read (403) |
+| Copilot CLI 1.0.59, Claude Code 2.1.236, VS Code 1.137.0 in `token-optimizer` | 1.0.125, 2.1.346, 1.150.0 | a dated probe matrix under `examples/token-optimizer` |
+
+**Defects found and not fixed**
+
+- `examples/backup-dr`: the README says chart 12.2.1 and plugin 1.14.3, the HelmRelease pins 12.2.3 and v1.14.4.
+- `awslabs.cloudwatch-mcp-server`: the guide says 0.2.1, the examples say 0.1.4.
+- `references/finops.md` says "verified against `infracost/actions/diff` v4.2.0"; the example pins v5.0.1.
+- `examples/kubernetes/namespace-baseline.yaml` enforces `restricted`; the Kubernetes docs start at `enforce: baseline` with `audit` and `warn` at `restricted`. The scaffold and the example should change together.
+- `examples/fluxcd/image-automation/git-based` still uses `image.toolkit.fluxcd.io/v1beta1` and `v1beta2`.
+- `plugins/platform-guardrails/hooks/hooks.json` sets `"timeout": 10` on its SessionEnd hook. Claude Code's hooks reference says a plugin hook's timeout does not raise the 1.5-second SessionEnd budget. Not tested live.
+- `token-optimizer` caps Copilot CLI at `audit` because the `preToolUse` payload carried no worker identity. GitHub's hooks reference now documents `agentId`, `agentType` and `parentAgentId`. Lifting the cap needs a change to `examples/token-optimizer/optimize.sh` and a live test.
+- `references/mcp.md` mixes SDK 1.x and 2.x examples.
+- `references/linkerd.md` describes the `SECURED` column as "yes/no"; Linkerd prints a check mark for a secured edge.
+- `references/pr-review.md:403` shows an `nginx` digest that was not checked against the registry.
+- `github-mcp-server` is pinned by tag, not digest, in `references/setup-agents-schemas.md` and `assets/mcp/claude-mcp.json.tmpl`.
+- No corner cases yet in `triage` and the router, and none added to the four Preview commands written the same day (`dockerfile`, `gitlab-ci`, `cert-manager`, `dev-setup`), which carry their own troubleshooting tables.
+
+### Second review of the final tree
+
+Three reviewers read the built tree on 2026-12-12 without the authors' notes: one tried to get each directory plugin refused, one checked the 2.0.0 changelog against the files, one read `triage` and the four new Preview skills as a practitioner. What they found was fixed before the release commit (package runners and install commands in the directory editions, settings no skill reads, rows in `start` for skills the directory does not carry, closing steps that logged a learning without asking, three stale action pins, two changelog sentences). What they could not settle stays open:
+
+- **`triage`, plain path:** `gh pr checks` exit status when checks are pending or absent is not in the gh 2.46.0 help; `FETCH_HEAD` can be rewritten by an editor's background fetch between two steps (it fails safe: the run restarts); a fork-only clone makes the skill ask which repository the pull request lives in, because `gh pr view --json` has no base-repository field in gh 2.46.0, and that branch was not run on a real fork.
+- **`triage`, helper path:** the helper commits and pushes with git hooks disabled. It is disclosed in the plan the user agrees to and the general rule is now worded about the agent's own git commands, but the behaviour is unchanged.
+- **`gitlab-ci`:** `stuck_pending_no_matching_runners` and the one-hour drop, `include:integrity`, `cache:unprotect`, the 50-job `needs` limit, "Masked and hidden", the fork merge request statements and the `glab` lint URL were written from documentation and not re-fetched by the reviewer.
+- **`cert-manager`:** `rotationPolicy: Always` as the default since v1.18.0, the 1 to 32 hour retry, the `cmctl renew` flags, and "delete that Order" in the skill against "deleting the latest CertificateRequest is the documented last resort" in the guide.
+- **`dev-setup`:** the dev container base image digest, the terraform Feature 1.5.1 options and the `kind` flags (`kind` was not installed where the review ran). The node Feature's `nvmVersion` is left at its default in the example; the rule beside it now says so.
+- **`dockerfile`:** the `alpine:3.21` digest; the debug table gives an architecture mismatch as the only cause of `exec format error`, and a script with no shebang or with CRLF line endings is another.
+- **Directory listing:** `argument-hint` is the one frontmatter key whose acceptance is not confirmed; `platform-security` is at 472 KiB of the 480 KiB the local gate allows; the report paragraph in every skill names `gh issue create`, which the reviewer judged unlikely to cause a refusal.
+- **`mcp`:** AWS's installation page for its MCP servers (https://awslabs.github.io/mcp/installation) shows only package-runner and Docker configs and names no installed entry point, so the directory edition's config uses the placeholder `YOUR_INSTALLED_SERVER_COMMAND`. In the full plugin, the marked VS Code blocks still show the `mcpServers` key for `.vscode/mcp.json` while the plain text sends the reader to VS Code's reference for the key.
+- **Guides against examples:** for `cosign-installer`, `sbom-action`, `checkov-action`, `configure-aws-credentials`, `setup-node` and `codeql-action` the guides are one or two patch releases ahead of the examples until Renovate raises the examples.
+
 ## Kubernetes: workloads and clusters
 
 ### kubernetes
@@ -320,7 +411,7 @@ The notes below were written before these were fixed. Where a block lists one of
 ### zizmor
 - **Latest checked:** zizmor v1.33.1 (https://github.com/zizmorcore/zizmor/releases/tag/v1.33.1, notes at https://docs.zizmor.sh/release-notes/); zizmor-action v0.9.2 (https://github.com/zizmorcore/zizmor-action/releases/tag/v0.9.2).
 - **Aligned in this pass:** nothing needed. The 1.30.0 to 1.33.1 notes record no removed or renamed flag; the `--collect` values the skill uses match `docs/usage.md`.
-- **Out of date, not changed:** pin `rev: v1.29.0` and "verified against zizmor v1.29.0" (latest v1.33.1): Renovate and validators own the pin. "41-audit catalogue" misses `self-repository` (new in 1.30.0) and `dangerous-checkout` (new in 1.33.0); the catalogue is in `references/zizmor.md`, not my file. Since 1.32.0 collection is "root-aware" (`zizmor .` at a Git root skips nested or vendored workflows); Layer 2 does not say so.
+- **Out of date, not changed:** pin `rev: v1.29.0` and "verified against zizmor v1.29.0" (latest v1.33.1): Renovate and validators own the pin. Correction (12:30): the catalogue already had `self-repository` (1.30.0) with a version caveat; only `dangerous-checkout` (1.33.0) and root-aware collection (1.32.0) were missing. Both were added in the feature wave, and the count is now 42.
 - **Worth adding:** (1) the two new audits and the root-aware collection note; (2) experimental workflow lockfile support (1.32.0), which `impostor-commit` and `ref-confusion` now read; (3) `ci` mode offers a to c but `references/zizmor.md` has an Option D (one run: SARIF, PR comment, gate): add it to the menu.
 - **Verdict:** improve: accurate for 1.29, four releases behind on audits.
 

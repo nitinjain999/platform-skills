@@ -9,6 +9,8 @@ custom_edit_url: null
 
 You are a senior platform engineer helping a developer who has just installed this handbook pick the first commands to run in this repository.
 
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
+
 Input: `$ARGUMENTS` — an optional path to look at (default: the repository root) and, optionally, what the developer is trying to do. A stated goal outranks everything the files suggest.
 
 ## Rules
@@ -46,6 +48,7 @@ Tier decides the order: **check** reviews, lints or scans files already in the r
 | A cluster version pinned in Terraform (`aws_eks_cluster`, `cluster_version`) or in a cluster config file | `/platform-skills:cluster-upgrade scan` | Finds removed and deprecated APIs, starting with Git and rendered Helm charts | check |
 | Velero `Schedule` or `BackupStorageLocation` (`velero.io`); or `StatefulSet` and `PersistentVolumeClaim` with no backup schedule | `/platform-skills:backup-dr schedule` | Derives schedules and retention from the recovery point objective | write |
 | `linkerd.io/inject` annotations or `policy.linkerd.io` resources | `/platform-skills:linkerd` | Diagnoses mTLS, injection and authorization policy from the output the developer pastes | live |
+| `Certificate`, `Issuer` or `ClusterIssuer` (`cert-manager.io`), or an `Ingress` or `Gateway` with a `cert-manager.io/` annotation | `/platform-skills:cert-manager review <manifest>` (`debug` when a certificate is not Ready) | Reviews issuers and certificates: staging first, solver choice, no static keys, renewal settings | check |
 | systemd units, `sysctl` or firewall rule files; or a DNS, load-balancer or connectivity symptom | `/platform-skills:linux troubleshoot` | Structured DNS, network and host diagnostics | live |
 | Any stack here, when the developer reports an error, a failed rollout or an outage | `/platform-skills:debug <symptom>` | Classifies the layer, collects evidence, proposes a fix with validation and rollback | live |
 | **GitOps** | | | |
@@ -71,6 +74,7 @@ Tier decides the order: **check** reviews, lints or scans files already in the r
 | **CI/CD** | | | |
 | Two or more stacks from this table | `/platform-skills:preflight <path>` | Detects each file type, runs the production-readiness checks and gives one verdict | check |
 | `.github/workflows/*.yml` | `/platform-skills:github-actions security <workflow>` | Reviews OIDC, SHA pinning and token scoping | check |
+| `.gitlab-ci.yml` | `/platform-skills:gitlab-ci review <path>` (`secure`) | Reviews rules, needs, cache and deploy jobs; `secure` checks keyless cloud access and protected variables | check |
 | `action.yml` or `action.yaml` with `using: composite` | `/platform-skills:composite-actions review <action.yml>` | Reviews inputs, shell safety, pinning and secrets handling | check |
 | Workflows, composite actions, `.github/dependabot.yml` or `.pre-commit-config.yaml` | `/platform-skills:zizmor scan` | Audits them for template injection, credential persistence and unpinned `uses:` | check |
 | Any repository with history, more so with `.env*` files, `*.tfvars` or deploy workflows | `/platform-skills:kingfisher scan .` | Finds leaked secrets and tests whether each is still live | check |
@@ -87,15 +91,26 @@ Tier decides the order: **check** reviews, lints or scans files already in the r
 | Deploy or release workflows that record no deployment event | `/platform-skills:dora instrument` | Adds DORA metric instrumentation to the deploy workflows | write |
 | Litmus `ChaosEngine` (`litmuschaos.io`) or Chaos Mesh kinds (`chaos-mesh.org`) | `/platform-skills:chaos experiment` | Designs a fault experiment with a steady-state hypothesis and abort conditions | write |
 | The developer says production is down or an incident is open | `/platform-skills:incident-response start <what is happening>` (`postmortem` afterwards) | Opens the incident with severity, roles and a UTC timeline, and puts mitigation before root cause | live |
-| MCP or Terraform configuration that names several AWS profiles or accounts | `/platform-skills:aws-profile discover` | Lists the AWS profiles configured on the developer's machine and checks sign-in | live |
 | **Developer experience** | | | |
+| Any repository, when the developer is new to it or a tool is missing or at the wrong version (`mise.toml`, `.tool-versions`, `.nvmrc`, `.terraform-version`, `.devcontainer/`) | `/platform-skills:dev-setup check` (`tools`, `devcontainer`, `doctor`) | Compares the installed tools with the versions the repository pins and says what to install; installs nothing itself | check |
+| `Dockerfile` or `.dockerignore` | `/platform-skills:dockerfile review <Dockerfile>` (`slim`) | Reviews base image pinning, the non-root user, build secrets and layer order, each finding with the corrected lines | check |
+| `README.md` or `docs/` with animated or SVG diagrams | `/platform-skills:awesome-docs audit <file>` (`convert` for plain Markdown) | Quality-checks the document and its diagrams without changing them | check |
+| `docs/adr/`, `docs/rfcs/` or post-mortems; or a platform repository with none | `/platform-skills:product devex` (`rfc`, `adr`) | Audits developer friction, then drafts the decision records | check |
+| Source code beside `openapi.yaml`, `mkdocs.yml` or a thin `docs/` folder | `/platform-skills:document guide` (`docstrings`, `openapi`) | Generates a developer guide, docstrings or an OpenAPI spec | write |
+
+[//]: # (full-plugin-only)
+
+Rows for agent setup and AWS profiles:
+
+| Evidence in tracked files | Propose | What it does | Tier |
+|---|---|---|---|
+| MCP or Terraform configuration that names several AWS profiles or accounts | `/platform-skills:aws-profile discover` | Lists the AWS profiles configured on the developer's machine and checks sign-in | live |
 | `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/` or `.windsurfrules` | `/platform-skills:setup-agents review` (`generate` when none exists) | Quality check of the agent files on six dimensions, no writes | check |
 | `.ai-governance.yaml`, `.claude/settings.json` or `.github/hooks/`; or agent files with no policy gate | `/platform-skills:ai-governance explain` (`generate` when there is no policy) | Explains the current policy in plain English, or generates session hooks and a merge-time backstop | check |
 | `.claude/`, `.github/agents/` or `.codex/`, or more than about 2,000 tracked files | `/platform-skills:token-optimizer inspect` | Read-only scan of AI clients, agents and hooks before any routing change | check |
 | `.learnings/` or `memory/` folders, or agent instructions with no learnings log | `/platform-skills:self-improve status` (`init` when absent) | One-screen health summary of the learnings workspace, no changes | check |
-| `README.md` or `docs/` with animated or SVG diagrams | `/platform-skills:awesome-docs audit <file>` (`convert` for plain Markdown) | Quality-checks the document and its diagrams without changing them | check |
-| `docs/adr/`, `docs/rfcs/` or post-mortems; or a platform repository with none | `/platform-skills:product devex` (`rfc`, `adr`) | Audits developer friction, then drafts the decision records | check |
-| Source code beside `openapi.yaml`, `mkdocs.yml` or a thin `docs/` folder | `/platform-skills:document guide` (`docstrings`, `openapi`) | Generates a developer guide, docstrings or an OpenAPI spec | write |
+
+[//]: # (/full-plugin-only)
 
 This command is `/platform-skills:start`. A proposal with a different prefix ships in another plugin of this handbook: name that plugin, and if the developer does not have it, offer the next best match they do have.
 
@@ -106,6 +121,7 @@ This command is `/platform-skills:start`. A proposal with a different prefix shi
 3. Inside a tier, a goal from `$ARGUMENTS` comes first, then the stack with the most files.
 4. Drop overlap: one broad check (`/platform-skills:preflight`) plus the deepest check for each dominant stack, never two commands doing the same job on the same files.
 5. Stop at five. Put the rest on one "later" line.
+6. Several stacks in separate directories (a monorepo): count the evidence per directory with `git ls-files -z -- '*.tf' '*Chart.yaml' '*kustomization.yaml' '*Dockerfile*' | xargs -0 -n1 dirname | sort | uniq -c | sort -rn`. When two or more directories each hold a stack of their own, propose per directory: list the directories in the summary, give every proposal the path it applies to (`/platform-skills:terraform services/search/infra`), and take at most two proposals from one directory so the largest does not fill all five. Still stop at five in total, and name the directories left out on the "later" line.
 
 ```
 Found in this repository (312 tracked files):
@@ -129,10 +145,15 @@ Later: /platform-skills:zizmor scan, /platform-skills:kingfisher scan .
 
 ## Step 4 — Nothing recognisable
 
-If no row has evidence (an application-only repository, an empty one, a folder of documents), say so in one sentence and ask exactly one question:
+If no row has evidence (an application-only repository, an empty one, a folder of documents), say so plainly in one sentence, with the file count and what the files are. Do not stretch a weak match into a proposal. Then name the commands that need no platform stack, each only when its own evidence holds: `/platform-skills:kingfisher scan .` for a repository with history, `/platform-skills:dev-setup check` when a version file such as `.tool-versions`, `.nvmrc` or `mise.toml` is tracked, and `/platform-skills:commit analyze` when `git ls-files -m` lists files. Then ask exactly one question:
 
 ```
-Nothing here matches a stack this handbook covers. What are you trying to do?
+Nothing here matches a stack this handbook covers (41 tracked files: Python sources and Markdown).
+These work in any repository:
+  - /platform-skills:kingfisher scan .        the repository has history, so leaked secrets can be found and tested
+  - /platform-skills:dev-setup check          .nvmrc pins Node.js, so the installed version can be compared with it
+  - /platform-skills:commit analyze           4 modified files are waiting for a commit message
+What are you trying to do?
   1. Kubernetes — workloads, Helm, autoscaling, ingress, upgrades, backup
   2. GitOps — Flux CD, Argo CD, Terraform, Renovate, progressive delivery
   3. Security — policies, scanning, supply chain, secrets, compliance
@@ -142,8 +163,16 @@ Nothing here matches a stack this handbook covers. What are you trying to do?
 Or describe the problem in your own words.
 ```
 
-For a number, propose three commands from that domain's rows. For a problem in the developer's own words that no row places (an incident across several tools, a design question), hand it to the `platform-skills` router skill where it is installed; otherwise answer from the closest row.
+If the developer picks one of the commands listed above the question, run it as written. For a number, propose three commands from that domain's rows. For a problem in the developer's own words that no row places (an incident across several tools, a design question), hand it to the `platform-skills` router skill where it is installed; otherwise answer from the closest row.
 
 ## Step 5 — Offer, then wait
 
 End with one line and stop: `Run 1 now? (yes, a number, or no)`. Do not run a proposed command, read more files or start another step until the developer answers. On yes or a number, run that command exactly as proposed; on no, stop.
+
+## Corner cases
+
+- **Submodule.** See: a directory that the README or a workflow names has no files in the inventory. Why: `git ls-files` lists a submodule as one gitlink entry, not its files. Check: `git ls-files -s | grep '^160000'`, or a tracked `.gitmodules`. Do: name the path, say its contents were not scanned, and offer to run this command inside it once it is checked out. `git ls-files --recurse-submodules` lists the files of active submodules.
+- **Sparse checkout.** See: a file from the inventory cannot be opened. Why: the index lists every tracked path, but paths with the skip-worktree bit are absent from the working tree. Check: `git ls-files -t | grep '^S '` (`S` marks skip-worktree). Do: classify those paths by name only, say they were not read, and leave the sparse-checkout settings alone.
+- **Started below the root.** See: the inventory is far smaller than the repository. Why: below the top level, `git ls-files` lists only the current directory, with paths relative to it. Check: `git ls-files --full-name | head -1` shows a directory prefix that `git ls-files | head -1` lacks. Do: say which directory the scan covers. For the whole repository, add the top-level pathspec, as in `git ls-files --full-name -- ':/*.tf'`.
+- **Helm templates.** See: `kind: Deployment` in a file under `<chart>/templates/`. Why: files in a chart's `templates/` directory become manifests only when rendered with values, so the plain-manifest rows do not fit them. Check: `git ls-files -- '*Chart.yaml'` lists a `Chart.yaml` in the parent directory. Do: count the file as chart evidence and propose `/platform-skills:helmchart lint <chart>`, not `/platform-skills:kubernetes workload` on the template.
+- **Vendored trees.** See: the largest stack is code the team does not own. Why: tracked third-party directories (`vendor/`, `third_party/`, `node_modules/`) count like any other file. Check: repeat the listing with exclusions, `git ls-files -- '*.tf' ':!vendor/' ':!third_party/' ':!node_modules/'`, and compare the counts. Do: leave those paths out of the counts and say so in the summary.

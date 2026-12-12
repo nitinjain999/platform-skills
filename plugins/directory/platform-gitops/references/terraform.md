@@ -55,6 +55,49 @@ live/
 - Keep production isolated from non-production.
 - Avoid workspaces as the only environment boundary for large platforms; directory or stack separation is usually clearer.
 
+### State changes in configuration
+
+Rename, adopt and release resources with blocks in the configuration. The plan shows each one before anything changes, and the pull request records it. Checked with Terraform 1.17. The `import` block needs Terraform 1.5 or later, so confirm with `terraform version` on an older pipeline.
+
+```hcl
+# Rename. Without this block the plan destroys artifacts and creates payments_artifacts.
+moved {
+  from = aws_s3_bucket.artifacts
+  to   = aws_s3_bucket.payments_artifacts
+}
+
+# Adopt a bucket that already exists.
+import {
+  to = aws_s3_bucket.audit_logs
+  id = "example-org-audit-logs"
+}
+
+resource "aws_s3_bucket" "audit_logs" {
+  bucket = "example-org-audit-logs"
+}
+
+# Stop managing a bucket and leave it in place.
+removed {
+  from = aws_s3_bucket.legacy_exports
+
+  lifecycle {
+    destroy = false
+  }
+}
+```
+
+What to find in `terraform plan` before approving:
+
+| Block | Plan output |
+|---|---|
+| `moved` | `# aws_s3_bucket.artifacts has moved to aws_s3_bucket.payments_artifacts`, and no destroy for that resource |
+| `import` | `(imported from "example-org-audit-logs")`, and `1 to import` in the summary line |
+| `removed` | `will no longer be managed by Terraform, but will not be destroyed`, and a warning that lists the object |
+
+- `terraform plan -generate-config-out=generated.tf` writes HCL for resources named in `import` blocks that have no `resource` block yet. Terraform marks the flag experimental, and the file must not already exist. Review the generated file before it is merged.
+- Deleting a `resource` block with no `removed` block destroys the resource. For anything stateful, get explicit approval.
+- A state that has not applied a `moved` block yet still needs it. Keep the block until every environment has applied it.
+
 ## Format and lint
 
 ### `terraform fmt`
@@ -77,7 +120,7 @@ Enforce in pre-commit using the official hook:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.96.1  # pin to a release tag
+    rev: v1.110.0  # pin to a release tag
     hooks:
       - id: terraform_fmt
 ```
@@ -107,18 +150,18 @@ config {
 
 plugin "aws" {
   enabled = true
-  version = "0.38.0"
+  version = "0.50.0"
   source  = "github.com/terraform-linters/tflint-ruleset-aws"
 }
 
 plugin "azurerm" {
   enabled = true
-  version = "0.27.0"
+  version = "0.33.0"
   source  = "github.com/terraform-linters/tflint-ruleset-azurerm"
 }
 ```
 
-Run it per module:
+These ruleset versions need TFLint 0.46 or later. Run it per module:
 
 ```bash
 tflint --init          # download plugins (once)

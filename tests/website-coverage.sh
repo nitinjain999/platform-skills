@@ -140,7 +140,7 @@ fi
 # POSIX character classes throughout: \s is a GNU/PCRE extension, not POSIX ERE,
 # so a grep without that extension would silently fail to match an indented
 # literal and the guard would pass while the regression shipped.
-if grep -qE '>v1\.[0-9]+\.[0-9]+|^[[:space:]]*v1\.[0-9]+\.[0-9]+' website/src/pages/index.tsx; then
+if grep -qE '>v[0-9]+\.[0-9]+\.[0-9]+|^[[:space:]]*v[0-9]+\.[0-9]+\.[0-9]+' website/src/pages/index.tsx; then
   fail "website/src/pages/index.tsx hardcodes a version — read siteConfig.customFields.pluginVersion"
 else
   pass "index.tsx does not hardcode a version"

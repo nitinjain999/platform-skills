@@ -8,7 +8,9 @@ argument-hint: "[generate|review|secure|test] [action.yml path or description]"
 
 Generate production-ready composite GitHub Actions or audit existing ones against best practices.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -50,7 +52,7 @@ If the repo exists and is accessible, the action is created on a branch in a loc
 > 1. **SHA pinning** *(recommended — supply chain secure, immutable)*
 > 2. **Semver floating tag** *(e.g. `@v4` — easier to maintain, lower security)*
 
-Resolve SHAs for all external actions used via `gh api repos/{owner}/{repo}/git/refs/tags/{tag}` if SHA pinning is chosen.
+Resolve SHAs for all external actions used via `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'` if SHA pinning is chosen. Write the action's owner and repository out: `gh api` replaces a literal `{owner}` or `{repo}` with the current repository. This route returns the commit for annotated tags too.
 
 **Step 4 — Inputs**
 > What inputs does this action need? For each input, collect:
@@ -556,6 +558,18 @@ Next steps:
 - Set up dependabot to auto-update your own pinned SHA when you release new versions
 - Watch for usage feedback in the Discussions tab
 ```
+
+---
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| The action runs with an empty value although the input has `required: true` | An action using `required: true` does not automatically return an error when the input is not specified | Call the action without the input in the test workflow | Validate inputs in the first step and fail there, as the `generate` and `secure` modes do |
+| A script reads `$INPUT_NAME` and gets nothing | A composite action does not automatically get the `INPUT_<VARIABLE_NAME>` environment variables that other action types get | Print the variable in a test run | Map each input through the step's `env:` from the `inputs` context |
+| `uses: ./.github/actions/helper` inside the action is not found, or loads the caller's copy | `./` resolves against the runner's checked-out workspace, not the action's own repository, and needs a checkout first | The step fails in a caller that has no checkout, or that has a different file at that path | Use `uses: $/.github/actions/helper`: it resolves to the action's own repository at the running commit, needs no checkout and takes no `@ref`. It is not available on GitHub Enterprise Server; there use `owner/repo/path@<sha>`. zizmor's `self-repository` audit (v1.30.0+) flags the `./` form |
+| `run: $GITHUB_ACTION_PATH/script.sh` fails because the script is not executable | The executable bit has to be committed with the file | `git ls-files -s scripts/script.sh` shows mode `100644` instead of `100755` | `git add --chmod=+x -- scripts/script.sh`, then commit |
+| A variable set with `env:` on one step is missing in a later step or in the calling job | A step's `env:` applies to that step only | Print the variable in the later step | Write `echo "NAME=value" >> "$GITHUB_ENV"` in the composite step to change the job's environment |
 
 ---
 

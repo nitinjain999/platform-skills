@@ -11,7 +11,9 @@ custom_edit_url: null
 
 Structured guidance for Azure identity, resource governance, AKS platform patterns, and production-readiness review.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ## Activation
 
@@ -52,11 +54,13 @@ Enter 1–5 or mode name:
 
 ## Mode: identity
 
-**Triggers:** Workload Identity, OIDC, managed identity, service principal, federated credential, GitHub Actions Azure login, Entra ID
+**Triggers:** Workload Identity, OIDC, managed identity, service principal, federated credential, GitHub Actions Azure login, Entra ID, AADSTS70021, federated login fails
 
 Read `references/azure.md` before responding.
 
 ### GitHub Actions OIDC federation (no long-lived secrets)
+
+These commands change the Azure subscription: show them and run them only after the user says yes, or leave them for the user to run.
 
 ```bash
 # Create a user-assigned managed identity
@@ -89,7 +93,7 @@ permissions:
   contents: read
 
 steps:
-  - uses: azure/login@a65d910e8af852a8061c627c456678983e180302  # v2.2.0
+  - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
     with:
       client-id: ${{ secrets.AZURE_CLIENT_ID }}
       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -149,6 +153,44 @@ spec:
 | `subject` in federated credential does not match the SA namespace/name | `system:serviceaccount:<namespace>:<sa-name>` — must match exactly |
 | Identity scoped at subscription level for app workloads | Scope role assignment to the resource group or specific resource |
 
+### Debug a failed federated login
+
+When `azure/login` or a pod's token exchange is rejected, compare what the credential holds with what the workload sends. Both commands only read:
+
+```bash
+# Every federated credential on the identity: issuer, subject and audiences
+az identity federated-credential list \
+  --identity-name github-actions-deploy \
+  --resource-group platform-rg
+
+# One credential in full
+az identity federated-credential show \
+  --name github-main-branch \
+  --identity-name github-actions-deploy \
+  --resource-group platform-rg
+```
+
+| Check | What Microsoft Entra requires |
+|---|---|
+| Timing | A token request in the first minutes after the credential is created can fail with `AADSTS70021: No matching federated identity record found for presented assertion.` while it propagates through the region. Wait, then retry |
+| `subject` | Must equal the token's `sub` claim exactly. A wrong subject is created without error and only shows when the exchange fails. `repo:org/repo:ref:refs/heads/main` matches a run on `main` and no other ref |
+| `issuer` | Must equal the token's `issuer` claim; leading or trailing whitespace blocks the exchange. For a pod it is the cluster's `oidc_issuer_url` |
+| Audience | Exactly one value; `api://AzureADTokenExchange` is the recommended one |
+| Wildcards | Not supported in any property of the credential |
+| Limits | At most 20 federated credentials per identity. Creating several at once under one user-assigned identity fails with HTTP 409 Conflict: create them one after another |
+
+`Issuer and subject combination already exists for this Managed Identity` (HTTP 400) means another credential on the identity already holds that pair: the `list` command finds it.
+
+Corner cases from the same two pages:
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| HTTP 405 `Support for federated identity credentials not enabled` when creating the credential | The user-assigned identity is in a region where federated credentials are not supported (Malaysia South on the page dated 2026-11-19) | `location` in `az identity show --name <identity> --resource-group <rg>` | Create the identity in a supported region; resources in the other region can still use it |
+| HTTP 409 `Conflict` when Terraform or a template adds several credentials to one identity | Concurrent writes under the same user-assigned identity are denied, and `azurerm` before 3.40.0 created them in parallel | The provider version in `versions.tf` | Use `azurerm` 3.40.0 or later, which creates them one after another; in ARM templates chain them with `dependsOn` |
+| One identity needs more branches or environments than it can hold | Each credential matches one exact subject, wildcards are not supported, and an identity holds at most 20 | `az identity federated-credential list --identity-name <identity> --resource-group <rg>` | Split the workloads across identities. `--claims-matching-expression-value` takes a wildcard-based expression, but it is marked Preview and cannot be combined with `--subject` |
+
+Source: Microsoft Learn, [workload identity federation considerations](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-considerations) and [`az identity federated-credential`](https://learn.microsoft.com/en-us/cli/azure/identity/federated-credential).
+
 ---
 
 ## Mode: tagging
@@ -185,27 +227,36 @@ resource "azurerm_kubernetes_cluster" "this" {
 
 ### AKS managed resource group tagging
 
+AKS copies the cluster's tags to the node resource group (`MC_*`) and to the cluster's related resources (route table, load balancer, network security group, public IP). It does not copy them to node pools, so tag each node pool as well:
+
 ```hcl
 resource "azurerm_kubernetes_cluster" "this" {
   node_resource_group = "mc-${var.cluster_name}-nodes"
 
+  # Reaches the node resource group and the cluster's related resources
   tags = merge(local.common_tags, {
     component = "aks-control-plane"
   })
-}
 
-# Tag the MC_ group explicitly — AKS does not inherit tags automatically
-resource "azurerm_resource_group_tag" "mc_tags" {
-  for_each            = local.common_tags
-  resource_group_name = azurerm_kubernetes_cluster.this.node_resource_group
-  tag_key             = each.key
-  tag_value           = each.value
-
-  depends_on = [azurerm_kubernetes_cluster.this]
+  default_node_pool {
+    # Reaches the scale set and its instances; cluster tags do not
+    tags = merge(local.common_tags, {
+      component = "aks-system-nodes"
+    })
+  }
 }
 ```
 
+**Validation** (read-only):
+
+```bash
+az aks show --resource-group platform-rg --name platform-aks --query '[tags]'
+az aks show --resource-group platform-rg --name platform-aks --query 'agentPoolProfiles[].{nodepoolName:name,tags:tags}'
+```
+
 ### Azure Policy — enforce required tags
+
+These commands change the Azure subscription: show them and run them only after the user says yes, or leave them for the user to run.
 
 ```bash
 # Start with audit during rollout, then switch to deny once estate is clean
@@ -229,6 +280,16 @@ az policy remediation create \
 az policy state summarize --subscription <subscription-id> \
   --filter "policyDefinitionName eq '<policy-id>'"
 ```
+
+### Tagging corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Tags disappear from the cluster after someone adds one | `az aks update --tags` replaces the whole tag set; it does not merge. `az aks nodepool update --tags` does the same for a node pool | `az aks show --resource-group <rg> --name <cluster> --query '[tags]'` | Pass the full set every time, or change tags only through Terraform |
+| Scale sets and VMs carry no cost tags although the cluster does | Cluster tags do not reach node pools; node pool tags reach the scale set and its instances | `az aks show --resource-group <rg> --name <cluster> --query 'agentPoolProfiles[].{nodepoolName:name,tags:tags}'` | Set `tags` on `default_node_pool` and on every `azurerm_kubernetes_cluster_node_pool` |
+| Two spellings of one key (`CostCenter`, `costcenter`) and only one value survives | Tag keys are case-insensitive and values are case-sensitive; when keys differ only in case, AKS uses them in alphabetical order | Compare the keys in `common_tags` with the tags on the resource | Keep one spelling of each key in `common_tags` |
+
+Source: Microsoft Learn, [Use Azure tags in AKS](https://learn.microsoft.com/en-us/azure/aks/use-tags).
 
 ---
 
@@ -354,6 +415,8 @@ Read `references/azure.md` → RBAC and identity patterns before responding.
 | Automation / managed identity | Specific resource or resource group |
 | Never | Owner or Contributor to a service principal |
 
+These commands change the Azure subscription: show them and run them only after the user says yes, or leave them for the user to run.
+
 ```bash
 # Assign a built-in role scoped to a resource group
 az role assignment create \
@@ -400,6 +463,8 @@ az role assignment list \
 }
 ```
 
+This command changes the Azure subscription: show it and run it only after the user says yes, or leave it for the user to run.
+
 ```bash
 az role definition create --role-definition custom-role.json
 ```
@@ -429,7 +494,7 @@ Then evaluate against:
 
 **WARNING (should fix)**
 ```
-⚠️  Tags missing from MC_ resource group — AKS does not inherit automatically
+⚠️  Tags missing on node pools — cluster tags reach the MC_ resource group but not the node pools
 ⚠️  Single subscription for all environments — mix prod and non-prod increases blast radius
 ⚠️  No Azure Policy enforce tagging — relies on developer discipline
 ⚠️  ClusterRoleBinding to workload identity — scope to RoleBinding unless cross-namespace access is required
@@ -454,9 +519,8 @@ Then evaluate against:
 
 - **Tags not in every resource** — `azurerm` provider has no `default_tags`; use `merge(local.common_tags, {...})` in every resource and module. The merge pattern is mandatory.
 - **Tags on resource group do not propagate** — Azure does not inherit tags from resource groups. Each resource must be tagged independently.
-- **AKS MC_ group untagged** — `azurerm_resource_group_tag` or `node_resource_group_tags` must be added explicitly.
+- **AKS node pools untagged** — cluster tags reach the MC_ resource group and the cluster's related resources, not the node pools; set `tags` on `default_node_pool` and on every node pool resource.
 - **Service principal secrets for GitHub Actions** — OIDC federated credentials eliminate the need; rotate secrets before migrating.
-- **`azurerm` version below 3.87** for `node_resource_group_tags` — check provider version in `versions.tf`.
 
 ---
 

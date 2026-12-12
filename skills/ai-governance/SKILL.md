@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Generate and enforce a policy gate for AI coding agents operating on this repo: real-time session hooks for Copilot and Claude Code, plus a merge-time GitHub Actions check that catches anything the hooks miss.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 Read `references/ai-governance.md` before responding.
 
@@ -257,3 +259,12 @@ Steps:
 1. Read the policy file.
 2. Describe in plain language: what paths are protected and why they matter, what commands are denied and their risk, what enforcement tier is active and what a developer will actually see when a rule fires under that tier, and whether `require_disclosure` is active.
 3. If `enforcement: audit`, explicitly say so: "no rule currently blocks anything — violations are logged only."
+
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| Every tool call is denied with `policy_load_failed: yq not installed` | The evaluator fails closed when it cannot read the policy (`evaluate.sh`) | `command -v yq` | Ask the user to install yq v4 (generate step 4). Never install it, and do not remove the hook to get unblocked |
+| A protected path is edited and nothing objects | The evaluator lost its executable bit, so the hook exits 126 (`Permission denied`). Claude Code treats any exit code other than 0 or 2 as a non-blocking error (v2.1.346 hooks reference), so the call goes through | `git ls-files -s .ai-governance/evaluate.sh` shows `100644` instead of `100755` | `chmod +x .ai-governance/evaluate.sh` and `git update-index --chmod=+x .ai-governance/evaluate.sh`, then commit when the user agrees |
+| No session hook fires on either client | `disableAllHooks` is on. In Claude Code, `"disableAllHooks": true` in a settings file switches all hooks off. In Copilot, only policy hooks survive it | `grep -rn disableAllHooks .claude/ ~/.claude/settings.json`; for Copilot, ask the user to check their own Copilot settings | Say that the session gate is off and that only the merge-time check still applies. Turning hooks back on is the user's decision |
+| Each call is evaluated twice on Claude Code | The `platform-guardrails` plugin and `.claude/settings.json` both wire the evaluator | `grep -n evaluate.sh .claude/settings.json` with the plugin enabled | Keep one wiring: show the settings entries and ask before removing them |

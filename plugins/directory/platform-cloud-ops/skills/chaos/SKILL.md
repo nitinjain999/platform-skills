@@ -6,7 +6,9 @@ argument-hint: "[install|experiment|schedule|gameday|debug|report] [description 
 
 Design, run, and debug Chaos Engineering experiments on Kubernetes.
 
-When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
 ---
 
@@ -39,13 +41,9 @@ Then proceed into the relevant mode below.
 
 ---
 
-## Where the scripts come from
+## Where the example files come from
 
-Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
-
-- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
-- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
-- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode: install
 
@@ -74,9 +72,10 @@ Steps:
    helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
      --namespace chaos-mesh \
      --create-namespace \
-     --version 2.7.0 \
+     --version 2.8.9 \
      -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
    ```
+   From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 4. Verify:
    ```bash
@@ -149,17 +148,16 @@ Steps:
      type: NetworkChaos
      historyLimit: 5
      concurrencyPolicy: Forbid
-     networkChaosTemplate:
-       spec:
-         action: loss
-         mode: all
-         selector:
-           namespaces: [my-namespace]
-           labelSelectors:
-             app: my-service
-         loss:
-           loss: "20"
-         duration: 60s
+     networkChaos:
+       action: loss
+       mode: all
+       selector:
+         namespaces: [my-namespace]
+         labelSelectors:
+           app: my-service
+       loss:
+         loss: "20"
+       duration: 60s
    ```
 
 3. Recommend staging only — never schedule experiments in production without a change window
@@ -188,12 +186,38 @@ Steps:
 5. **Record the verdict:**
    - PASS: steady-state probe held throughout, service recovered within SLO
    - FAIL: probe failed, alert did not fire within expected window, or recovery exceeded SLO
-   - If the fault causes real user impact, stop the experiment and run it as an incident with `/platform-cloud-ops:incident-response start`
+   - If the fault causes real user impact, stop the experiment (see Stopping a running experiment below) and run it as an incident with `/platform-cloud-ops:incident-response start`
 
 6. **Output DORA impact summary:**
    - Change failure rate delta: did this fault class cause failures in past deploys?
    - MTTR observed: time from fault injection to steady-state restoration
    - Recommendation: improve circuit breaker / HPA config / replica count / PDB
+
+## Stopping a running experiment
+
+Every experiment ends by itself when its duration expires. To end one early, show the command and let the person running the experiment run it, or run it after a yes. Each command changes the cluster.
+
+```bash
+# Litmus: .spec.engineState takes active or stop. Patching it with stop aborts ongoing experiments
+kubectl patch chaosengine pod-delete-engine -n my-namespace \
+  --type merge -p '{"spec":{"engineState":"stop"}}'
+
+# Chaos Mesh, pause: Chaos Mesh starts recovering the injected fault.
+# Time spent paused still counts toward the experiment's duration
+kubectl annotate networkchaos network-loss-20pct -n my-namespace \
+  experiment.chaos-mesh.org/pause=true
+
+# Chaos Mesh, resume: remove the pause annotation
+kubectl annotate networkchaos network-loss-20pct -n my-namespace \
+  experiment.chaos-mesh.org/pause-
+
+# Chaos Mesh, end: deleting the experiment recovers the injected fault immediately
+kubectl delete networkchaos network-loss-20pct -n my-namespace
+```
+
+Then confirm the fault is gone: the steady-state probe passes again, and `kubectl get pods -n my-namespace` shows the target pods Running. If a Chaos Mesh delete is blocked because a fault cannot be restored, follow the forced clean-up method that [Run a Chaos Experiment](https://chaos-mesh.org/docs/run-a-chaos-experiment/) points to.
+
+Sources: Litmus [engine state](https://litmuschaos.github.io/litmus/experiments/concepts/chaos-resources/chaos-engine/engine-state/), Chaos Mesh 2.8 [Run a Chaos Experiment](https://chaos-mesh.org/docs/run-a-chaos-experiment/).
 
 ## Mode: debug
 
@@ -252,6 +276,19 @@ Steps:
    - Recovery time → MTTR observation
    - Feed into DORA `benchmark` mode: `/platform-cloud-ops:dora benchmark`
 
+## Corner cases
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| After the Litmus install there is no `chaosengine` resource | Chart `litmus` 3.9.0 renders ChaosCenter only, with no CRD. The CRDs and the operator are in the `litmus-core` chart | `kubectl get crd chaosengines.litmuschaos.io` | Install `litmuschaos/litmus-core` at a pinned version, after a yes |
+| The engine cannot find `pod-delete` | ChaosExperiment is namespaced, and the experiment definitions ship in the `kubernetes-chaos` chart | `kubectl get chaosexperiments -n my-namespace` | Install `litmuschaos/kubernetes-chaos` in the engine's namespace, after a yes |
+| Chaos Mesh injects nothing on K3s or CRI-O | The chart defaults to `chaosDaemon.runtime: docker` and `/var/run/docker.sock`; the example values file sets containerd | `helm get values chaos-mesh -n chaos-mesh` | K3s: `containerd`, `/run/k3s/containerd/containerd.sock`. CRI-O: `crio`, `/var/run/crio/crio.sock` |
+| No fault although the selector matches | With `controllerManager.enableFilterNamespace=true`, namespaces without the annotation are protected | `kubectl get ns my-namespace -o jsonpath='{.metadata.annotations}'` | `kubectl annotate ns my-namespace chaos-mesh.org/inject=enabled`, after a yes |
+| A Schedule fires at the wrong hour | Cron is evaluated in the controller's time zone, and the chart's `timezone` defaults to `UTC` | `helm get values chaos-mesh -n chaos-mesh --all` | Write the cron in UTC, or set `timezone` |
+| An experiment is paused but the next scheduled run starts | The Schedule has its own pause annotation | `kubectl get schedule -n my-namespace` | `kubectl annotate -n my-namespace schedule network-loss-weekly experiment.chaos-mesh.org/pause=true`, after a yes |
+
+Sources: `helm template` of the `litmus` 3.9.0, `litmus-core` and `kubernetes-chaos` charts; Chaos Mesh 2.8.9 chart values and [docs](https://chaos-mesh.org/docs/production-installation-using-helm/).
+
 ---
 
-After completing this task, log errors and learnings via `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed).
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed), and run it only after the user says yes.

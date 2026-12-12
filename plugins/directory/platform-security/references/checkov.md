@@ -194,7 +194,7 @@ In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and
     repositories: terraform-modules,infra-modules
     permission-contents: read
 
-- uses: bridgecrewio/checkov-action@99bb2caf247dfd9f03cf984373bc6043d4e32ebf # v12.1347.0
+- uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
   with:
     directory: terraform/aws
     framework: terraform
