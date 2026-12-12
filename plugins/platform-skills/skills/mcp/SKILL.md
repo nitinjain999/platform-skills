@@ -1,6 +1,6 @@
 ---
 name: mcp
-description: MCP server and client development — scaffold, implement tools/resources/prompts, validate schemas, debug protocol compliance, and deploy with auth and rate limiting.
+description: "Build, review and debug MCP (Model Context Protocol) servers and clients. Use when scaffolding an MCP server, a tool is missing in the host, JSON-RPC or schema errors appear, or you want pinned AWS MCP server entries. Not for switching AWS profiles: use aws-profile for that."
 argument-hint: "[create|review|debug] [typescript|python] [description]"
 title: "MCP Command"
 sidebar_label: "mcp"
@@ -9,12 +9,14 @@ custom_edit_url: null
 
 Build, review, or debug an MCP (Model Context Protocol) server or client.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
 ## Mode: create
 
 Scaffold a production-ready MCP server.
 
 Steps:
-1. Ask for: language (TypeScript or Python), transport (stdio / HTTP+SSE), list of tools and resources needed
+1. Ask for: language (TypeScript or Python), transport (stdio / Streamable HTTP), list of tools and resources needed
 2. Generate project scaffold with correct SDK setup
 3. Implement tool handlers with Zod (TypeScript) or Pydantic (Python) schema validation
 4. Add resource providers and prompt templates as needed
@@ -24,10 +26,11 @@ Steps:
 8. Provide MCP Inspector test commands and expected responses
 9. Add deployment checklist (env vars, secrets, logging)
 
-**Validation:**
+**Validation** (a step for the user's own terminal: print the command, do not run it; usage is in the [MCP Inspector documentation](https://modelcontextprotocol.io/docs/tools/inspector)):
 ```bash
 # Smoke-test the MCP server before connecting a host
-npx @modelcontextprotocol/inspector <your-server-command>
+# The version is pinned: an unpinned npx runs whatever was published last
+npx @modelcontextprotocol/inspector@2.19.0 <your-server-command>
 # This opens an interactive inspector — verify: tools list, resources list, no startup errors
 # If the server is not discovered by the host, run /platform-skills:mcp debug
 ```
@@ -60,11 +63,14 @@ Classify the failure:
 - **Handler** — unhandled exception, timeout, wrong return shape
 - **Integration** — tool not appearing in host, capabilities mismatch
 
-Evidence to collect:
+Evidence to collect. MCP Inspector verifies protocol compliance; it is a step for the user's own terminal (print the command, do not run it; usage is in the [MCP Inspector documentation](https://modelcontextprotocol.io/docs/tools/inspector)):
 ```bash
-# Run MCP Inspector to verify protocol compliance
-npx @modelcontextprotocol/inspector node dist/index.js
+# Pinned: an unpinned npx runs whatever was published last
+npx @modelcontextprotocol/inspector@2.19.0 node dist/index.js
+```
 
+Then:
+```bash
 # Smoke-test via stdio
 echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | node dist/index.js
 
@@ -132,29 +138,20 @@ Enter 1, 2, or 3:
 
 **Question 3 — AWS profile** (skip if `--profile` provided):
 
-Read `~/.aws/config`, list available profiles with type and environment tag (from `~/.aws-profile-tags.yaml` if present):
+Ask for the profile name. Don't open `~/.aws/config` or any other AWS file to list profiles: if the user doesn't know the name, `aws configure list-profiles` in their own terminal prints the names. If `~/.aws-profile-tags.yaml` exists (environment labels only, no credentials), show the chosen profile's tag.
 ```
 Which AWS profile should MCP servers use?
-
-Available profiles (from ~/.aws/config):
-  prod-platform-eu   SSO          [prod]     123456789
-  staging-assume     assumed-role [staging]  456789123
-  dev-sandbox        SSO          [dev]      987654321
+(`aws configure list-profiles` in your terminal lists the names)
 
 Enter profile name (or press enter for no profile — uses ambient credentials):
 ```
 
-If `~/.aws/config` is not readable or has no profiles, show: `Could not read ~/.aws/config. Enter profile name manually (or press enter to skip):`
-
 **Question 4 — Region** (skip if `--region` provided):
 
-Detect the profile's `region` field from `~/.aws/config` and offer it as the default:
+Ask for the region; don't read it from `~/.aws/config`:
 ```
-AWS region? [detected from profile 'prod-platform-eu': eu-west-1]
-Press enter to accept or type a different region:
+AWS region? (e.g. eu-west-1):
 ```
-
-If no region is detected in the profile: `AWS region? (e.g. us-east-1):`
 
 **Question 5 — Scope** (VS Code only; skip if `--scope` provided):
 ```
@@ -232,14 +229,14 @@ Is that the task you need? [y to continue with MCP / n to use CLI]
 
 ### Step 3: credential_process Check
 
-Before generating the config, check whether the target profile in `~/.aws/config` has `credential_process` configured:
+Before generating the config, ask whether the target profile already has `credential_process` configured (don't open `~/.aws/config` to check):
 
-- **Has credential_process** → generate config with `AWS_PROFILE` env var (credential_process handles refresh)
-- **No credential_process** → warn and emit both the MCP config AND the recommended `~/.aws/config` stanza:
+- **Yes** → generate config with `AWS_PROFILE` env var (credential_process handles refresh)
+- **No, or not sure** → warn and emit both the MCP config AND the recommended `~/.aws/config` stanza:
 
 ```
-⚠ Profile 'prod-platform-eu' does not have credential_process configured.
-  MCP servers using this profile will fail silently when the SSO token expires (TTL: ~8h).
+⚠ Without credential_process, MCP servers using profile 'prod-platform-eu'
+  will fail silently when the SSO token expires (TTL: ~8h).
 
   Add this to ~/.aws/config for automatic credential refresh:
 
@@ -252,7 +249,7 @@ Before generating the config, check whether the target profile in `~/.aws/config
 
 ### Step 4: Config Generation
 
-Emit ready-to-paste JSON for the target host(s). Always version-pin. Always set both `AWS_PROFILE` and `AWS_REGION`. Always include an `_account` comment.
+Emit ready-to-paste JSON for the target host(s). Always version-pin. Always set both `AWS_PROFILE` and `AWS_REGION`. Always include an `_account` comment, filled from what the user told you (account, environment, permission set).
 
 **VS Code (`.vscode/mcp.json`):**
 ```json
@@ -280,17 +277,19 @@ Emit ready-to-paste JSON for the target host(s). Always version-pin. Always set 
 }
 ```
 
-**Claude Code (`~/.claude/settings.json` → `mcpServers`):**
+**Claude Code (`.mcp.json` in the repository root, project scope):** print this JSON for the user to place, review and commit; Claude Code asks them to approve a project-scoped server before using it. Do not edit user-level files: Claude Code keeps local- and user-scoped servers in `~/.claude.json`, and adding one there is the user's own `claude mcp add --scope user` step in their terminal.
 ```json
 {
-  "eks-prod-eu": {
-    "command": "uvx",
-    "args": ["awslabs.eks-mcp-server==VERSION", "--region", "eu-west-1"],
-    "env": {
-      "AWS_PROFILE": "prod-platform-eu",
-      "AWS_REGION": "eu-west-1"
-    },
-    "_account": "Account: 123456789 | Env: prod | Permission: PowerUser"
+  "mcpServers": {
+    "eks-prod-eu": {
+      "command": "uvx",
+      "args": ["awslabs.eks-mcp-server==VERSION", "--region", "eu-west-1"],
+      "env": {
+        "AWS_PROFILE": "prod-platform-eu",
+        "AWS_REGION": "eu-west-1"
+      },
+      "_account": "Account: 123456789 | Env: prod | Permission: PowerUser"
+    }
   }
 }
 ```

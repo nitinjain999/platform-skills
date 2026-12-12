@@ -115,7 +115,8 @@ jobs:
             "agents/openai.yaml"
             ".cursorrules"
             ".cursor/rules/platform-skills.mdc"
-            "PROMPTS.md"
+            "COMMANDS.md"
+            "INSTALLATION.md"
             "README.md"
             "LICENSE"
             "CHANGELOG.md"
@@ -155,6 +156,12 @@ jobs:
         # would publish the previous release's content under this version.
         run: bash tests/plugin-folder.sh --strict
 
+      - name: Check the directory plugins are a fresh build
+        # The plugin directory lists the plugins under plugins/directory/, which
+        # scripts/build-directory-plugins.sh generates. Same reason as above, and
+        # the gate also applies the directory's content rules.
+        run: bash tests/directory-plugins.sh --strict
+
   quality-checks:
     name: Quality Checks
     runs-on: ubuntu-latest
@@ -172,19 +179,25 @@ jobs:
           echo "📄 Found ${MD_FILES} markdown files"
 
           # Basic markdown validation
-          for file in $(find . -type f -name "*.md" ! -path "./.git/*"); do
+          while IFS= read -r -d '' file; do
             if [ ! -s "$file" ]; then
               echo "⚠️  Empty file: $file"
             fi
-          done
+          done < <(find . -type f -name "*.md" ! -path "./.git/*" -print0)
 
           echo "✅ Markdown files checked"
 
       - name: Validate YAML files
+        env:
+          # renovate: datasource=github-release-attachments depName=mikefarah/yq
+          YQ_VERSION: v4.54.3
+          YQ_SHA256: 129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973
         run: |
-          # Install yq for YAML validation
-          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
-          sudo chmod +x /usr/local/bin/yq
+          # Install yq for YAML validation: pinned release, checksum verified
+          curl -fsSL -o /tmp/yq \
+            "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+          echo "${YQ_SHA256}  /tmp/yq" | sha256sum -c -
+          sudo install -m 0755 /tmp/yq /usr/local/bin/yq
 
           # Validate all YAML files
           YAML_FILES=$(find . -type f \( -name "*.yml" -o -name "*.yaml" \) \
@@ -223,7 +236,7 @@ jobs:
       - name: Check for broken internal links
         run: |
           # Simple check for broken markdown links to local files
-          for file in $(find . -type f -name "*.md" ! -path "./.git/*"); do
+          while IFS= read -r -d '' file; do
             # Extract relative links
             LINKS=$(grep -oP '\[.*?\]\(\K[^)#]+(?=[#)]?[)]?)' "$file" | grep -v "^http" | grep -v "^#" || true)
 
@@ -240,7 +253,7 @@ jobs:
                 fi
               done <<< "$LINKS"
             fi
-          done
+          done < <(find . -type f -name "*.md" ! -path "./.git/*" -print0)
 
           echo "✅ Internal links checked"
 
@@ -301,33 +314,20 @@ jobs:
           echo "" >> release-notes.md
           echo "**Full Changelog**: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md" >> release-notes.md
           echo "" >> release-notes.md
-          echo "**Installation from local clone:**" >> release-notes.md
+          echo "**Claude Code:**" >> release-notes.md
+          echo "\`\`\`bash" >> release-notes.md
+          echo "claude plugin marketplace add ${{ github.repository }}" >> release-notes.md
+          echo "claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}" >> release-notes.md
+          echo "\`\`\`" >> release-notes.md
+          echo "" >> release-notes.md
+          echo "**GitHub Copilot (from a clone):**" >> release-notes.md
           echo "\`\`\`bash" >> release-notes.md
           echo "git clone https://github.com/${{ github.repository }}.git" >> release-notes.md
-          echo "cd platform-skills" >> release-notes.md
-          echo "./install.sh --all --target ../your-project" >> release-notes.md
+          echo "cd platform-skills && git checkout v${{ needs.validate.outputs.version }}" >> release-notes.md
+          echo "./install.sh --skills --copilot --target /path/to/your-project" >> release-notes.md
           echo "\`\`\`" >> release-notes.md
           echo "" >> release-notes.md
-          echo "**Marketplace install:**" >> release-notes.md
-          echo "\`\`\`bash" >> release-notes.md
-          echo "claude plugin marketplace add https://github.com/${{ github.repository }}" >> release-notes.md
-          echo "claude plugin install ${{ env.SKILL_NAME }}" >> release-notes.md
-          echo "\`\`\`" >> release-notes.md
-          echo "" >> release-notes.md
-          echo "**Codex skill install:**" >> release-notes.md
-          echo "\`\`\`bash" >> release-notes.md
-          echo "mkdir -p \"\${CODEX_HOME:-\$HOME/.codex}/skills\"" >> release-notes.md
-          echo "git clone https://github.com/${{ github.repository }}.git \"\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills\"" >> release-notes.md
-          echo "cd \"\${CODEX_HOME:-\$HOME/.codex}/skills/platform-skills\" && git checkout v${{ needs.validate.outputs.version }}" >> release-notes.md
-          echo "\`\`\`" >> release-notes.md
-          echo "" >> release-notes.md
-          echo "**Cursor rules install:**" >> release-notes.md
-          echo "\`\`\`bash" >> release-notes.md
-          echo "git clone https://github.com/${{ github.repository }}.git" >> release-notes.md
-          echo "cp platform-skills/.cursorrules your-project/.cursorrules" >> release-notes.md
-          echo "mkdir -p your-project/.cursor/rules" >> release-notes.md
-          echo "cp platform-skills/.cursor/rules/*.mdc your-project/.cursor/rules/" >> release-notes.md
-          echo "\`\`\`" >> release-notes.md
+          echo "Cursor, Codex, updates and uninstall: [INSTALLATION.md](https://github.com/${{ github.repository }}/blob/v${{ needs.validate.outputs.version }}/INSTALLATION.md)." >> release-notes.md
 
       - name: Create GitHub Release (idempotent)
         env:
@@ -354,17 +354,17 @@ jobs:
 
           ### 📦 Installation
 
-          **From local clone:**
+          **GitHub Copilot, from a clone:**
           \`\`\`bash
           git clone https://github.com/${{ github.repository }}.git
-          cd platform-skills
-          claude plugin install .
+          cd platform-skills && git checkout v${{ needs.validate.outputs.version }}
+          ./install.sh --skills --copilot --target /path/to/your-project
           \`\`\`
 
           **From marketplace:**
           \`\`\`bash
-          claude plugin marketplace add https://github.com/${{ github.repository }}
-          claude plugin install ${{ env.SKILL_NAME }}
+          claude plugin marketplace add ${{ github.repository }}
+          claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}
           \`\`\`
 
           **For Codex:**
@@ -421,8 +421,8 @@ jobs:
           echo ""
           echo "To publish to Claude Code marketplace:"
           echo "1. Ensure you have the claude CLI installed"
-          echo "2. Run: claude plugin marketplace add https://github.com/${{ github.repository }}"
-          echo "3. Or submit via: https://claude.ai/marketplace/publishers"
+          echo "2. Run: claude plugin marketplace add ${{ github.repository }}"
+          echo "3. Directory listing: submit each folder under plugins/directory/ at https://claude.ai/directory/manage (run Validate first)"
           echo ""
           echo "The marketplace will validate:"
           echo "  ✅ Repository is public"
@@ -455,24 +455,24 @@ jobs:
 
           Since automated marketplace publication is not yet configured, follow these steps:
 
-          1. **Install from local clone:**
+          1. **GitHub Copilot, from a clone:**
              \`\`\`bash
              git clone https://github.com/${{ github.repository }}
              cd platform-skills
              git checkout v${{ needs.validate.outputs.version }}
-             claude plugin install .
+             ./install.sh --skills --copilot --target /path/to/your-project
              \`\`\`
 
           2. **Install from marketplace:**
              \`\`\`bash
-             claude plugin marketplace add https://github.com/${{ github.repository }}
-             claude plugin install ${{ env.SKILL_NAME }}
+             claude plugin marketplace add ${{ github.repository }}
+             claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}
              \`\`\`
 
-          3. **Or submit via web:**
-             - Visit: https://claude.ai/marketplace/publishers
-             - Submit repository: https://github.com/${{ github.repository }}
-             - Version will be detected from tag: v${{ needs.validate.outputs.version }}
+          3. **Claude plugin directory:**
+             - Visit: https://claude.ai/directory/manage
+             - Submit each folder under plugins/directory/ as its own plugin, at tag v${{ needs.validate.outputs.version }}
+             - Run the portal's Validate step before submitting
 
           4. **Codex skill install:**
              \`\`\`bash
@@ -529,8 +529,8 @@ jobs:
           Once marketplace publication is complete, users can install:
 
           \`\`\`bash
-          claude plugin marketplace add https://github.com/${{ github.repository }}
-          claude plugin install ${{ env.SKILL_NAME }}
+          claude plugin marketplace add ${{ github.repository }}
+          claude plugin install ${{ env.SKILL_NAME }}@${{ env.SKILL_NAME }}
           \`\`\`
 
           Codex users can install the released skill with:

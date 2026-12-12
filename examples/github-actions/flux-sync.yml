@@ -33,7 +33,7 @@ jobs:
         uses: fluxcd/flux2/action@3fa784edd773d56630bb9f62645e08f70c2cff0a  # v2.10.0
         with:
           # renovate: datasource=github-releases depName=fluxcd/flux2 extractVersion=^v(?<version>.*)$
-          version: '2.10.0'
+          version: '2.10.2'
 
       - name: Validate Flux manifests
         run: |
@@ -111,7 +111,7 @@ jobs:
 
       - name: Run Conftest policy checks
         run: |
-          docker run --rm -v $(pwd):/project openpolicyagent/conftest test \
+          docker run --rm -v "$(pwd):/project" openpolicyagent/conftest test \
             --policy policy/ \
             infrastructure/production \
             apps/production || true
@@ -171,8 +171,8 @@ jobs:
           diff -u base-apps-prod.yaml pr-apps-prod.yaml > diffs/apps-prod.diff || true
 
           # Count changes
-          echo "INFRA_CHANGES=$(wc -l < diffs/infra-prod.diff)" >> $GITHUB_ENV
-          echo "APPS_CHANGES=$(wc -l < diffs/apps-prod.diff)" >> $GITHUB_ENV
+          echo "INFRA_CHANGES=$(wc -l < diffs/infra-prod.diff)" >> "$GITHUB_ENV"
+          echo "APPS_CHANGES=$(wc -l < diffs/apps-prod.diff)" >> "$GITHUB_ENV"
 
       - name: Comment PR with diff
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0

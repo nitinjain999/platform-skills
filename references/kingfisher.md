@@ -41,50 +41,37 @@ Kingfisher owns **finding, validating, mapping, and killing leaked credentials**
 
 ## Bootstrap
 
-### macOS / Homebrew
+Install Kingfisher by following its official installation guide, https://github.com/mongodb/kingfisher/blob/main/docs/INSTALLATION.md, then confirm the version:
 
 ```bash
-brew install kingfisher
+kingfisher --version
 ```
 
-### mise
+The guide covers Homebrew, mise, PyPI, Linux packages, Cargo, release binaries, source builds and the container image. Choose with these in mind:
 
-```bash
-mise use --global github:mongodb/kingfisher
-# pin a version
-mise use --global github:mongodb/kingfisher@2.13.0
-```
-
-### Linux and Windows
-
-Homebrew (on Linux too) and mise above, and uv and Docker below, all work here; mise and Docker pin a version. The project also publishes Linux, macOS and Windows binaries (`kingfisher-windows-x64.zip`, for example) on its GitHub releases page. Prefer these to the install scripts in the repository's `scripts/` directory: fetched from `main`, the script that runs is whatever that branch holds.
-
-### PyPI / uv
-
-```bash
-uv tool install kingfisher-bin==2.13.0   # recommended
-pip install kingfisher-bin==2.13.0       # or plain pip
-```
-
-The package is `kingfisher-bin`; the command it installs is `kingfisher`. Pin the version, and install the package rather than running it through `uvx`, which downloads and runs it in one step.
+- **Pin a version** (the examples here use `2.13.0`). The scanner's rule catalogue and validators change between releases, so an unpinned install can change what a gate reports without any change on your side.
+- **Prefer a package or a release binary to the guide's install scripts.** Those scripts are fetched from `main`, so the one that runs is whatever that branch holds at the time.
+- **Verify a release binary before you extract or run it**, as the guide's "Verifying Release Artifacts" section shows.
+- **The PyPI package is `kingfisher-bin`**; the command it installs is `kingfisher`. Install it as a tool rather than running it through `uvx`, which downloads and runs it in one step.
 
 ### Docker
 
 ```bash
-docker run --rm ghcr.io/mongodb/kingfisher:2.13.0 --version
-
-docker run --rm -v "$(pwd)":/src ghcr.io/mongodb/kingfisher:2.13.0 scan /src
+# ghcr.io/mongodb/kingfisher:2.13.0, pinned by digest
+docker run --rm -v "$(pwd)":/src \
+  ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9 \
+  scan /src --redact
 ```
 
-**Pin the tag.** `:latest` moves under you — a scan that passed yesterday can behave differently today because the rule catalogue or validator set changed. Pin to a released version tag (`ghcr.io/mongodb/kingfisher:2.13.0`) for reproducible CI, the same reason zizmor's `unpinned-images` audit flags `:latest` container references.
-
-Also available: pre-built GitHub Releases, MegaLinter bundling, or `make linux` / `make darwin` / `./buildwin.bat` from source (source builds need outbound HTTPS to fetch the pinned Betterleaks rule snapshot at build time).
+**Pin the digest.** `:latest` moves under you — a scan that passed yesterday can behave differently today because the rule catalogue or validator set changed — and a version tag can be moved to different content too. The digest above is the one behind the released `2.13.0` tag; [CI integration](#ci-integration) uses the same one and shows how to read the digest of a newer release. It is the same reason zizmor's `unpinned-images` audit flags `:latest` container references.
 
 ---
 
 ## Basic scanning
 
 `kingfisher scan` auto-detects whether a path is a Git repo, a directory of many repos, or a plain folder — no extra flag needed.
+
+**Every scan `/platform-skills:kingfisher` runs itself carries `--redact`**, which replaces each finding's value with a one-way hash so a found secret is never printed into the conversation. The examples in this guide show only the flags under discussion; add `--redact` to any of them the command runs.
 
 ```bash
 # Local checkout, with live validation (the default)
@@ -197,18 +184,22 @@ No wildcards (`betterleaks.g*` does not work) — use a family prefix instead. `
 
 These act on a single known secret string — no scan, no surrounding file context required.
 
+**The user runs these, in their own terminal.** `/platform-skills:kingfisher` prints them with a `YOUR_...` placeholder and never asks for the value or runs one with it, so the secret stays out of the conversation and its transcript. The user puts the real value in place of the placeholder, or passes `-` in its place to have Kingfisher read it from stdin, which also keeps it out of shell history.
+
 ### `kingfisher validate`
 
 ```bash
-kingfisher validate --rule github-pat "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-echo "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" | kingfisher validate --rule github -
+kingfisher validate --rule github-pat "YOUR_GITHUB_TOKEN"
+
+# Read the secret from stdin: paste the value, press Enter, then Ctrl-D
+kingfisher validate --rule github-pat -
 
 kingfisher validate --rule mongodb-connection-string \
-  "mongodb+srv://user:password@cluster.mongodb.net/db"
+  "YOUR_MONGODB_CONNECTION_STRING"
 
 kingfisher validate --rule aws-access-token \
-  --var AWS_SECRET_ACCESS_KEY="secret_key" \
-  "AKIAEXAMPLE000000000"
+  --var AWS_SECRET_ACCESS_KEY="YOUR_AWS_SECRET_ACCESS_KEY" \
+  "YOUR_AWS_ACCESS_KEY_ID"
 ```
 
 Use `--arg VALUE` when you don't know a validator's exact template variable name (auto-assigned alphabetically); use `--var NAME=VALUE` when you do, or to override `--arg`. Exit code `0` if any matching rule validates the secret as live, `1` if all are invalid or an error occurred.
@@ -218,15 +209,15 @@ Use `--arg VALUE` when you don't know a validator's exact template variable name
 **Destructive — this kills a live credential.** Blast radius: anything currently authenticating with that credential loses access the moment revocation succeeds, including production workloads you may not know about. There is no dry-run and no undo; the only rollback is issuing a new credential through the provider and redeploying it.
 
 ```bash
-kingfisher revoke --rule github-pat "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+kingfisher revoke --rule github-pat "YOUR_GITHUB_TOKEN"
 
 # AWS: secret key positional, access-key ID via --var
 kingfisher revoke --rule aws-access-token \
-  --var AKID=AKIAIOSFODNN7EXAMPLE \
-  "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+  --var AKID=YOUR_AWS_ACCESS_KEY_ID \
+  "YOUR_AWS_SECRET_ACCESS_KEY"
 
 # Custom rule with its own revocation: block
-kingfisher revoke --rules-path ./custom-rules.yml --rule custom.provider.token "secret"
+kingfisher revoke --rules-path ./custom-rules.yml --rule custom.provider.token "YOUR_PROVIDER_TOKEN"
 ```
 
 Betterleaks does not currently ship revocation metadata; Kingfisher maintains a detection-free revocation-capability overlay joined to upstream rule IDs at build time. Exit code `0` on a successful revocation, `1` if all attempts failed or errored. Before running it: confirm with `kingfisher validate` that the credential is still live, confirm who owns it, and confirm rotation is ready to redeploy — revoking first and asking questions later is how an incident response action becomes an outage.
@@ -236,9 +227,9 @@ Betterleaks does not currently ship revocation metadata; Kingfisher maintains a 
 Route validation/revocation at a self-hosted instance instead of the public SaaS API:
 
 ```bash
-kingfisher validate --rule github \
+kingfisher validate --rule github-pat \
   --endpoint github=https://ghe.corp.example.com \
-  "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  "YOUR_GITHUB_TOKEN"
 ```
 
 Supported keys: `github`, `gitlab`, `gitea`, `jira`, `jira-cloud`, `confluence`, `artifactory`. `--endpoint-config FILE` loads a reusable YAML mapping of the same keys. For an internal/private-IP endpoint, pair with `--allow-internal-ips` (see [SSRF protection](#ssrf-protection) below).
@@ -360,15 +351,22 @@ Unknown fields are rejected (typo protection). `rules.enabled` only *replaces* t
 
 ### CI pattern
 
-```bash
-# .github/workflows/secrets.yml — run step
-kingfisher scan . \
-  --config ./kingfisher.yaml \
-  --alert-webhook "$SLACK_SECURITY_WEBHOOK"
+```yaml
+# .github/workflows/secrets.yml — scan step
+- name: Scan and alert
+  env:
+    # The webhook URL is a repository or organization Actions secret.
+    SLACK_SECURITY_WEBHOOK: ${{ secrets.SLACK_SECURITY_WEBHOOK }}
+  run: |
+    kingfisher scan . \
+      --config ./kingfisher.yaml \
+      --alert-webhook "$SLACK_SECURITY_WEBHOOK"
 # kingfisher.yaml intentionally has no webhooks baked in (see the config
 # init warning above) — this is how one gets added, from a CI secret, at
 # scan time, with nothing credential-bearing in the committed file
 ```
+
+For a one-off local run, the user passes the URL themselves, in their own terminal: `--alert-webhook "YOUR_SLACK_WEBHOOK_URL"`.
 
 Full worked example, including alert routing, in [CI integration](#ci-integration) below.
 
@@ -435,7 +433,9 @@ Two separate flags matter, and they're not interchangeable:
 - `--endpoint github=<url>` — the **validation** root, so PATs discovered in scanned source are checked against your GHE instance instead of `api.github.com`.
 
 ```bash
-KF_GITHUB_TOKEN="ghp_…" kingfisher scan github \
+# Run in your own shell, with your token in place of YOUR_GITHUB_TOKEN.
+# Kingfisher reads KF_GITHUB_TOKEN itself; /platform-skills:kingfisher never sets, reads or prints it.
+KF_GITHUB_TOKEN="YOUR_GITHUB_TOKEN" kingfisher scan github \
   --organization my-org \
   --api-url https://ghe.corp.example.com/api/v3/ \
   --endpoint github=https://ghe.corp.example.com
@@ -534,10 +534,13 @@ Use the `kingfisher` hook: it runs the binary you installed at a pinned version.
 
 ### Standalone hook (no `pre-commit` framework)
 
-Copy the bundled hook relative to the loaded Kingfisher skill. Set `skill_dir` to the absolute directory containing that skill's `SKILL.md`: `skills/kingfisher` in a repository clone, or `platform-skills-kingfisher` in a portable installation. Install the pinned scanner first (see Bootstrap).
+Copy the bundled hook relative to the loaded Kingfisher skill. Set `skill_dir` to the absolute directory containing that skill's `SKILL.md`: `skills/kingfisher` in a repository clone, the same path under the full plugin's root, or `platform-skills-kingfisher` in a portable installation. A plugin-directory edition ships no scripts, so `$skill_dir/scripts/pre-commit.sh` is missing there: set `PLATFORM_SKILLS_HOME` in the same command, as "Where the scripts come from" in the Kingfisher skill says, and the block copies `$PLATFORM_SKILLS_HOME/skills/kingfisher/scripts/pre-commit.sh` instead. Install the pinned scanner first (see Bootstrap).
 
 ```bash
 skill_dir='<absolute directory containing the loaded Kingfisher SKILL.md>'
+hook_src="$skill_dir/scripts/pre-commit.sh"
+# A plugin-directory edition ships no scripts: use the platform-skills clone.
+[ -f "$hook_src" ] || hook_src="${PLATFORM_SKILLS_HOME:-}/skills/kingfisher/scripts/pre-commit.sh"
 # A configured hooksPath may be shared across repositories or managed by Husky.
 # Use the framework integration above or below in that case.
 if git config --get core.hooksPath >/dev/null; then
@@ -545,8 +548,10 @@ if git config --get core.hooksPath >/dev/null; then
 elif hooks_dir="$(git rev-parse --git-path hooks 2>/dev/null)"; then
   if [ -e "$hooks_dir/pre-commit" ] || [ -L "$hooks_dir/pre-commit" ]; then
     echo 'Existing pre-commit hook: integrate Kingfisher without replacing it.' >&2
+  elif [ ! -f "$hook_src" ]; then
+    echo 'Bundled hook not found: set PLATFORM_SKILLS_HOME to your platform-skills clone.' >&2
   elif mkdir -p "$hooks_dir"; then
-    install -m 755 "$skill_dir/scripts/pre-commit.sh" "$hooks_dir/pre-commit"
+    install -m 755 "$hook_src" "$hooks_dir/pre-commit"
   fi
 else
   echo 'Run hook setup from a Git repository.' >&2
@@ -557,9 +562,9 @@ This installs only in the current repository and skips installation with a messa
 
 ### Husky (Node.js)
 
+Add Husky as an exact-pinned dev dependency and run its `init`, following Husky's get-started guide: https://typicode.github.io/husky/get-started.html. `init` creates `.husky/pre-commit` and adds a `prepare` script to `package.json`. Then append the scan to that hook:
+
 ```bash
-npm install --save-dev --save-exact husky@9.1.7
-./node_modules/.bin/husky init
 # Runs the kingfisher already on PATH (see Bootstrap) with the flags upstream's
 # own hooks use. Nothing is downloaded when the hook runs.
 echo 'kingfisher scan . --staged --quiet --redact --no-update-check' >> .husky/pre-commit
@@ -573,9 +578,9 @@ Upstream's `scripts/install-husky.sh` writes the same line when run with no opti
 
 ## CI integration
 
-**There is no official `mongodb/kingfisher-action`** (unlike, say, `zizmorcore/zizmor-action`). Install a pinned release binary, verify its checksum, and invoke it directly.
+**There is no official `mongodb/kingfisher-action`** (unlike, say, `zizmorcore/zizmor-action`). Run the scanner's container image, pinned by digest, and invoke it directly. Nothing is installed on the runner.
 
-### Option A — hard-fail gate, pinned release binary
+### Option A — hard-fail gate, digest-pinned container image
 
 ```yaml
 # .github/workflows/secrets.yml
@@ -602,23 +607,11 @@ jobs:
           fetch-depth: 0           # kingfisher needs history for --since-commit
           persist-credentials: false
 
-      - name: Install kingfisher
-        env:
-          KINGFISHER_VERSION: v2.13.0
-          # SHA-256 of kingfisher-linux-x64.tgz, as listed in the release's
-          # signed SLSA provenance (multiple.intoto.jsonl).
-          KINGFISHER_SHA256: 5209e9d260b93ae0cf467690c71e5f272469d9324cf2915a36c68405c2edf202
-        run: |
-          curl -fsSLo /tmp/kingfisher.tgz --retry 3 \
-            "https://github.com/mongodb/kingfisher/releases/download/${KINGFISHER_VERSION}/kingfisher-linux-x64.tgz"
-          echo "${KINGFISHER_SHA256}  /tmp/kingfisher.tgz" | sha256sum -c -
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf /tmp/kingfisher.tgz -C "$HOME/.local/bin" kingfisher
-          # $GITHUB_PATH makes the binary available to later steps.
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
       - name: Scan PR diff for secrets
         env:
+          # ghcr.io/mongodb/kingfisher:2.13.0, pinned by digest: a tag can be
+          # moved to different content, a digest cannot.
+          KINGFISHER_IMAGE: ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9
           # Named env vars, resolved in shell — `${{ a || b }}` does not
           # evaluate `||` between two context lookups, it silently picks
           # empty string whenever `a` is unset.
@@ -636,7 +629,7 @@ jobs:
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
             BASE_SHA="HEAD~1"
           fi
-          kingfisher scan . \
+          docker run --rm -v "$PWD":/src "$KINGFISHER_IMAGE" scan /src \
             --since-commit "$BASE_SHA" \
             --branch "HEAD" \
             --redact
@@ -650,14 +643,17 @@ jobs:
           esac
 ```
 
-Change `KINGFISHER_VERSION` and `KINGFISHER_SHA256` together, in one commit, so the gate never changes behaviour on an upstream release by itself. For a new release, `sha256sum` its `kingfisher-linux-x64.tgz` and compare the result with that file's digest in the release's `multiple.intoto.jsonl` before pinning it. Never pipe upstream's `install-kingfisher.sh` into `bash`: the job would run whatever that script and its downloads hold at the time.
+`docker run` returns the container's exit code, so `200` and `205` reach the `case` unchanged. To move to a new release, read the digest behind its tag (`docker buildx imagetools inspect ghcr.io/mongodb/kingfisher:<version>` prints it as `Digest:`) and change the digest and the version comment together, in one commit, so the gate never changes behaviour on an upstream release by itself. Never pipe upstream's `install-kingfisher.sh` into `bash`: the job would run whatever that script and its downloads hold at the time.
 
 ### Option B — SARIF upload, findings as code-scanning alerts
 
 ```yaml
       - name: Scan and emit SARIF
+        env:
+          KINGFISHER_IMAGE: ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9  # 2.13.0
         run: |
-          kingfisher scan . --format sarif --output kingfisher.sarif --redact || true
+          docker run --rm -v "$PWD":/src "$KINGFISHER_IMAGE" \
+            scan /src --format sarif --output /src/kingfisher.sarif --redact || true
           # kingfisher's exit code still reflects findings; `|| true` here because
           # this step's job is producing the SARIF, not gating — do the gating
           # in a separate step against the live exit code (Option A), not this one.
@@ -671,17 +667,9 @@ Change `KINGFISHER_VERSION` and `KINGFISHER_SHA256` together, in one commit, so 
 
 Needs `security-events: write` on the job. As with any SARIF-only step, a green job here does **not** mean no secrets were found — it means they were filed as Security-tab alerts instead of failing the build. Pair with Option A's gating step if the check itself must go red.
 
-### Option C — Docker, no runner-side install
+### Option C — the kingfisher binary on the runner
 
-```yaml
-      - name: Scan for secrets (Docker)
-        run: |
-          docker run --rm -v "$(pwd)":/src \
-            ghcr.io/mongodb/kingfisher:2.13.0 \
-            scan /src --since-commit "origin/main" --branch HEAD
-```
-
-Pin the tag (`2.13.0`, not `latest`) for the same reproducibility reason as any other container reference in CI.
+Where a job cannot run containers, put a pinned release binary on the runner instead: download it and verify it as the official guide's "Pre-built Releases" and "Verifying Release Artifacts" sections show (https://github.com/mongodb/kingfisher/blob/main/docs/INSTALLATION.md), then run Option A's step with `kingfisher scan .` in place of the `docker run` line. Pin the release version and its verification together, in one commit, for the same reason as the digest above.
 
 ### Rolling this out on a repo that has never run it
 
@@ -707,7 +695,7 @@ Commit that baseline, then gate future PRs against it — new secrets fail, the 
 | `revoke` without validating first | Kills a credential that may already be dead, or one still in active legitimate use | `validate` → confirm owner and rotation readiness → `revoke` |
 | Comparing local scan counts to CI and calling it a regression | Remote clone = history only; local checkout = filesystem + history, so local often double-counts | Use `--git-history=none` locally to reproduce remote-style counts |
 | Gating CI on exit code `200` from day one on an established repo | Every PR blocked by pre-existing fixtures and example keys | Baseline first, gate on `205` or start advisory |
-| `:latest` Docker tag in a CI gate | Behavior changes silently on upstream release | Pin a released version tag |
+| `:latest` Docker tag in a CI gate | Behavior changes silently on upstream release | Pin the digest behind a released version tag |
 | Assuming `kingfisher.yaml` is auto-loaded | Config silently ignored, scan runs on defaults | Always pass `--config FILE` explicitly |
 | Narrowing scan scope between baseline runs | `--manage-baseline` replaces a scanned repository's section with exactly what that run found — a narrower rule/path selection prunes entries that are still real | Use the same scope for baseline creation and later management |
 | Building new automation on `kingfisher.*` rule IDs | Works today via the compatibility alias, breaks when the fallback is removed | Use `betterleaks.*` / `veles.*` IDs; run `kingfisher rules list` |

@@ -1,6 +1,6 @@
 ---
 name: aws-profile
-description: Manage AWS profiles for MCP servers — discover SSO, Granted and role-chain profiles, check authentication with STS, switch configured profiles, and scan AWS Organization accounts. TTL is unknown unless the user shares an expiry timestamp without credentials.
+description: "Find, check and switch the AWS CLI profile your MCP servers use (SSO, Granted, role chains). Use when an AWS MCP server hits the wrong account or fails after SSO expiry, or you ask which profile is active or how to log in. Not for writing MCP server configs: use mcp for that."
 argument-hint: "[discover|status|switch <profile>|login <profile>|org-scan] [flags]"
 title: "AWS Profile Command"
 sidebar_label: "aws-profile"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Manage AWS profiles for MCP server configurations across VS Code (GitHub Copilot) and Claude Code.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 Reference: `references/aws-mcp-profiles.md`
 
@@ -81,7 +83,7 @@ The timestamp examples above assume the user supplied profile-specific expiry me
    - ⚠ Amber: 10–30 min
    - ✗ Red: <10 min or expired
 
-3. Read `~/.aws-profile-tags.yaml` for env tags. If the file does not exist, generate a starter file:
+3. Read `~/.aws-profile-tags.yaml` for env tags. If the file does not exist, show this starter content and ask before writing it to the home directory:
    ```yaml
    # ~/.aws-profile-tags.yaml — edit to correct heuristic guesses
    prod-platform-eu: prod    # detected: name contains 'prod'
@@ -126,13 +128,13 @@ Profile in MCP configs: prod-platform-eu
 
 MCP Servers:
   eks-prod-eu      ~/.vscode/mcp.json          AWS_PROFILE   TTL unknown
-  cloudwatch      ~/.claude/settings.json     AWS_PROFILE   TTL unknown
+  cloudwatch      .mcp.json                   AWS_PROFILE   TTL unknown
   eks-prod-us      .vscode/mcp.json            AWS_PROFILE   TTL unknown
 ```
 
 **Steps:**
 
-1. Extract only server names and the AWS profile/region fields from `~/.vscode/mcp.json`, `~/.claude/settings.json`, and `.vscode/mcp.json` (if present in cwd), using local parsing.
+1. Extract only server names and the AWS profile/region fields from `~/.vscode/mcp.json`, `.vscode/mcp.json` and, for Claude Code, `.mcp.json` in the project root (each if present), using local parsing. Do not open `~/.claude.json`, where Claude Code keeps local- and user-scoped servers: `claude mcp list` in the user's own terminal shows those.
 2. For each unique profile, run `aws sts get-caller-identity --profile <profile>` to check authentication; report errors without treating every failure as an expired token. Report TTL from shared metadata or `unknown`.
 3. Identify SSO or role-chain settings with the allowed metadata lookups. `AWS_PROFILE` alone does not establish whether a particular server's SDK refreshes credentials; report that as unverified unless checked.
 4. If `--watch`: re-run every 60 seconds. Apply TTL warnings only to known timestamps. Report authentication failures separately.
@@ -172,17 +174,17 @@ aws-profile switch --env prod --confirm
    Halt without `--confirm`.
 
 3. Determine target files by `--scope`:
-   - `global` (default): `~/.vscode/mcp.json` + `~/.claude/settings.json`
-   - `workspace`: `.vscode/mcp.json` in current directory only
+   - `global` (default): `~/.vscode/mcp.json`. Claude Code keeps user-scoped servers in `~/.claude.json`: do not edit that file; changing one is the user's own `claude mcp remove` and `claude mcp add --scope user` step in their terminal
+   - `workspace`: `.vscode/mcp.json` and, for Claude Code, `.mcp.json` in the project root; the current project only
    - `--server <name>`: patch only that named entry, searching all scope files regardless of `--scope` (overrides scope)
 
-4. For each matched server entry, update `env.AWS_PROFILE` to the new profile. If `--region` provided, also update `env.AWS_REGION` and any `--region` arg in the `args` array.
+4. List the files and server entries that will change and ask the user to confirm before writing. Then, for each matched server entry, update `env.AWS_PROFILE` to the new profile. If `--region` provided, also update `env.AWS_REGION` and any `--region` arg in the `args` array.
 
 5. Show a diff of what was patched:
    ```
    Patched 3 server entries:
      eks-prod-eu     ~/.vscode/mcp.json          AWS_PROFILE: old-profile → prod-platform-eu
-     cloudwatch      ~/.claude/settings.json     AWS_PROFILE: old-profile → prod-platform-eu
+     cloudwatch      .mcp.json                   AWS_PROFILE: old-profile → prod-platform-eu
      eks-staging     .vscode/mcp.json            AWS_PROFILE: old-profile → prod-platform-eu
    ```
 

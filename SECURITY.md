@@ -2,12 +2,18 @@
 
 ## Supported Versions
 
-Platform Skills is a Claude Code skill plugin — it ships documentation and example configurations, not executable production code. Security guidance within the skill is kept current for the latest release.
+Platform Skills is a handbook that coding agents read, installed as a Claude Code plugin or as Agent Skills for GitHub Copilot, Cursor and Codex. Most of it is Markdown, and it also ships code that runs:
+
+- Example configurations and scripts under `examples/`. You copy and run them, and some skills run them for you.
+- `install.sh` and `scripts/render-skills.sh`, which write the skills into your project.
+- `platform-guardrails`, an optional Claude Code plugin. Its hook scripts run in your sessions once you enable it.
+
+Security fixes go into the latest 2.x release. 1.x is no longer supported.
 
 | Version | Supported |
 |---------|-----------|
-| Latest (v1.x) | ✅ |
-| Older releases | ❌ |
+| Latest 2.x | ✅ |
+| 1.x and older | ❌ |
 
 ## Reporting a Vulnerability
 
@@ -28,6 +34,7 @@ You will receive a response within **7 days**. If the issue is confirmed, a fix 
 Security reports are relevant for:
 - Example configurations that produce insecure infrastructure (overly permissive IAM, exposed secrets, missing encryption)
 - Shell script examples with command injection or unsafe variable expansion
+- The hook scripts in the `platform-guardrails` plugin, `install.sh` and the scripts under `scripts/`
 - GitHub Actions workflow examples with missing permission scoping or unpinned actions
 - Reference guides that give actively harmful security advice
 

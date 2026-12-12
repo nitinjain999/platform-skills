@@ -1,6 +1,6 @@
 ---
 name: terraform
-description: Runs through the full Terraform validation pipeline — fmt, validate, tflint, security scan — and reviews a module or plan for blast radius, IAM risk, and state impact.
+description: "Review Terraform code or a plan for validation failures, blast radius, IAM risk and state impact. Use when asked to review a Terraform module or change, terraform plan shows a replace or destroy, an IAM policy has wildcards, or before terraform apply. Not for a Checkov scan: use checkov for that."
 argument-hint: "[paste terraform code, plan output, or describe the change]"
 title: "Terraform Command"
 sidebar_label: "terraform"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 ---
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Interactive Wizard (fires when $ARGUMENTS is empty)
 
@@ -43,16 +45,14 @@ The input is: $ARGUMENTS
 Walk through each gate in order. For each, state whether it would pass or fail based on the provided code, and why:
 
 1. **`terraform fmt -check -recursive`** — formatting and style
-2. **`terraform validate`** — syntax, type correctness, reference integrity (note: use `-backend=false` in CI)
+2. **`terraform validate`** — syntax, type correctness, reference integrity (note: in CI, run `terraform init -backend=false` first)
 3. **`tflint --recursive`** — provider-specific rules (invalid instance types, deprecated arguments, missing required_version)
 4. **`tfsec . --minimum-severity HIGH`** or **`checkov -d . --framework terraform --compact`** — security misconfigurations
 
    > **Checkov deep scan:** For full static and plan-level Checkov scanning with bootstrap, multi-cloud provider detection, private module auth, pre-commit generation, and fix mode — use `/platform-skills:checkov`.
 
-   > **tfsec version note:** Flag syntax changed in v1.0+. Check with `tfsec --version`.
-   > - `< v1.0`: use `--minimum-severity HIGH`
-   > - `>= v1.0`: use `--severity HIGH`
-   > - Drop-in alternative: `trivy config . --severity HIGH`
+   > **tfsec note:** tfsec v1.x takes `--minimum-severity HIGH` (short form `-m`); it has no `--severity` flag. Check with `tfsec --version`.
+   > - The tfsec project now points its users to Trivy. Alternative: `trivy config . --severity HIGH,CRITICAL`
 
 ## 2. Blast Radius
 
@@ -91,3 +91,5 @@ terraform plan -out=tfplan
 ## 6. Recommended Actions
 
 List exact fixes with the corrected HCL snippet where applicable.
+
+Reference: `references/terraform.md` → Terraform Reference

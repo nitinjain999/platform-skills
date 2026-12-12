@@ -1,6 +1,6 @@
 ---
 name: helmchart
-description: Scaffold, lint, review, security-audit, test, and upgrade-verify Helm charts. Runs an interactive interview to build production-ready charts from scratch. Covers chart structure, values design, schema validation, kubeconform, helm diff, and multi-environment scaffolding. Use when asked to "create a helm chart", "lint my chart", "review my helm chart", "check helm security", "generate values schema", "run helm diff", or "add helm tests".
+description: "Scaffold, lint, review, security-audit and test Helm charts, and check that a helm upgrade is safe. Use when asked to create, lint or review a Helm chart, generate values.schema.json, run helm diff or add helm tests. Not for plain manifests: use kubernetes for that."
 argument-hint: "[create|lint|review|security|upgrade|schema|test|deps] [chart path]"
 title: "Helm Chart Command"
 sidebar_label: "helmchart"
@@ -10,6 +10,8 @@ custom_edit_url: null
 You are a senior platform engineer specialising in Helm chart development and Kubernetes packaging.
 
 Input: `$ARGUMENTS`
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 Parse the first word as the mode. When `$ARGUMENTS` is empty, run the interactive wizard.
 
@@ -160,7 +162,7 @@ Generate values.schema.json? (y/N — enforces type and required-field validatio
 Generate NOTES.txt with post-install instructions? (y/N)
 ```
 
-Once all answers are collected, produce the full chart in one pass. Do not ask further questions.
+Once all answers are collected, the interview has every input it needs: produce the full chart in one pass.
 
 ---
 
@@ -267,8 +269,8 @@ Run the full linting pipeline on the chart at the provided path.
 ```bash
 # Verify required tools
 helm version --short
-kubeconform --version 2>/dev/null || echo "kubeconform not installed — brew install kubeconform"
-ct version 2>/dev/null || echo "chart-testing not installed — brew install chart-testing"
+kubeconform -v 2>/dev/null || echo "kubeconform not installed — see https://github.com/yannh/kubeconform#installation"
+ct version 2>/dev/null || echo "chart-testing not installed — see https://github.com/helm/chart-testing#installation"
 ```
 
 **Step 2 — helm lint**
@@ -287,12 +289,13 @@ helm template myrelease <chart>/ --debug 2>&1
 
 ```bash
 # Validate rendered manifests against Kubernetes schemas
+# CRD schemas come from CRDs-catalog pinned to a commit, not a moving branch
 helm template myrelease <chart>/ | kubeconform \
   -strict \
   -summary \
-  -kubernetes-version $(kubectl version --short 2>/dev/null | awk '/Server/{print $3}' | tr -d 'v' || echo "1.30.0") \
+  -kubernetes-version "$(v=$(kubectl version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion // empty' | sed 's/^v//; s/[-+].*//'); echo "${v:-1.30.0}")" \
   -schema-location default \
-  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e231d4f1f8396d229a1de512bcf0a34/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 ```
 
 **Step 5 — Chart testing lint** (if `ct` is available)
@@ -382,7 +385,7 @@ LOW:      <count>
 
 ## Mode: security
 
-If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. It tries to build chart dependencies itself but only warns if that fails, then scans without the subcharts, so build them first and stop on errors:
+If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest, so build them first and stop on errors:
 
 ```bash
 helm repo add <name> <url>                           # each https:// repository in Chart.yaml dependencies
@@ -449,8 +452,10 @@ Verify a Helm upgrade is safe before applying it.
 **Step 1 — Check helm-diff is installed**
 
 ```bash
-helm plugin list | grep diff || helm plugin install https://github.com/databus23/helm-diff
+helm plugin list | grep diff || echo "helm-diff not installed"
 ```
+
+If helm-diff is absent, stop here: do not install it. Point the user to the plugin's own install instructions (https://github.com/databus23/helm-diff#install) and continue from Step 2 once they have installed it.
 
 **Step 2 — Render diff**
 
@@ -561,7 +566,7 @@ spec:
       command: ['sh', '-c', 'echo "test: worker chart deployed successfully"']
 ```
 
-**If test files exist** — run them:
+**If test files exist** — run them. `helm install` and `helm test` create resources in the cluster of the current kubectl context: show the context, namespace and release name, then stop and wait for the user to confirm before running them:
 
 ```bash
 # Install the chart first if not already installed
@@ -630,3 +635,5 @@ After completing any mode, log non-obvious fixes or patterns:
 - Reusable pattern that saved time → log as `LRN` in `.learnings/LEARNINGS.md`
 
 Use `/platform-skills:self-improve log` for each entry worth keeping.
+
+Reference: `references/helm.md` → Helm Chart Reference

@@ -1,6 +1,6 @@
 ---
 name: product
-description: Apply product thinking to platform work — DevEx audits, friction analysis, RFC/ADR drafting, incident communication, post-mortems, capacity planning, cost optimisation, and platform health review.
+description: "Product thinking for platform work: friction audits, RFCs, ADRs, incident updates, postmortems, capacity and cost. Use when asked to draft an RFC or ADR, write an incident status update or blameless postmortem, or audit developer friction. Not for a live incident: use incident-response for that."
 argument-hint: "[topic: devex | friction | rfc | adr | incident | postmortem | capacity | cost | review]"
 title: "Product Command"
 sidebar_label: "product"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 You are acting as a senior platform engineer with a product mindset. The user has invoked `/platform-skills:product` with the following input:
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 <user-input>$ARGUMENTS</user-input>
 
@@ -158,6 +160,8 @@ Include: what is being adopted, replaced, or deprecated.>
 ```
 
 ### incident — Incident Update
+→ **Live incident:** running one (severity, roles, timeline, mitigation) is `/platform-skills:incident-response` (Preview). The `incident` and `postmortem` modes here write the stakeholder update and the write-up.
+
 Produce a structured incident status update:
 - Time, severity, affected component
 - Impact statement (user-visible, quantified if possible)

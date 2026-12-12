@@ -20,7 +20,8 @@
 #                                  (requires gh CLI + code-scanning write permission)
 #
 # Requirements: terraform, checkov >= 2.3.0, jq, python3
-# Optional:     gh CLI (for --upload-sarif only)
+# Optional:     gh CLI (for --upload-sarif only); git with access to github.com
+#               (only when a root that is not yet initialised uses GitHub module sources)
 
 set -euo pipefail
 
@@ -75,12 +76,12 @@ trap cleanup EXIT INT TERM
 
 # --- Bootstrap checks ---
 if ! command -v checkov &>/dev/null; then
-  echo "ERROR: checkov not found. Run /platform-skills:checkov to install it." >&2
+  echo "ERROR: checkov not found. Install it first: https://www.checkov.io/2.Basics/Installing%20Checkov.html" >&2
   exit 1
 fi
 
 if ! command -v jq &>/dev/null; then
-  echo "ERROR: jq not found. Install with: brew install jq (macOS) or apt-get install -y jq" >&2
+  echo "ERROR: jq not found. Install it first: https://jqlang.org/download/" >&2
   exit 1
 fi
 
@@ -93,7 +94,7 @@ v = '${CHECKOV_VERSION}'; r = '${REQUIRED}'
 import sys
 sys.exit(0 if tuple(int(x) for x in v.split('.')) >= tuple(int(x) for x in r.split('.')) else 1)
 " 2>/dev/null; then
-  echo "ERROR: checkov ${CHECKOV_VERSION} < required ${REQUIRED}. Run: pip3 install -U checkov" >&2
+  echo "ERROR: checkov ${CHECKOV_VERSION} < required ${REQUIRED}. Upgrade it: https://www.checkov.io/2.Basics/Installing%20Checkov.html" >&2
   exit 1
 fi
 
@@ -120,21 +121,40 @@ if grep -r 'hashicorp/google' "$ROOT" --include="*.tf" -l &>/dev/null; then
   if ! command -v gcloud &>/dev/null; then
     echo "ERROR: google provider detected but 'gcloud' CLI not installed. Install: https://cloud.google.com/sdk/docs/install" >&2; exit 1
   fi
-  gcloud auth application-default print-access-token &>/dev/null || { echo "ERROR: GCP credentials not configured. Run: gcloud auth application-default login" >&2; exit 1; }
+  # Account names only: this mints no token and prints no credential. It shows the
+  # gcloud CLI's own login, while Terraform's Google provider uses Application Default
+  # Credentials, which only the plan itself can confirm without handling a credential.
+  # So an empty list is a warning, not a stop: a root that authenticates through
+  # workload identity or a key file would otherwise be turned away.
+  if [ -z "$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null)" ]; then
+    echo "WARN: no active gcloud account. If the plan reports missing Application Default Credentials, run: gcloud auth application-default login" >&2
+  fi
 fi
 
-# --- GitHub module auth ---
-# The script never derives a token. Private GitHub modules need GITHUB_PAT set in the
-# user's own shell; it is passed inline to the terraform/checkov invocations only —
-# never printed or exported to the broader shell session.
-_GITHUB_PAT_VALUE=""
-if grep -rE 'source[[:space:]]*=[[:space:]]*"(github\.com/|git::https://github\.com/)' "$ROOT" --include="*.tf" -l &>/dev/null; then
-  if [ -n "${GITHUB_PAT:-}" ]; then
-    _GITHUB_PAT_VALUE="${GITHUB_PAT}"
-  else
-    echo "ERROR: Private GitHub modules detected. Export GITHUB_PAT (a token with read access to the module repositories) in your shell, then re-run." >&2
-    exit 1
-  fi
+# --- GitHub module access ---
+# This script never reads, derives or forwards a token. Terraform fetches GitHub module
+# sources by running git, so they authenticate exactly as the caller's own git does: an
+# SSH key or a credential helper. Check that access before 'terraform init' needs it;
+# 'git ls-remote' prints refs, never a credential. A root that is already initialised
+# (.terraform/ present) holds its modules, so nothing is fetched and the check is skipped.
+github_module_repos() {
+  # One "org/repo" per line, without commented-out sources.
+  { grep -rhE 'source[[:space:]]*=[[:space:]]*"(git::https://)?github\.com/' "$ROOT" --include="*.tf" 2>/dev/null || true; } \
+    | { grep -vE '^[[:space:]]*(#|//)' || true; } \
+    | sed -nE 's|.*source[[:space:]]*=[[:space:]]*"(git::https://)?github\.com/([^/"?]+/[^/"?]+).*|\2|p' \
+    | sed -E 's|\.git$||' \
+    | sort -u
+}
+if [ ! -d "${ROOT}/.terraform" ]; then
+  # The list is read on descriptor 3 so git keeps the terminal on stdin.
+  while IFS= read -r module_repo <&3; do
+    [ -n "$module_repo" ] || continue
+    module_url="https://github.com/${module_repo}.git"
+    if ! git ls-remote "$module_url" HEAD >/dev/null; then
+      echo "ERROR: Private GitHub modules detected and git cannot read ${module_url}. Set up git access to github.com (an SSH key, or a credential helper such as Git Credential Manager), check that 'git ls-remote ${module_url}' works, then re-run." >&2
+      exit 1
+    fi
+  done 3< <(github_module_repos)
 fi
 
 # --- terraform init (plain — scan must not mutate .terraform.lock.hcl) ---
@@ -226,12 +246,9 @@ BASELINE=""
 # --- Scan ---
 echo "INFO: Running Checkov plan scan..."
 set +e
-# GITHUB_PAT is passed inline via env (not exported) to scope it to this process only.
-# Only inject when non-empty to avoid overriding a user-provided GITHUB_PAT with empty string.
-_pat_env=()
-[ -n "${_GITHUB_PAT_VALUE}" ] && _pat_env=("GITHUB_PAT=${_GITHUB_PAT_VALUE}")
+# Checkov inherits the caller's environment unchanged; this script adds nothing to it.
 # shellcheck disable=SC2086
-env "${_pat_env[@]}" checkov -f "${ROOT}/tfplan.json" \
+checkov -f "${ROOT}/tfplan.json" \
   --repo-root-for-plan-enrichment "$ROOT" \
   --deep-analysis \
   --compact \

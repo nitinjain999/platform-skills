@@ -196,10 +196,13 @@ Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco:
 helm upgrade --install falco falcosecurity/falco \
   --namespace falco \
   --create-namespace \
+  --version 8.0.5 \
   --set falcosidekick.enabled=true \
   --set falcosidekick.webui.enabled=true \
   -f falco-values.yaml
 ```
+
+Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
 
 ### Slack configuration
 
@@ -286,7 +289,7 @@ See `examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy wi
 | Rule loaded but no alert | Event not reaching rule condition | Run event-generator; check `falco.priority` threshold |
 | High CPU on Falco pod | Too many low-priority events | Add conditions to narrow scope; raise `falco.priority` to `warning` |
 | Missed events | CPU throttling | Remove `limits.cpu` from Falco DaemonSet |
-| Falcosidekick not receiving | Falco gRPC not enabled | Set `falco.grpc.enabled: true` and `falco.grpc_output.enabled: true` |
+| Falcosidekick not receiving | `falcosidekick.enabled` is not set on the Falco release, so the chart never turned on Falco's HTTP output | Set `falcosidekick.enabled: true`: the chart then sets `falco.json_output` and `falco.http_output` and points the URL at the Falcosidekick service. gRPC is not involved |
 | DaemonSet not on tainted node | Missing toleration | Add `tolerations: [{effect: NoSchedule, operator: Exists}]` |
 | No events on GKE | Wrong driver for COS | Set `driver.kind: modern_ebpf` |
 | `failed to load module` | Using kmod driver on managed K8s | Switch to `driver.kind: modern_ebpf` |

@@ -101,7 +101,7 @@ resolvectl status             # systemd-resolved config and cache state
 sysctl -a | grep <keyword>
 
 # Common tuning for high-traffic nodes
-sysctl net.core.somaxconn          # listen backlog limit (default 128, set 65535 for load balancers)
+sysctl net.core.somaxconn          # listen backlog limit (default 4096 since Linux 5.4, 128 before; set 65535 for load balancers)
 sysctl net.ipv4.tcp_max_syn_backlog
 sysctl net.ipv4.ip_local_port_range  # ephemeral port range
 
@@ -187,10 +187,11 @@ A name with fewer than 5 dots is tried against each search domain before a globa
 # Check CoreDNS pods
 kubectl -n kube-system get pods -l k8s-app=kube-dns
 
-# Test resolution from inside a pod
-kubectl run -it dnsutils --image=busybox:1.36 --restart=Never -- sh
-nslookup kubernetes.default
-nslookup <service>.<namespace>
+# Test resolution from a throwaway pod: deleted on exit, image pinned by digest
+kubectl run dnsutils -it --rm --restart=Never \
+  --image=busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662 \
+  -- nslookup kubernetes.default
+# Repeat with <service>.<namespace> as the last argument to test a specific Service
 
 # Check CoreDNS config
 kubectl -n kube-system get configmap coredns -o yaml

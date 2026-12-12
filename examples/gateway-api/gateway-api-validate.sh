@@ -19,7 +19,7 @@ if ! command -v yq >/dev/null 2>&1; then
   echo "FAIL: yq not found. Install mikefarah yq v4: https://github.com/mikefarah/yq#install"
   exit 1
 fi
-if ! yq --version 2>&1 | grep -q 'mikefarah/yq.* v4\.'; then
+if ! yq_version="$(yq --version 2>&1)" || ! grep -q 'mikefarah/yq.* v4\.' <<< "$yq_version"; then
   echo "FAIL: found '$(yq --version 2>&1 | head -1)', need mikefarah yq v4: https://github.com/mikefarah/yq#install"
   exit 1
 fi
@@ -145,7 +145,7 @@ if [ -f "$BEFORE" ] && [ -f "$AFTER" ]; then
     fail "before/ingress.yaml has no rules[].host — nothing to compare"
   fi
   for host in $(yq '.spec.rules[].host' "$BEFORE"); do
-    if yq '.spec.hostnames[]' "$AFTER" | grep -qx "$host"; then
+    if after_hosts="$(yq '.spec.hostnames[]' "$AFTER")" && grep -qx "$host" <<< "$after_hosts"; then
       ok "host $host carried into HTTPRoute"
     else
       fail "host $host from the Ingress is missing in the HTTPRoute"
@@ -166,14 +166,18 @@ APP_NAMESPACES="$MONOREPO/infrastructure/configs/base/app-namespaces.yaml"
 # Minor lines are pinned on purpose: an Envoy Gateway minor supports specific
 # Gateway API minors, so a minor bump of either needs a compatibility check and
 # an edit here. Patch releases pass, so Renovate can land them unaided.
+# Envoy Gateway v1.10 is built against Gateway API v1.6.1; v1.7.0 is listed only
+# for the unreleased "latest" (https://gateway.envoyproxy.io/news/releases/matrix/,
+# checked 2026-12-12). The chart is published under both 1.10.1 and v1.10.1, and
+# Renovate's docker datasource writes the form without the v, so both pass.
 GATEWAY_API_LINE='^v1\.6\.[0-9]+$'
-EG_LINE='^v1\.9\.[0-9]+$'
+EG_LINE='^v?1\.10\.[0-9]+$'
 EG_TAG=""
 [ -f "$EG_SOURCE" ] && EG_TAG="$(yq -N '.spec.ref.tag' "$EG_SOURCE")"
 if [[ "$EG_TAG" =~ $EG_LINE ]]; then
-  ok "Envoy Gateway controller chart pinned to $EG_TAG (v1.9.x)"
+  ok "Envoy Gateway controller chart pinned to $EG_TAG (v1.10.x)"
 else
-  fail "Envoy Gateway OCIRepository missing or not pinned to a v1.9.x tag (got '${EG_TAG}')"
+  fail "Envoy Gateway OCIRepository missing or not pinned to a v1.10.x tag (got '${EG_TAG}')"
 fi
 
 # The CRDs are too large for a Helm release Secret (1 MiB), so they must be
@@ -303,7 +307,7 @@ for env in production staging; do
       fail "apps/$env renders no HTTPRoute hostnames"
     fi
     for h in $route_hosts; do
-      if printf '%s\n' "$listener_hosts" | grep -qx "$h"; then
+      if grep -qx "$h" <<< "$listener_hosts"; then
         ok "$env: route hostname $h has a matching HTTPS listener"
       else
         fail "$env: route hostname $h has no HTTPS listener on platform-gateway"

@@ -102,7 +102,7 @@ declare -a STALE_LINK_PATTERNS=(
 
 echo "Checking for stale example links..."
 for pattern in "${STALE_LINK_PATTERNS[@]}"; do
-  if rg -n "$pattern" README.md examples >/dev/null; then
+  if grep -rnE -- "$pattern" README.md examples >/dev/null; then
     echo "❌ Found stale example link matching: $pattern"
     exit 1
   fi

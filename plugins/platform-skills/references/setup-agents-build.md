@@ -187,7 +187,7 @@ For each target file that already exists:
 - `managed "$f"` → overwrite freely (managed by this tool)
 - `! managed "$f"` → skip and warn: `"⚠️  $f exists and is hand-authored — skipping. Inspect manually."`
 
-This applies to: `.github/agents/*.agent.md`, `.cursor/rules/*.mdc`, `agents/openai.yaml`. It does **not** apply to `CLAUDE.md` (always append-only) or `.vscode/settings.json` / `.claude/settings.json` (always merge).
+This applies to: `.github/agents/*.agent.md`, `.cursor/rules/*.mdc`, `agents/openai.yaml`. It does **not** apply to `CLAUDE.md` (always append-only) or `.vscode/settings.json` / `.claude/settings.json` / `.mcp.json` (always merge).
 
 See `references/setup-agents-prompts.md` for 3-section format and navigator pattern.
 See `references/setup-agents-schemas.md` for frontmatter per tool and marker syntax.
@@ -207,7 +207,7 @@ Generate sub-agents first. Coordinator last (knows every agent's handoffs).
 | Navigator agent body | `assets/agents/navigator.template.md` | `REPO_NAME`, `ENTRY_POINTS`, etc. |
 | `AGENTS.md` | `assets/AGENTS.md.template` | all interview answers |
 | `.vscode/mcp.json` | `assets/mcp/vscode-settings.json.tmpl` | copy as-is |
-| `.claude/settings.json` MCP block | `assets/mcp/claude-settings.json.tmpl` | merge into existing |
+| `.mcp.json` (Claude Code project MCP servers; GitHub server with OAuth login, no token) | `assets/mcp/claude-mcp.json.tmpl` | merge the `github` entry into `mcpServers`, keep every other server |
 
 Render with `assets/render.sh` — substitute `__TOKEN__` placeholders. **The model writes only the `## How to work here` body for each agent** — all structural skeleton comes from the template.
 

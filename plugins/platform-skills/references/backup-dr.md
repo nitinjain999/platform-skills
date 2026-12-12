@@ -42,7 +42,7 @@ Covers all `/platform-skills:backup-dr` mode logic: Velero install and configura
 
 ## Restore drills
 
-A backup that has never been restored is untested. The drill (`examples/backup-dr/restore-drill.sh`):
+A backup that has never been restored is untested. The drill (`$PLATFORM_SKILLS_HOME/examples/backup-dr/restore-drill.sh`):
 
 1. Picks the latest backup created by the schedule (label `velero.io/schedule-name`) and refuses anything not `Completed`.
 2. Creates `<namespace>-drill` with the source namespace's labels and a default-deny `NetworkPolicy` before restoring anything. Only pod-to-pod traffic inside the drill namespace, DNS ports to the DNS pods (selected by namespace name and pod label: `kube-system` and `k8s-app=kube-dns` by default, `--dns-namespace`/`--dns-pod-label` for OpenShift DNS or others, `--node-local-dns <ip>` for NodeLocal DNSCache), and any `--allow-egress <cidr>` test dependencies are allowed. An empty `namespaceSelector` on the DNS rule would let pods reach anything in any namespace listening on port 53 or 5353. The restored workloads carry production Secrets, so without this they could write to production databases, call external APIs or consume live queues. This needs a CNI that enforces egress policy; otherwise drill in a separate cluster.
@@ -53,6 +53,14 @@ A backup that has never been restored is untested. The drill (`examples/backup-d
 Run it on a schedule (weekly is a good start) and after any change to storage classes, CSI drivers or Velero. Record each result; a growing recovery time is a finding.
 
 **GameDay pairing:** with `/platform-skills:chaos`, delete a namespace (or a node pool) on purpose, then use the drill as the recovery step and compare the measured time against the recovery-time objective.
+
+### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ## Disaster recovery to another cluster
 

@@ -1,6 +1,6 @@
 ---
 name: observability
-description: Instrument services with structured logging, Prometheus metrics, and OpenTelemetry tracing. Build Grafana dashboards, write Prometheus alerting rules, run k6 load tests, and plan infrastructure capacity.
+description: "Add logs, Prometheus metrics and OpenTelemetry traces to a service, plus Grafana dashboards, alerts and SLOs. Use when asked to instrument a service, write or fix a Prometheus alert, set an SLO, run a k6 load test or size an HPA. Not for vendor setup: use datadog or dynatrace for that."
 argument-hint: "[instrument|dashboard|alert|slo|loadtest|capacity] [service description]"
 title: "Observability Command"
 sidebar_label: "observability"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Set up or improve observability for a service or platform component.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ---
 
@@ -103,9 +105,9 @@ Steps:
 4. Add `check()` assertions on status code and response time
 
 > **Version check:** `k6 --version` — must be ≥ 1.0.0. k6 v0.x and v1.x have incompatible JavaScript API syntax.
-> Upgrade: `brew install k6` (macOS) or see https://grafana.com/docs/k6/latest/set-up/install-k6/ for other platforms.
+> Upgrade: follow the [k6 installation guide](https://grafana.com/docs/k6/latest/set-up/install-k6/) for your platform.
 
-5. Run: `k6 run --out json=results.json load-test.js`
+5. Run, once the user confirms the target environment (production only in an agreed window): `k6 run --out json=results.json load-test.js`
 6. Interpret results: p95/p99 latency, error rate, throughput achieved vs. thresholds
 
 Reference: `references/observability.md` → Load Testing
@@ -146,7 +148,7 @@ Steps:
 
 3. **Generate burn-rate alerts** — multiwindow, multi-burn-rate (Google SRE Book approach):
    ```yaml
-   # Fast burn — consumes 5% of monthly budget in 1h → page immediately
+   # Fast burn — consumes 2% of the 30-day budget in 1h → page immediately
    - alert: SLOFastBurn
      expr: |
        (
@@ -160,7 +162,7 @@ Steps:
        summary: "Fast error budget burn on {{ $labels.service }}"
        runbook: "https://runbooks.internal/slo-fast-burn"
 
-   # Slow burn — consumes 10% of monthly budget in 6h → ticket
+   # Slow burn — consumes 5% of the 30-day budget in 6h → ticket
    - alert: SLOSlowBurn
      expr: |
        (

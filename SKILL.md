@@ -1,6 +1,6 @@
 ---
 name: platform-skills
-description: "Use when troubleshooting, implementing, reviewing, or auditing platform infrastructure as a system — where Kubernetes, GitOps, CI/CD, and security concerns intersect. Provides structured diagnosis with blast radius, validation steps, and rollback plan for: Kubernetes, Flux CD, Argo CD, Terraform, GitHub Actions (composite actions, OIDC, SHA pinning), AWS, Azure, GKE, Linkerd, KEDA, Karpenter, supply chain security (Cosign, SBOM, SLSA), Kubernetes posture with Kubescape (NSA, MITRE, CIS, SOC2, PR gates, operator runtime detection), Falco, Chaos Engineering, DORA metrics, Datadog/Dynatrace/LLM observability, SOC 2, and PR review."
+description: "Route a platform engineering question that spans tools to the right workflow, with blast radius, validation and rollback. Use when the task crosses Kubernetes, GitOps, Terraform, CI/CD, cloud or security and no single skill fits, or to ask which platform-skills command to use."
 ---
 
 # Platform Skills
@@ -25,12 +25,14 @@ A value that is empty, or still reads as an unsubstituted placeholder, is not co
 
 | Layer | When to use |
 |---|---|
+| `Start here` | New to this handbook or to the repository: reads the tracked files and proposes the three to five commands to run first — `/platform-skills:start` |
 | `Terraform` | Cloud primitives, cluster bootstrap, IAM, networking, secrets backends |
 | `Kubernetes` | Workload, RBAC, network policy, platform baseline across distributions — `/platform-skills:kubernetes` |
 | `OpenShift` | Kubernetes patterns adapted to OpenShift SCC, Routes, GitOps, and cluster upgrades — `/platform-skills:openshift` |
 | `Flux` / `Argo CD` | In-cluster reconciliation, Helm releases, workload promotion |
+| `Argo CD` (preview) | Application, ApplicationSet and AppProject design, sync policy with the risk of each setting, project and RBAC scope, sync debugging, rollback — `/platform-skills:argocd` |
 | `GitHub Actions` | Validate, package, gate, and promote — OIDC, SHA pinning, reusable workflows, debug — `/platform-skills:github-actions` |
-| `AWS` / `Azure` / `GKE` | Provider-specific account, identity, and governance patterns — Azure: `/platform-skills:azure` |
+| `AWS` / `Azure` / `GKE` | Provider-specific account, identity, and governance patterns — Azure: `/platform-skills:azure`, Google Cloud (preview): `/platform-skills:gcp` |
 | `Linkerd` | Automatic mTLS, golden-signal observability, traffic management |
 | `Linux & Networking` | DNS, load balancer routing, VPC/VNet, kernel tuning, connectivity |
 | `Secrets` | ESO, Sealed Secrets, rotation runbooks, Kubernetes-side audit — `/platform-skills:secrets` |
@@ -65,6 +67,7 @@ A value that is empty, or still reads as an unsubstituted placeholder, is not co
 | `GitOps debug` | 5-workflow structured debug → 5-section report with root cause |
 | `GitOps audit` | 6-phase repo audit → prioritized Critical/Warning/Info report |
 | `Platform Mindset` | DevEx, friction audits, RFC/ADR, incident communication, post-mortems |
+| `Incident Response` (preview) | Run a production incident: severity, roles, UTC timeline, mitigation before root cause, stakeholder updates, blameless postmortem — `/platform-skills:incident-response` |
 | `Renovate` | Dependency update automation — generate renovate.json from repo scan, emit GHA validation workflow |
 | `Setup Agents` | Scaffold multi-agent AI configs for any repo — interview-driven, specific to this codebase |
 | `Token Optimizer` | Route broad discovery to a cheap worker model via native subagents — `/platform-skills:token-optimizer` |
@@ -81,7 +84,7 @@ If a task spans multiple areas, decide which layer owns the source of truth and 
 - Use GitHub Actions for checks, plans, policy gates, artifact publishing, and promotion orchestration. Do not store long-lived environment truth in workflow YAML.
 - Prefer OIDC or workload identity over static cloud credentials.
 - Model environments explicitly. Promotion should be visible in Git history and reversible by commit rollback.
-- For Linux and networking changes, validate at each layer before escalating: confirm the process is listening (`ss -tulnp`), then L3 reachability (`ping`), L4 connectivity (`nc -zv`), L7 response (`curl -v`), and security group / NACL rules last. Do not skip layers.
+- For Linux and networking changes, validate at each layer before escalating: confirm the process is listening (`ss -tulnp`), then use the connectivity ladder: L3 (ICMP reachability to the host) → L4 (a TCP connect to the port) → L7 (an HTTP request to the service's health endpoint), and check security group / NACL rules last. Do not skip layers. The exact command for each rung is in `references/linux-networking.md` → Troubleshooting Checklist → Cannot Reach a Service.
 - For every Terraform change, enforce in order: `terraform fmt -check -recursive`, `terraform validate`, `conftest test` (OPA/Rego policy gates — runs **after validate, before plan** as a blocking gate), `tflint --recursive`, security scan (`tfsec` or `checkov`), then `plan`. Do not let format, lint, or policy failures reach the plan step.
 - For every Helm chart change, enforce in order: `helm lint --strict`, `helm template --debug`, `kubeconform -strict -summary` on rendered output, `checkov` on rendered manifests, then `helm test` in-cluster. Fail CI on any `helm lint --strict` warning.
 - Enforce a tag baseline on all cloud resources. The specific keys are an organizational decision. Use AWS `default_tags` (provider level) or Azure `merge(local.common_tags, {...})` (module local) so the baseline is applied once, not repeated per resource. Back it with AWS Tag Policies or Azure Policy so resources created outside Terraform are also covered.
@@ -125,6 +128,7 @@ Load only the files needed for the current request.
 | references/aws.md | Landing zones, IAM, EKS patterns |
 | references/aws-mcp-profiles.md | AWS MCP profile management — multi-account SSO, Granted, credential_process, context budget, starter kits |
 | references/azure.md | Management groups, identity, AKS patterns |
+| references/gcp.md | GKE Autopilot versus Standard, release channels, private control planes, Workload Identity Federation, least-privilege IAM (preview) |
 | references/aws-cloudfront.md | CloudFront distributions, OAC, Lambda@Edge, security headers |
 | references/aws-waf.md | Web ACLs, managed rules, rate limiting, Firewall Manager |
 | references/github-actions.md | Reusable workflows, OIDC, delivery controls |
@@ -136,6 +140,7 @@ Load only the files needed for the current request.
 | references/linkerd.md | mTLS, observability, traffic management, multi-cluster |
 | references/linux-networking.md | DNS, load balancing, VPC/VNet, kernel tuning, connectivity |
 | references/platform-mindset.md | DevEx, friction audits, RFC/ADR, incident communication, post-mortems |
+| references/incident-response.md | Severity levels, incident roles, UTC timeline, mitigation ladder, stakeholder update shapes, blameless postmortem (preview) |
 | references/compliance.md | SOC 2 controls, IAM, encryption, audit logging, Checkov evidence |
 | references/helm.md | Chart scaffolding, lint pipeline, values design, GitOps integration |
 | references/mcp.md | MCP protocol, SDKs, transports, schema validation, auth, testing |
@@ -176,16 +181,19 @@ Load only the files needed for the current request.
 
 For explicit, repeatable workflows use these commands:
 
+- `/platform-skills:start` — start here: reads the repository's tracked files (no cluster, cloud account or credentials) and proposes the three to five commands to run first, each with the evidence it saw
 - `/platform-skills:debug` — structured troubleshooting for any platform symptom
 - `/platform-skills:preflight` — production-readiness preflight for a folder, repo, or single file
 - `/platform-skills:terraform` — full fmt/validate/tflint/security pipeline + blast radius review
-- `/platform-skills:checkov` — Checkov bootstrap, static and plan-level Terraform scanning for AWS/Azure/GCP/EKS, private GitHub module auth via `gh` CLI, pre-commit generation, multi-format output, baseline, and AI-generated fix mode
+- `/platform-skills:checkov` — Checkov bootstrap, static and plan-level Terraform scanning for AWS/Azure/GCP/EKS, private GitHub modules fetched through the developer's own git authentication (no token handled), pre-commit generation, multi-format output, baseline, and AI-generated fix mode
 - `/platform-skills:trivy` — scan container images, filesystems, git repos, and existing SBOMs for CVEs, secrets, and license violations; three-layer wizard routes intent → goal → tuned scan; continuous cluster monitoring via Trivy Operator (Flux HelmRelease); hard handoffs to Checkov (IaC), Kyverno (admission), and supply-chain (SBOM generation/signing)
 - `/platform-skills:fluxcd` — FluxCD entry point: routes to debug (live cluster issue), audit (repo health check), or helm (chart review) based on your input
 - `/platform-skills:gitops debug` — Flux CD and Argo CD live cluster troubleshooting (5-workflow structured debug)
+- `/platform-skills:argocd` — preview: design Argo CD Application, AppProject and ApplicationSet manifests, choose sync policy with the risk of each setting stated, narrow project and RBAC scope, debug OutOfSync, Degraded and failed syncs, roll back
 - `/platform-skills:gitops audit` — Flux CD GitOps repository 6-phase audit (discovery, validation, API compliance, best practices, security, report)
 - `/platform-skills:linkerd` — Linkerd mTLS, injection, policy, and multi-cluster diagnostics
 - `/platform-skills:linux` — Linux administration, DNS, load balancing, VPC/VNet, and connectivity troubleshooting
+- `/platform-skills:incident-response` — preview: run a production incident from first alert to blameless postmortem: severity, roles, UTC timeline, mitigation before root cause, fixed-shape stakeholder updates
 - `/platform-skills:product` — product thinking, friction audits, DevEx, RFC/ADR, incident updates, post-mortems
 - `/platform-skills:compliance` — SOC 2 gap analysis, control implementation, evidence collection, and Checkov remediation for Terraform
 - `/platform-skills:helmchart` — Helm chart scaffolding, structural review, and security audit with full lint/validation pipeline
@@ -222,6 +230,7 @@ For explicit, repeatable workflows use these commands:
 - `/platform-skills:kingfisher` — find, live-validate, map the blast radius of, and revoke leaked secrets with Kingfisher across a repo, Git history, a GitHub/GitLab/Bitbucket org, S3/GCS, Docker images, Slack, Jira, Confluence, Teams, or Postman; scan, deep-audit, direct validate/revoke, baseline management, triage, `kingfisher.yaml` policy, CI gate, or pre-commit hook; complements the pattern-only secret scan in `/platform-skills:trivy`
 - `/platform-skills:kubernetes` — generate cluster baseline scaffolds, diagnose 401/403 RBAC errors, harden Deployment specs, or debug crashloop/OOMKill/pending pods
 - `/platform-skills:azure` — Workload Identity and OIDC federation, resource tagging with Azure Policy, AKS provisioning, RBAC scoping, and production-readiness review
+- `/platform-skills:gcp` — preview: GKE choices (Autopilot or Standard, release channels, node pools, private control planes), Workload Identity Federation for GKE and GitHub Actions, least-privilege IAM, and debugging of identity and kubectl auth failures
 - `/platform-skills:openshift` — SCC diagnosis and minimum grants, Route TLS modes and 503 debug, OpenShift GitOps app delivery, and cluster upgrade validation
 - `/platform-skills:secrets` — design ESO vs Sealed Secrets strategy, scaffold SecretStore/ExternalSecret, seal and rotate secrets, run rotation runbooks, and audit Kubernetes-side secrets hygiene
 - `/platform-skills:renovate` — generate renovate.json for any repo, or emit a GHA workflow to validate it on PR

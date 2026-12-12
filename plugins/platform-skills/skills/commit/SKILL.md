@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Analyze git diffs or staged changes and generate conventional commit messages that explain WHY a change was made. Supports auto-detecting type and scope, intelligent file staging, and interactive overrides. Use when asked to "write a commit message", "generate a commit", "describe my changes", "commit this", "summarize my diff", or "/commit".
+description: "Write Conventional Commits messages from a git diff or staged changes that explain why the change was made. Use when asked to write a commit message, commit this, describe or summarize my changes, split work into atomic commits, or check a commit message against the spec."
 argument-hint: "[analyze|generate|stage|validate] [optional: type/scope override or description]"
 title: "Commit Command"
 sidebar_label: "commit"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Analyze changes and generate a Conventional Commits message explaining the motivation behind the change.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Mode: analyze
 

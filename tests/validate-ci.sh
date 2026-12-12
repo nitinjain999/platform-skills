@@ -12,20 +12,67 @@ ERRORS=0
 pass() { echo "  PASS: $1"; }
 fail() { echo "  FAIL: $1"; ERRORS=$((ERRORS + 1)); }
 
+# Files to check: tracked files plus new ones that are not gitignored. Walking
+# the tree with find also read whatever a developer machine holds in ignored
+# folders, such as a Terraform provider cache under .terraform/ or node_modules/,
+# and failed on files this repository does not own. --cached also lists files
+# deleted from the work tree, hence the -f test. Without git (a source tarball),
+# fall back to find with the vendored folders pruned.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  CHECK_FILES="$(git -c core.quotepath=off ls-files --cached --others --exclude-standard \
+    | while IFS= read -r f; do if [ -f "$f" ]; then printf './%s\n' "$f"; fi; done | sort -u)"
+else
+  CHECK_FILES="$(find . -type f \
+    ! -path "./.git/*" \
+    ! -path "*/node_modules/*" \
+    ! -path "*/.terraform/*" \
+    | sort)"
+fi
+
+# list_files <ERE>: the files to check whose path matches the pattern.
+list_files() { grep -E -- "$1" <<< "$CHECK_FILES" || true; }
+
+# jsonc_valid <file>: true when the file is valid JSON once // and /* */ comments
+# and trailing commas outside strings are removed, which is what TypeScript
+# accepts in a tsconfig.
+jsonc_valid() {
+  python3 - "$1" <<'PY'
+import json, re, sys
+
+text = open(sys.argv[1], encoding="utf-8").read()
+string = r'"(?:\\.|[^"\\])*"'
+text = re.sub(string + r"|//[^\n]*|/\*.*?\*/",
+              lambda m: m.group(0) if m.group(0).startswith('"') else "", text, flags=re.S)
+text = re.sub("(" + string + r")|,(\s*[}\]])", lambda m: m.group(1) or m.group(2), text)
+json.loads(text)
+PY
+}
+
 # ---------------------------------------------------------------------------
 echo ""
 echo "=== JSON syntax ==="
 
 while IFS= read -r f; do
+  case "$(basename "$f")" in
+    tsconfig*.json|jsconfig*.json)
+      # JSON with comments by design, so jq rejects it. Parse it with the
+      # comments stripped rather than skipping it.
+      if ! command -v python3 >/dev/null 2>&1; then
+        echo "  INFO: python3 not found — skipping $f (JSON with comments)"
+      elif jsonc_valid "$f" >/dev/null 2>&1; then
+        pass "$f is valid JSON with comments"
+      else
+        fail "$f is invalid JSON, even with comments and trailing commas removed"
+      fi
+      continue
+      ;;
+  esac
   if jq empty "$f" >/dev/null 2>&1; then
     pass "$f is valid JSON"
   else
     fail "$f is invalid JSON"
   fi
-done < <(find . -name "*.json" \
-  ! -path "./.git/*" \
-  ! -path "./node_modules/*" \
-  | sort)
+done < <(list_files '\.json$')
 
 # ---------------------------------------------------------------------------
 echo ""
@@ -43,11 +90,7 @@ if command -v yamllint >/dev/null 2>&1; then
     else
       fail "$f has YAML issues — run: yamllint $f"
     fi
-  done < <(find . \( -name "*.yaml" -o -name "*.yml" \) \
-    ! -path "./.git/*" \
-    ! -path "./node_modules/*" \
-    ! -path "*/templates/*" \
-    | sort)
+  done < <(list_files '\.(yaml|yml)$' | grep -v '/templates/')
 else
   echo "  INFO: yamllint not found — skipping YAML lint (install: pip install yamllint)"
   # Fallback: check YAML files parse with python if available and PyYAML is installed
@@ -62,11 +105,7 @@ else
       else
         fail "$f is invalid YAML"
       fi
-    done < <(find . \( -name "*.yaml" -o -name "*.yml" \) \
-      ! -path "./.git/*" \
-      ! -path "./node_modules/*" \
-      ! -path "*/templates/*" \
-      | sort)
+    done < <(list_files '\.(yaml|yml)$' | grep -v '/templates/')
   else
     echo "  INFO: python3/PyYAML not found — YAML validation skipped entirely"
   fi
@@ -83,10 +122,7 @@ if command -v shellcheck >/dev/null 2>&1; then
     else
       fail "shellcheck: $script has warnings — run: shellcheck $script"
     fi
-  done < <(find . -name "*.sh" \
-    ! -path "./.git/*" \
-    ! -path "./node_modules/*" \
-    | sort)
+  done < <(list_files '\.sh$')
 else
   echo "  INFO: shellcheck not found — skipping (install: https://www.shellcheck.net)"
 fi
@@ -169,16 +205,18 @@ fi
 echo ""
 echo "=== Adoption assets ==="
 
-if [ -f PROMPTS.md ]; then
-  pass "PROMPTS.md exists"
+# The prompt library is the "Example prompts" section of COMMANDS.md, which
+# README.md links to.
+if grep -q "^## Example prompts$" COMMANDS.md; then
+  pass "COMMANDS.md has an Example prompts section"
 else
-  fail "PROMPTS.md missing"
+  fail "COMMANDS.md is missing its '## Example prompts' section"
 fi
 
-if grep -q "PROMPTS.md" README.md && grep -q "PROMPTS.md" QUICKSTART.md; then
-  pass "README.md and QUICKSTART.md link to PROMPTS.md"
+if grep -q "(COMMANDS.md)" README.md; then
+  pass "README.md links to COMMANDS.md"
 else
-  fail "README.md and QUICKSTART.md should link to PROMPTS.md"
+  fail "README.md should link to COMMANDS.md, where the example prompts live"
 fi
 
 for template in \
@@ -206,7 +244,7 @@ while IFS= read -r md_file; do
   # Extract relative Markdown links: [text](path) — skip anchors, external URLs, and mailto
   while IFS= read -r link; do
     # Skip external links, anchors-only, and template placeholders
-    if echo "$link" | grep -qE "^https?://|^mailto:|^#|YOUR_|PLACEHOLDER"; then
+    if grep -qE "^https?://|^mailto:|^#|YOUR_|PLACEHOLDER" <<< "$link"; then
       continue
     fi
     # Strip anchor fragment
@@ -221,12 +259,7 @@ while IFS= read -r md_file; do
       BROKEN=$((BROKEN + 1))
     fi
   done < <(echo "$stripped" | grep -oE '\]\([^)]+\)' | sed 's/^](\(.*\))$/\1/')
-done < <(find . -name "*.md" \
-  ! -path "./.git/*" \
-  ! -path "./node_modules/*" \
-  ! -path "./skills/*" \
-  ! -path "./plugins/platform-skills/skills/*" \
-  | sort)
+done < <(list_files '\.md$' | grep -vE '^\./(skills|plugins/platform-skills/skills)/')
 
 if [ "$BROKEN" -eq 0 ]; then
   pass "No broken internal Markdown links found"

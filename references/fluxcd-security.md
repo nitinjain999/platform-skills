@@ -199,10 +199,18 @@ grep -rn "kind: ImagePolicy" . --include="*.yaml" -A 20 | grep -v "filterTags\|s
 
 ## Automated security scan
 
-Run the full audit using the scripts bundled at `examples/fluxcd/repo-audit`. Resolve `audit_dir` under the repository or Claude plugin root; a portable install carries it inside the loaded skill's directory.
+Run the full audit with the scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`.
+
+### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ```bash
-audit_dir='<absolute path to bundled examples/fluxcd/repo-audit>'
+audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 
 # Phase 2 — manifest validation (catches schema violations)
 bash "$audit_dir/scripts/validate.sh" -d .

@@ -144,13 +144,17 @@ runs:
       run: |
         echo "::group::Send Slack notification"
 
-        HTTP_STATUS=$(curl -s --max-time 30 -o /tmp/slack_response.txt -w "%{http_code}" \
+        # One capture holds Slack's reply with the status code on a last line
+        # of its own. The reply is only ever text to print: it is never saved
+        # to a file and never read back into a command.
+        REPLY=$(curl -s --max-time 30 -w '\n%{http_code}' \
           -X POST "$WEBHOOK_URL" \
           -H 'Content-Type: application/json' \
           -d @/tmp/slack_payload.json)
+        HTTP_STATUS="${REPLY##*$'\n'}"
+        RESPONSE="${REPLY%$'\n'*}"
 
         echo "http_status=$HTTP_STATUS" >> "$GITHUB_OUTPUT"
-        RESPONSE=$(cat /tmp/slack_response.txt)
 
         if [[ "$HTTP_STATUS" != "200" ]]; then
           echo "::error::Slack API returned HTTP $HTTP_STATUS: $RESPONSE"

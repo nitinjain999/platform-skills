@@ -397,11 +397,11 @@ conftest fmt ./policies/*.rego
 
 ### 2. Regal lint
 
+Install Regal from its [official install docs](https://www.openpolicyagent.org/projects/regal#installing-regal), pinned to a release and checked against that release's `checksums.txt`.
+
 ```bash
-# Install
-brew install styrainc/packages/regal   # macOS
-# Elsewhere: the binary for your platform from a pinned release at
-# github.com/open-policy-agent/regal/releases, checked against its checksums.txt
+# Confirm the installed version
+regal version
 
 # Lint all .rego files
 regal lint ./policies
@@ -446,9 +446,10 @@ conftest test --policy ./policies ./tfplan.json
 # Kubernetes manifests
 conftest test --policy ./policies ./k8s/*.yaml --all-namespaces
 
-# From a remote git repo (pulls policies then tests)
+# From a remote git repo (pulls policies then tests). Pin ?ref= to a tag or
+# commit SHA: a branch ref tests against whatever the branch holds that day
 conftest test \
-  --update "git::https://github.com/your-org/opa-policies.git//terraform" \
+  --update "git::https://github.com/your-org/opa-policies.git//terraform?ref=v1.4.0" \
   --all-namespaces \
   ./terraform/*.tf
 ```
@@ -494,42 +495,31 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
-      # Pinned releases, each checked against the checksums.txt published with
-      # it. Resolving releases/latest at run time installs whatever shipped last.
-      - name: Install Conftest
-        env:
-          CONFTEST_VERSION: 0.71.1
-        run: |
-          set -euo pipefail
-          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
-          curl -fsSLO "${base}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
-          curl -fsSL -o conftest-checksums.txt "${base}/checksums.txt"
-          sha256sum --check --ignore-missing conftest-checksums.txt
-          tar xzf "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" conftest
-          sudo install -m 0755 conftest /usr/local/bin/conftest
-
-      - name: Install Regal
-        env:
-          REGAL_VERSION: 0.43.0
-        run: |
-          set -euo pipefail
-          base="https://github.com/open-policy-agent/regal/releases/download/v${REGAL_VERSION}"
-          curl -fsSLO "${base}/regal_Linux_x86_64"
-          curl -fsSL -o regal-checksums.txt "${base}/checksums.txt"
-          sha256sum --check --ignore-missing regal-checksums.txt
-          sudo install -m 0755 regal_Linux_x86_64 /usr/local/bin/regal
-
+      # The official images (see https://www.conftest.dev/install/ and
+      # https://www.openpolicyagent.org/projects/regal#installing-regal), pinned
+      # by digest: the digest fixes the exact image, as a checksum check fixes a
+      # downloaded binary. A tag alone can be moved to a different image.
       - name: Check formatting
-        run: conftest fmt ./policies --check
+        uses: docker://openpolicyagent/conftest:v0.71.1@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0
+        with:
+          args: fmt ./policies --check
 
       - name: Lint with Regal
-        run: regal lint ./policies
+        uses: docker://ghcr.io/open-policy-agent/regal:0.43.0@sha256:29460f0ec1340d37f6c0c74bcbd88dd232fd8382c7a2337f0684415bd4c46da1
+        with:
+          args: lint ./policies
 
       - name: Run unit tests
-        run: conftest verify --policy ./policies
+        uses: docker://openpolicyagent/conftest:v0.71.1@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0
+        with:
+          args: verify --policy ./policies
 
+      # No shell runs here, so pass a directory rather than a glob:
+      # conftest walks it recursively and tests every file type it can parse.
       - name: Run integration tests
-        run: conftest test --policy ./policies --all-namespaces ./tests/**/*.tf ./tests/**/*.yaml
+        uses: docker://openpolicyagent/conftest:v0.71.1@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0
+        with:
+          args: test --policy ./policies --all-namespaces ./tests
 ```
 
 ---

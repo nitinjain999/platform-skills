@@ -448,8 +448,12 @@ kubectl rollout restart deployment/<name> -n <namespace>
 
 Evidence to collect:
 ```bash
+# The linkerd-identity section reports trust-root and issuer validity, including
+# "issuer cert is valid for at least 60 days" and "issuer cert is issued by the trust root"
 linkerd check
-kubectl get secret linkerd-identity-issuer -n linkerd -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -dates
+# cert-manager's view of the issuer: expiry, next renewal and Ready, without reading the Secret
+kubectl get certificate linkerd-identity-issuer -n linkerd \
+  -o jsonpath='{.status.notAfter}{"\t"}{.status.renewalTime}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
 ```
 
 Likely causes:
@@ -489,7 +493,7 @@ Evidence to collect:
 ```bash
 linkerd multicluster gateways          # check gateway status
 kubectl get svc -n linkerd-multicluster  # check gateway LB IP is assigned
-linkerd check --multicluster
+linkerd multicluster check
 ```
 
 Likely causes:

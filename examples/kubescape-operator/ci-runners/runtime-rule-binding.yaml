@@ -13,8 +13,11 @@
 # Until step 2, ci-runners has both bindings (more alerts, never fewer).
 #
 # ci-runners must not be in excludeNamespaces: node-agent never traces pods in
-# excluded namespaces (node-agent v0.3.219, Config.SkipNamespace), so a binding
-# for an excluded namespace can never fire.
+# excluded namespaces (Config.SkipNamespace, node-agent v0.3.219 and v0.3.310),
+# so a binding for an excluded namespace can never fire.
+#
+# Rules are selected by tag and ID, never by name: chart 1.42.0 renamed five
+# rules, and a ruleName that matches no rule binds nothing.
 apiVersion: kubescape.io/v1
 kind: RuntimeRuleAlertBinding
 metadata:
@@ -28,4 +31,4 @@ spec:
   rules:
     - ruleTags: ["malicious"]   # R1000, R1001, R1003, R1005, R1007, R1008, R1009, R1011, R1012, R1015
     - ruleID: "R1002"           # Process tries to load a kernel module
-    - ruleID: "R1006"           # Process tries to escape container
+    - ruleID: "R1006"           # Unexpected unshare Syscall in Container (container escape; chart 1.40–1.41: "Process tries to escape container")

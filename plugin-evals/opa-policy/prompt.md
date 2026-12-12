@@ -1,5 +1,5 @@
 ---
-description: "Ported from evals/opa-policy. Rego deny rule for wildcard IAM actions plus conftest test and CI placement."
+description: "Ported from the former evals/opa-policy checklist (removed in 2.0.0). Rego deny rule for wildcard IAM actions plus conftest test and CI placement."
 tags: [opa, smoke]
 max_turns: 12
 timeout_seconds: 420

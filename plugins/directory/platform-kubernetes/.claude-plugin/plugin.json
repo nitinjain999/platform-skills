@@ -1,0 +1,60 @@
+{
+  "name": "platform-kubernetes",
+  "version": "2.0.0",
+  "description": "Kubernetes workflows for platform engineers: baseline and workload hardening, RBAC, debugging, Helm chart review, Karpenter, KEDA, Gateway API (ingress-nginx migration), Linkerd, OpenShift, cluster upgrades, Velero backup and restore drills, and Linux networking. Every answer includes blast radius, validation steps and a rollback plan.",
+  "author": {
+    "name": "Nitin Jain",
+    "email": "5239798+nitinjain999@users.noreply.github.com",
+    "url": "https://github.com/nitinjain999"
+  },
+  "homepage": "https://github.com/nitinjain999/platform-skills",
+  "repository": "https://github.com/nitinjain999/platform-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "kubernetes",
+    "helm",
+    "karpenter",
+    "keda",
+    "gateway-api",
+    "linkerd",
+    "openshift",
+    "cluster-upgrade",
+    "velero",
+    "backup-restore",
+    "linux",
+    "networking",
+    "platform-engineering"
+  ],
+  "userConfig": {
+    "gitops_engine": {
+      "type": "string",
+      "title": "GitOps engine",
+      "description": "flux, argocd, or none. Skills write examples for this engine first.",
+      "default": "flux"
+    },
+    "primary_cloud": {
+      "type": "string",
+      "title": "Primary cloud",
+      "description": "aws, azure, gcp, or multi. Skills lead with this provider's commands and services.",
+      "default": "aws"
+    },
+    "aws_profile_convention": {
+      "type": "string",
+      "title": "AWS CLI profile naming",
+      "description": "How your AWS CLI profiles are named, for example <env>-workload-<team>. Used in printed aws commands. A naming pattern only: never a credential or key.",
+      "default": ""
+    },
+    "required_tag_keys": {
+      "type": "string",
+      "title": "Required tag keys",
+      "description": "Comma-separated tag and label keys every resource must carry, for example owner,cost-center,environment. Used by finops and review checks.",
+      "default": "owner,cost-center,environment"
+    },
+    "github_org": {
+      "type": "string",
+      "title": "GitHub organisation",
+      "description": "Your GitHub organisation, used in workflow, CODEOWNERS and OIDC examples.",
+      "default": ""
+    }
+  }
+}

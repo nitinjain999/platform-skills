@@ -1,6 +1,6 @@
 ---
 name: dynatrace
-description: Deploy and configure Dynatrace — OneAgent Kubernetes Operator, code-level instrumentation, Log Monitoring, custom metrics, SLOs, Dashboards, anomaly detection, Davis AI, and live incident investigation using the Dynatrace MCP server. Covers Terraform-managed Dynatrace resources.
+description: "Deploy and query Dynatrace: Operator and OneAgent on Kubernetes, custom spans, alerting, SLOs and dashboards. Use when OneAgent is not injecting into pods, a service is missing from the Service Map, an SLO shows no data, or asked to write a DynaKube, a DQL query or Dynatrace Terraform."
 argument-hint: "[setup|instrument|monitor|slo|dashboard|investigate|debug] [service or description]"
 title: "Dynatrace Command"
 sidebar_label: "dynatrace"
@@ -9,16 +9,18 @@ custom_edit_url: null
 
 Configure, troubleshoot, or investigate incidents in Dynatrace.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
 ## Mode: setup
 
 Deploy the Dynatrace Operator and OneAgent on Kubernetes.
 
 Steps:
 1. Ask for: environment ID, Kubernetes distribution (EKS/AKS/GKE), monitoring mode (fullStack / cloudNativeFullStack)
-2. Install Operator from a pinned release, never `releases/latest`: `kubectl apply -f .../dynatrace-operator/releases/download/v1.11.0/kubernetes.yaml`
-3. Create Secret with `apiToken` and `dataIngestToken` (store in Kubernetes Secret or secrets manager — never plain values)
+2. Install the Operator from its Helm chart at a pinned version, never the newest release: `helm upgrade --install dynatrace-operator oci://public.ecr.aws/dynatrace/dynatrace-operator --version 1.11.0 --namespace dynatrace --create-namespace --atomic` (Helm 4: `--rollback-on-failure` instead of `--atomic`)
+3. Sync a Secret named after the DynaKube with keys `apiToken` and `dataIngestToken` from the secrets manager (an External Secrets `ExternalSecret`), so no token passes through a shell or lands in Git
 4. Generate `DynaKube` CR with `cloudNativeFullStack` for automatic injection — no pod restarts required
-5. Enable `metadataEnrichment: true` for Kubernetes metadata on all telemetry
+5. Enable `metadataEnrichment.enabled: true` for Kubernetes metadata on all telemetry
 6. Verify injection: `kubectl describe pod <app-pod> | grep dynatrace`
 
 Required token scopes:
@@ -82,9 +84,9 @@ Reference: `references/dynatrace.md` → Terraform Provider
 
 **Live incident investigation using the Dynatrace MCP server.**
 
-Requires the Dynatrace MCP server connected to Claude Code. See setup in `references/dynatrace.md` → MCP Server Setup.
+Requires the remote Dynatrace MCP server connected to Claude Code. See setup in `references/dynatrace.md` → MCP Server Setup; the server's current tools are listed in the Dynatrace MCP documentation linked there. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-skills:incident-response`.
 
-**Cost note**: `execute_dql` queries scan Grail data and may incur costs based on your Dynatrace consumption model. Start with short timeframes (last 1h–24h). Set `DT_GRAIL_QUERY_BUDGET_GB` to cap session spend.
+**Cost note**: DQL queries scan Grail data and may incur costs based on your Dynatrace consumption model. Start with short timeframes (last 1h–24h).
 
 ### Phase 1 — Triage (what is Davis AI seeing?)
 
@@ -133,26 +135,27 @@ fetch spans
 ### Phase 3 — Root cause with Davis AI
 
 Let Davis AI perform automated analysis:
-- Ask Davis Copilot to explain the problem in plain English
-- Run a Davis Analyzer on the affected service for automated root cause analysis
+- Read the root cause and impact that Davis AI recorded in the Problem details
+- Run the server's Davis analyzer tools on the affected service's signals: anomaly and threshold detection, log pattern extraction
 - Find the entity (service, host, process group) at the root of the problem
 
 ```
-Chat with Davis Copilot: "Why is orders-service having elevated error rates since 14:00 UTC?"
-List available Davis analyzers for root cause analysis.
+What root cause and impact does Davis AI give for Problem <problem-id>?
+Check the orders-service error rate for anomalies since 14:00 UTC, and extract the log patterns for that window.
 Find the entity named "orders-service" and show its current health.
 ```
 
 ### Phase 4 — Resolution and follow-up
 
-- Create a Dynatrace Notebook capturing the timeline, DQL queries, and evidence
-- Send a Slack message or email via the MCP notification tools
-- Close the Problem with a resolution note once fix is validated
+The remote server's tools read and analyse: none sends a message, creates a notebook or closes a Problem. Draft each item below, and a person carries it out:
+- A Dynatrace Notebook capturing the timeline, DQL queries, and evidence, created by a person in Dynatrace
+- The Slack update for the incident channel, sent by a person through the team's chat tool
+- The resolution note for the Problem once the fix is validated; a person closes the Problem in Dynatrace, or with the Problems API call in `references/dynatrace.md` → Davis AI Problem Feeds
 
 ```
-Create a Dynatrace notebook summarising the orders-service incident with the DQL queries we ran.
-Send a Slack message to #incidents: "orders-service error rate normalising, fix deployed at <time>."
-Close Problem <problem-id> with message "Root cause: bad deploy at 14:05 UTC, rolled back at 14:22 UTC."
+Draft a notebook summary of the orders-service incident with the DQL queries we ran.
+Draft a Slack message for #incidents: "orders-service error rate normalising, fix deployed at <time>."
+Draft the resolution note for Problem <problem-id>: "Root cause: bad deploy at 14:05 UTC, rolled back at 14:22 UTC."
 ```
 
 Reference: `references/dynatrace.md` → MCP Server Setup, Incident Investigation Workflow
@@ -177,13 +180,15 @@ kubectl -n dynatrace get pods
 # Check injection on app pod
 kubectl describe pod <app-pod> | grep -i dynatrace
 
-# Verify MINT ingestion (custom metrics)
+# Verify MINT ingestion (custom metrics) — token scope: metrics.read
 curl "https://{env}.live.dynatrace.com/api/v2/metrics/query?metricSelector=<your.metric>" \
-  -H "Authorization: Api-Token ${DT_API_TOKEN}"
+  -H "Authorization: Api-Token YOUR_DT_API_TOKEN"
 
-# List open Davis AI problems
+# List open Davis AI problems — token scope: problems.read
 curl "https://{env}.live.dynatrace.com/api/v2/problems?problemSelector=status(OPEN)" \
-  -H "Authorization: Api-Token ${DT_API_TOKEN}"
+  -H "Authorization: Api-Token YOUR_DT_API_TOKEN"
 ```
+
+`YOUR_DT_API_TOKEN` is a placeholder: the user pastes a read-only access token with just those scopes, kept in their secrets manager. Never write the real token into a file or script that gets committed. For interactive work, prefer the Dynatrace MCP server connected through OAuth (`references/dynatrace.md` → MCP Server Setup), so no token passes through a shell.
 
 Provide: symptom → root cause hypothesis → evidence command → fix → validation step

@@ -1,6 +1,6 @@
 ---
 name: azure
-description: Azure identity (Workload Identity, OIDC, Entra ID), resource tagging, AKS platform patterns, RBAC scoping, and production-readiness review — with Terraform generation.
+description: "Set up and review Azure Workload Identity, GitHub Actions OIDC, required tags, AKS and RBAC scope. Use when a pod or workflow needs Azure access without a secret, the AKS MC_ resource group lacks tags, or a service principal holds Owner. Not for Google Cloud: use gcp for that."
 argument-hint: "[identity|tagging|aks|rbac|review] [description or Terraform snippet]"
 title: "Azure Command"
 sidebar_label: "azure"
@@ -10,6 +10,8 @@ custom_edit_url: null
 # Azure Command
 
 Structured guidance for Azure identity, resource governance, AKS platform patterns, and production-readiness review.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Activation
 
@@ -298,6 +300,8 @@ resource "azurerm_kubernetes_cluster_node_pool" "workload" {
 
 ### Post-provision bootstrap sequence
 
+These commands rewrite the local kubeconfig, push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
+
 ```bash
 # Get credentials
 az aks get-credentials \
@@ -317,7 +321,7 @@ flux bootstrap github \
 ```
 
 For Flux patterns → `/platform-skills:gitops`
-For Argo CD → `/platform-skills:gitops`
+For Argo CD → `/platform-skills:argocd`
 
 ### Node pool strategy
 

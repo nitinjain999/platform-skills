@@ -249,62 +249,69 @@ function FeatureStrip() {
   );
 }
 
+// Every command below is copied from INSTALLATION.md, the verified install
+// page. Change it there first, then here.
+const CLONE_COMMANDS = `git clone https://github.com/nitinjain999/platform-skills.git
+cd platform-skills`;
+
 function InstallSection() {
   return (
     <section className="install-section">
       <h2 className="install-section__heading">Install in your agent</h2>
-      <p className="install-section__sub">One command. Works where you work.</p>
+      <p className="install-section__sub">
+        Claude Code installs a plugin. GitHub Copilot, Cursor and Codex install from a clone.{' '}
+        <a href="https://github.com/nitinjain999/platform-skills/blob/main/INSTALLATION.md">
+          INSTALLATION.md
+        </a>{' '}
+        has the full steps.
+      </p>
       <Tabs>
         <TabItem value="claude" label="Claude Code" default>
-          <div className="install-block__step-label">Add to marketplace</div>
+          <div className="install-block__step-label">Add the marketplace</div>
           <CodeBlock language="bash">
-            claude plugin marketplace add https://github.com/nitinjain999/platform-skills
+            claude plugin marketplace add nitinjain999/platform-skills
           </CodeBlock>
           <div className="install-block__step-label">Install</div>
           <CodeBlock language="bash">
-            claude plugin install platform-skills
+            claude plugin install platform-skills@platform-skills
           </CodeBlock>
-          <div className="install-block__step-label">Upgrade to latest</div>
+          <div className="install-block__step-label">Update</div>
           <CodeBlock language="bash">
-            claude plugin update platform-skills
+            {`claude plugin marketplace update platform-skills
+claude plugin update platform-skills@platform-skills`}
           </CodeBlock>
+        </TabItem>
+        <TabItem value="copilot" label="GitHub Copilot">
+          <div className="install-block__step-label">Clone</div>
+          <CodeBlock language="bash">{CLONE_COMMANDS}</CodeBlock>
+          <div className="install-block__step-label">Install into your project</div>
+          <CodeBlock language="bash">
+            ./install.sh --skills --copilot --target /path/to/your-project
+          </CodeBlock>
+          <p>
+            One install covers VS Code, Copilot CLI and the cloud agent. Commit{' '}
+            <code>.agents/skills</code> and <code>.github/copilot-instructions.md</code> so your
+            team and the cloud agent get them.
+          </p>
+          <div className="install-block__step-label">Update</div>
+          <p>
+            Pull the clone, run the same <code>install.sh</code> command again and commit.
+          </p>
         </TabItem>
         <TabItem value="cursor" label="Cursor">
-          <div className="install-block__step-label">Install from marketplace</div>
-          <p>
-            Open Cursor Settings → Rules → search <code>platform-skills</code> in the marketplace.
-          </p>
-          <div className="install-block__step-label">Or install manually</div>
+          <div className="install-block__step-label">Clone</div>
+          <CodeBlock language="bash">{CLONE_COMMANDS}</CodeBlock>
+          <div className="install-block__step-label">Install into your project</div>
           <CodeBlock language="bash">
-            ./install.sh --cursor --target .
-          </CodeBlock>
-          <div className="install-block__step-label">Upgrade</div>
-          <CodeBlock language="bash">
-            ./install.sh --cursor --target . --upgrade
-          </CodeBlock>
-        </TabItem>
-        <TabItem value="copilot" label="VS Code / Copilot">
-          <div className="install-block__step-label">Add to marketplace</div>
-          <CodeBlock language="bash">
-            copilot plugin marketplace add nitinjain999/platform-skills
-          </CodeBlock>
-          <div className="install-block__step-label">Install</div>
-          <CodeBlock language="bash">
-            copilot plugin install platform-skills@platform-skills
-          </CodeBlock>
-          <div className="install-block__step-label">Or install manually</div>
-          <CodeBlock language="bash">
-            ./install.sh --copilot --target .
+            ./install.sh --skills --cursor --target /path/to/your-project
           </CodeBlock>
         </TabItem>
         <TabItem value="codex" label="Codex">
-          <div className="install-block__step-label">Install</div>
+          <div className="install-block__step-label">Clone</div>
+          <CodeBlock language="bash">{CLONE_COMMANDS}</CodeBlock>
+          <div className="install-block__step-label">Install into your project</div>
           <CodeBlock language="bash">
-            codex skill add nitinjain999/platform-skills
-          </CodeBlock>
-          <div className="install-block__step-label">Upgrade</div>
-          <CodeBlock language="bash">
-            codex skill update nitinjain999/platform-skills
+            ./install.sh --skills --target /path/to/your-project
           </CodeBlock>
         </TabItem>
       </Tabs>

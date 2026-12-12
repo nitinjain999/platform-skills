@@ -62,13 +62,14 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'AWS & Azure',
+      label: 'AWS, Azure & Google Cloud',
       items: [
         { type: 'doc', id: 'aws' },
         { type: 'doc', id: 'aws-cloudfront' },
         { type: 'doc', id: 'aws-mcp-profiles' },
         { type: 'doc', id: 'aws-waf' },
         { type: 'doc', id: 'azure' },
+        { type: 'doc', id: 'gcp' },
       ],
     },
     {
@@ -120,6 +121,7 @@ const sidebars = {
       items: [
         { type: 'doc', id: 'platform-operating-model' },
         { type: 'doc', id: 'platform-mindset' },
+        { type: 'doc', id: 'incident-response' },
         { type: 'doc', id: 'dora' },
         { type: 'doc', id: 'chaos' },
         { type: 'doc', id: 'compliance' },

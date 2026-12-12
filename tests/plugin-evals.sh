@@ -13,8 +13,9 @@
 #   --runs N             runs per case per arm (default 1 for --changed, 2 for --all)
 #   --ablation MODE      none | with-without (default none for --changed, with-without for --all)
 #   --max-cost-usd X     hard ceiling for this invocation (default 3 for --changed,
-#                        6 for --all: six cases cost about $2.40 per with+without
-#                        run pair, so 2 runs is about $4.80)
+#                        15 for --all: six cases cost about $2.40 per with+without
+#                        run pair, so the 17 cases at 2 runs should come to about
+#                        $13.60. That figure is extrapolated, not yet measured.)
 #   --model M            pin the agent model (recommended in CI)
 #   --judge-model M      pin the judge model (only llm/baseline graders use it)
 #   --update-baseline    write the scores of this run to plugin-evals/baseline.json
@@ -53,7 +54,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$MODE" ] || { echo "choose --changed <base-ref> or --all" >&2; exit 3; }
-[ "$MODE" = all ] && RUNS="${RUNS:-2}" ABLATION="${ABLATION:-with-without}" COST="${COST:-6}"
+[ "$MODE" = all ] && RUNS="${RUNS:-2}" ABLATION="${ABLATION:-with-without}" COST="${COST:-15}"
 [ "$MODE" = changed ] && RUNS="${RUNS:-1}" ABLATION="${ABLATION:-none}" COST="${COST:-3}"
 
 command -v claude >/dev/null 2>&1 || { echo "claude CLI not found" >&2; exit 3; }
@@ -70,6 +71,14 @@ DOMAIN_MAP='
 ^(skills/(kyverno|opa|kubernetes)/|references/kyverno\.md$)	kyverno
 ^(skills/(openshift|kubernetes)/|references/openshift\.md$)	openshift
 ^(skills/(kubescape|kubescape-operator|trivy|kyverno)/|references/kubescape(-operator)?\.md$|examples/kubescape(-operator)?/)	kubescape
+^(skills/(kubernetes|debug)/|references/kubernetes\.md$|examples/kubernetes/)	kubernetes
+^(skills/(helmchart|debug)/|references/helm\.md$|examples/helm/)	helmchart
+^(skills/(terraform|pr-review)/|references/terraform\.md$|examples/terraform/)	terraform
+^(skills/(github-actions|zizmor|pr-review)/|references/(github-actions|zizmor)\.md$|examples/github-actions/)	github-actions
+^(skills/(observability|debug)/|references/observability\.md$|examples/observability/)	observability
+^(skills/dora/|references/dora\.md$|examples/dora/)	dora
+^(skills/ai-governance/|references/ai-governance\.md$|examples/ai-governance/)	ai-governance
+^(skills/document/|references/documentation\.md$|examples/documentation/)	document
 ^(skills/platform-skills/|SKILL\.md$|\.claude-plugin/plugin\.json$|plugin-evals/|tests/plugin-evals\.sh$)	ALL
 '
 
@@ -79,7 +88,7 @@ if [ "$MODE" = changed ]; then
   all=0
   while IFS=$'\t' read -r re tag; do
     [ -z "$re" ] && continue
-    if printf '%s\n' "$changed" | grep -qE "$re"; then
+    if grep -qE "$re" <<< "$changed"; then
       if [ "$tag" = ALL ]; then all=1; else TAGS+=("$tag"); fi
     fi
   done <<< "$DOMAIN_MAP"

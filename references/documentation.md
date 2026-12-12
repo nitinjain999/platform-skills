@@ -140,7 +140,8 @@ class OrdersClient {
 
 ```bash
 tsc --noEmit                           # type-check all JSDoc
-npx typedoc --out docs src/            # generate HTML docs
+typedoc --version                      # TypeDoc installed? If not, stop: https://typedoc.org/
+typedoc --out docs src/                # generate HTML docs
 ```
 
 ---
@@ -267,8 +268,9 @@ security:
 ### Validation
 
 ```bash
-npx @redocly/cli lint openapi.yaml
-npx @redocly/cli build-docs openapi.yaml --output docs/api.html
+redocly --version                       # Redocly CLI installed? If not, stop: https://redocly.com/docs/cli/installation
+redocly lint openapi.yaml
+redocly build-docs openapi.yaml --output docs/api.html
 ```
 
 ---
@@ -350,15 +352,13 @@ export class OrdersController {
 ### Python — interrogate
 
 ```bash
-pip install interrogate
+# Install instructions: https://interrogate.readthedocs.io/en/latest/#installation
 interrogate --fail-under=80 --ignore-init-method src/
 ```
 
-### TypeScript — typedoc-coverage
+### TypeScript
 
-```bash
-npx typedoc-coverage --fail-under=80 src/
-```
+No coverage command is given for TypeScript: `typedoc-coverage`, which this section used to name, is not a published npm package. TypeDoc's own [`validation.notDocumented`](https://typedoc.org/documents/Options.Validation.html) option warns for each symbol that has no doc comment; otherwise report the documented and undocumented public symbols by count.
 
 ### Coverage Targets
 
@@ -394,7 +394,8 @@ nav:
 ```
 
 ```bash
-pip install mkdocs-material mkdocstrings[python]
+# Install instructions: https://squidfunk.github.io/mkdocs-material/getting-started/
+#                       https://mkdocstrings.github.io/#installation
 mkdocs serve     # preview at http://localhost:8000
 mkdocs build     # output to site/
 ```
@@ -412,7 +413,9 @@ mkdocs build     # output to site/
 npm install @example/orders-sdk
 
 ## Quick Start
-const client = new OrdersClient({ apiKey: process.env.API_KEY });
+// The client reads its key from the ORDERS_API_KEY environment variable.
+// Keep the key in a secret store; never put it in source code.
+const client = new OrdersClient();
 const order = await client.orders.create({ productId: "prod-1", quantity: 1 });
 
 ## Next Steps

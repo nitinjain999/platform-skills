@@ -89,7 +89,7 @@ jobs:
             -var-file="${{ inputs.tfvars_file }}" \
             -out=tfplan \
             -detailed-exitcode \
-            -no-color || echo "exitcode=$?" >> $GITHUB_OUTPUT
+            -no-color || echo "exitcode=$?" >> "$GITHUB_OUTPUT"
 
       - name: Generate plan summary
         if: always()

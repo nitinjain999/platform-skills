@@ -1,6 +1,6 @@
 ---
 name: document
-description: Generate, format, and validate code documentation — docstrings, JSDoc, OpenAPI/Swagger specs, documentation sites, and developer guides.
+description: "Generate and validate code documentation: docstrings, JSDoc, OpenAPI specs, docs sites and developer guides. Use when asked to add docstrings, write or lint an openapi.yaml, set up MkDocs, TypeDoc or Docusaurus, or write a getting started guide. Not for animated diagrams: use awesome-docs for that."
 argument-hint: "[docstrings|openapi|site|guide] [language/framework] [path or description]"
 title: "Document Command"
 sidebar_label: "document"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Generate or improve technical documentation for a codebase or API.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Mode: docstrings
 
@@ -20,7 +22,7 @@ Steps:
 4. Validate examples compile and run:
    - Python: `python -m doctest file.py` or `pytest --doctest-modules`
    - TypeScript: `tsc --noEmit`
-5. Generate coverage report: `interrogate --fail-under=80 src/` (Python) or `npx typedoc-coverage` (TypeScript)
+5. Generate coverage report (Python): if `interrogate` is installed (`interrogate --version`), run `interrogate --fail-under=80 src/`; if it is not, say so and link its install page (https://interrogate.readthedocs.io/en/latest/#installation) instead of installing it. TypeScript has no coverage command here: report the documented and undocumented public symbols counted in step 2
 
 Rules:
 - Do NOT document obvious getters/setters verbosely
@@ -40,8 +42,8 @@ Steps:
 4. Extract shared responses (400, 401, 404, 500) into `components/responses`
 5. Add `operationId` for every operation
 6. Add security scheme and apply globally or per-operation
-7. Validate: `npx @redocly/cli lint openapi.yaml`
-8. Generate HTML preview: `npx @redocly/cli build-docs openapi.yaml`
+7. Validate: if Redocly CLI is installed (`redocly --version`), run `redocly lint openapi.yaml`; if it is not, say so and link its install page (https://redocly.com/docs/cli/installation) instead of fetching it with a package runner
+8. Generate HTML preview, under the same check: `redocly build-docs openapi.yaml`
 
 For FastAPI: document with Pydantic model `Field(description=...)` and docstrings on route functions — auto-generates `/docs`.
 For NestJS: use `@ApiProperty`, `@ApiOperation`, `@ApiResponse` decorators.

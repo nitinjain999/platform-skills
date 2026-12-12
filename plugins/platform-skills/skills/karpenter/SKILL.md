@@ -1,6 +1,6 @@
 ---
 name: karpenter
-description: Design, install, debug, review, plan capacity, audit scaling history, migrate from Cluster Autoscaler, and upgrade Karpenter v1.x on EKS. Covers NodePool, EC2NodeClass, NodeClaim, Spot diversity, disruption strategy, Pod Identity/IRSA, interruption queue, private clusters, AMI rotation, and GitOps integration. Use when asked to "set up Karpenter", "debug why nodes aren't provisioning", "review my NodePool", "what would Karpenter provision for this workload", "why did this node terminate", "migrate from CA", or "upgrade Karpenter".
+description: "Design, debug, review and upgrade Karpenter node autoscaling on EKS. Use when pods stay Pending with Karpenter, nodes are not scaling, a node was consolidated or terminated unexpectedly, or to set up Karpenter, review a NodePool or EC2NodeClass, or migrate from Cluster Autoscaler."
 argument-hint: "[generate|debug|review|audit|plan|migrate|upgrade] [description or file path]"
 title: "Karpenter Command"
 sidebar_label: "karpenter"
@@ -9,10 +9,14 @@ custom_edit_url: null
 
 Design, install, debug, review, plan capacity, audit, migrate, and upgrade Karpenter on EKS.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+```bash
 # Verify current stable version before installing (Karpenter uses OCI, not a Helm repo):
 crane ls public.ecr.aws/karpenter/karpenter | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -5
 # Pin to the version from that output, e.g.:
 # helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version x.y.z
+```
 
 All guidance targets the `karpenter.sh/v1` API. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0 — if you are on v0.x, use `migrate` mode first.
 
@@ -144,11 +148,12 @@ Diagnose why pods are stuck Pending or nodes are not provisioning.
    | `Pods evicted unexpectedly` | Consolidation or expiration | Node annotation `karpenter.sh/disruption-reason` |
    | Private cluster: `node never registers` | Karpenter cannot reach EC2/SQS APIs | VPC endpoints: EC2, SQS, ECR, SSM, S3 |
 
-3. For IAM errors — test the exact API calls Karpenter makes:
+3. For IAM errors — test the exact API calls Karpenter makes. This starts a pod under the controller's ServiceAccount, so show the command and let the user run it:
    ```bash
-   # Test from a pod in the karpenter namespace using the controller SA
-   kubectl run -it --rm debug --image=amazon/aws-cli \
-     --serviceaccount=karpenter -n karpenter -- \
+   # Test from a pod in the karpenter namespace using the controller SA (image pinned by digest)
+   kubectl run -it --rm debug \
+     --image=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd \
+     --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"karpenter"}}' -n karpenter -- \
      aws ec2 describe-instance-types --region eu-north-1
    ```
 
@@ -252,7 +257,7 @@ Reconstruct what scaled out or in, when, and why — for post-incident analysis 
 
    # Check what was Pending at the time (requires events within TTL)
    kubectl get events -n <workload-ns> \
-     --field-selector reason=TriggeredScaleUp \
+     --field-selector reason=Nominated \
      --sort-by='.lastTimestamp'
    ```
 
@@ -369,10 +374,10 @@ Move a cluster from Cluster Autoscaler to Karpenter safely.
    - [ ] Node IAM role tags include `karpenter.sh/discovery: <cluster-name>`
    - [ ] Interruption queue created and Karpenter controller has SQS permissions
    - [ ] `karpenter.sh/discovery` tag applied to subnets and security groups
-   - [ ] Test NodePool provisions a node: `kubectl run test --image=nginx --restart=Never`
+   - [ ] Test NodePool provisions a node: `kubectl run test --image=nginx:1.31.11@sha256:cacb487b866d9ff19a3c0080eff3cd5279eb9fdf7cb87a8d7b2a48670c558d05 --restart=Never` (image pinned by digest)
    - [ ] CA and Karpenter are NOT both active on the same nodes — they will fight
 
-3. Cordon CA-managed nodes to prevent new scheduling, then drain:
+3. Cordon CA-managed nodes to prevent new scheduling, then drain. Steps 3 and 5 change the cluster: show the commands and let the user run them once the checklist passes; never run them yourself:
    ```bash
    # Scale CA to 0 replicas first — stops CA from interfering
    kubectl scale deployment cluster-autoscaler -n kube-system --replicas=0
@@ -464,10 +469,9 @@ Upgrade Karpenter, including the v0.x → v1.x CRD migration.
    | `spec.amiSelector` | `spec.amiSelectorTerms` (list) |
    | `spec.instanceProfile` | `spec.instanceProfile` or `spec.role` |
 
-4. For patch/minor upgrades (v1.x → v1.y):
+4. For patch/minor upgrades (v1.x → v1.y), show the diff and let the user run the upgrade, and the rollback in step 6; never run `helm upgrade` or `helm rollback` yourself:
    ```bash
-   # Check release notes for deprecated fields or changed defaults
-   helm repo update
+   # Check release notes for deprecated fields or changed defaults; the chart is OCI, so there is no repo to update
    helm diff upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
      --version <target-version> \
      --namespace karpenter \

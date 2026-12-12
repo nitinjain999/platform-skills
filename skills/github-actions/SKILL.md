@@ -1,6 +1,6 @@
 ---
 name: github-actions
-description: Design, review, secure, and debug GitHub Actions workflows — reusable workflows, OIDC federation, SHA pinning, token scoping, promotion orchestration, and CI failure diagnosis.
+description: "Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions. Use when writing or fixing a file in .github/workflows, a CI job fails, you see Resource not accessible by integration, or OIDC login is rejected. Not for a zizmor audit: use zizmor for that."
 argument-hint: "[design|security|review|debug] [workflow file path or description]"
 title: "GitHub Actions Command"
 sidebar_label: "github-actions"
@@ -10,6 +10,8 @@ custom_edit_url: null
 # GitHub Actions Command
 
 Structured guidance for designing, hardening, reviewing, and debugging GitHub Actions workflows.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Activation
 
@@ -128,7 +130,8 @@ promote:
 **Handoffs:**
 - Extracting repeated steps → `/platform-skills:composite-actions`
 - Terraform plan/apply in the workflow → `/platform-skills:terraform`
-- GitOps reconciler that picks up the promotion commit → `/platform-skills:gitops`
+- GitOps reconciler that picks up the promotion commit → `/platform-skills:fluxcd` (Flux) or `/platform-skills:argocd` (Argo CD); a reconcile or sync that keeps failing → `/platform-skills:gitops`
+- Keyless Google Cloud access from a workflow (Workload Identity Federation) → `/platform-skills:gcp`
 
 ---
 
@@ -225,8 +228,8 @@ jobs:
 ### Secret hygiene
 
 - Store secrets in GitHub Environments, not at repository level, for deployment secrets
-- Never print secrets: avoid `echo $SECRET` in `run:` steps
-- Mask dynamic secrets: `echo "::add-mask::${DYNAMIC_SECRET}"`
+- Never print a secret in a `run:` step, not even to debug: GitHub masks the exact secret string, but a transformed copy (base64, JSON-escaped, split across lines) prints in clear
+- Mask a value a step generates at runtime (a token returned by an API, for example) with the `::add-mask::` workflow command before anything can print it
 - Rotate long-lived tokens on a schedule; prefer OIDC to eliminate them
 - Audit secret usage: `gh secret list` and `gh secret list --env <env>`
 
@@ -319,14 +322,24 @@ permissions:
 3. Confirm the workflow is running from the branch/environment specified in the condition
 4. For environment-scoped trust: `repo:org/repo:environment:production` — job must use `environment: production`
 
+Work out the `sub` claim from the run's context instead of requesting the OIDC token in a step: a step that fetches the token holds a live credential, and one wrong `echo` puts it in the log.
+
 ```yaml
-# Decode the OIDC token to inspect claims (add a debug step temporarily)
-- name: Inspect OIDC token claims
+# Temporary debug step: prints the inputs to the default sub claim, no token involved
+- name: Show OIDC subject inputs
+  env:
+    REPO: ${{ github.repository }}
+    EVENT: ${{ github.event_name }}
+    REF: ${{ github.ref }}
   run: |
-    TOKEN=$(curl -sSfL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r '.value')
-    echo "${TOKEN}" | cut -d. -f2 | base64 -d 2>/dev/null | jq
+    echo "repo=$REPO event=$EVENT ref=$REF"
+    # Default sub, first match wins:
+    #   job sets environment: <name>  -> repo:<repo>:environment:<name>
+    #   pull_request event            -> repo:<repo>:pull_request
+    #   anything else                 -> repo:<repo>:ref:<ref>
 ```
+
+A repository or organization can replace the default format. Check with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`: `"use_default": false` means the claim is built from `include_claim_keys` instead. Compare the result with the trust policy's `token.actions.githubusercontent.com:sub` condition.
 
 **Expression evaluates to empty**
 

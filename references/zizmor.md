@@ -44,50 +44,7 @@ State these limits before promising coverage — they drive every false-negative
 
 ## Bootstrap
 
-Prefer `uv` — it is the fastest path and needs no persistent install.
-
-### One-shot, no install (recommended for ad-hoc runs)
-
-```bash
-# uvx runs a pinned zizmor without polluting the environment
-uvx zizmor@1.29.0 --version
-```
-
-### macOS
-
-```bash
-brew install zizmor
-```
-
-### Python ecosystem
-
-```bash
-# pipx keeps zizmor isolated from project virtualenvs
-pipx install zizmor
-
-# or plain pip inside an activated venv
-pip install zizmor
-```
-
-### Cargo
-
-```bash
-cargo install --locked zizmor
-```
-
-### Docker
-
-```bash
-# Pin the tag. `:latest` moves under you, so a CI run that passed yesterday
-# can fail today on audits that did not exist when you wrote the gate.
-docker pull ghcr.io/zizmorcore/zizmor:1.29.0
-
-# Pin the digest where reproducibility matters. A tag is a mutable pointer;
-# zizmor's own `unpinned-images` audit flags tag-only image references.
-docker pull ghcr.io/zizmorcore/zizmor:1.29.0@sha256:863026d54f91271b10b60b67ad8054cb37120167e162482597db102b3026a284
-```
-
-Also packaged for conda-forge, Nix, Arch (`pacman -S zizmor`), and Alpine/Chimera (`apk add zizmor`).
+`/platform-skills:zizmor` runs a `zizmor` that is already installed: check with `zizmor --version`. If it is missing, stop and follow zizmor's own installation page, https://docs.zizmor.sh/installation/, which covers the package managers and the container image; the command never installs zizmor and never fetches it through a package runner. Install a pinned version (this guide is verified against `1.29.0`), and pin the container image by digest: `:latest` moves under you, and zizmor's own `unpinned-images` audit flags tag-only image references.
 
 ### Minimum version guard
 

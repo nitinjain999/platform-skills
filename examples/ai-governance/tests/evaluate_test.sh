@@ -58,31 +58,53 @@ test_claude_deny_envelope() {
 
 test_claude_deny_envelope
 
-test_copilot_allow_envelope() {
+# A pass prints nothing and exits 0. An explicit allow decision would skip the
+# user's own permission prompt for the call; silence leaves the call to the
+# normal permission rules.
+test_copilot_allow_prints_nothing() {
   PLATFORM="copilot"
   local out exit_code
   out="$(emit_decision "allow" 2>/dev/null)"
   exit_code=$?
-  assert_eq "copilot allow envelope" \
-    '{"permissionDecision":"allow"}' \
-    "$out"
+  assert_eq "copilot allow prints nothing" "" "$out"
   assert_eq "copilot allow exit code" "0" "$exit_code"
 }
 
-test_copilot_allow_envelope
+test_copilot_allow_prints_nothing
 
-test_claude_allow_envelope() {
+test_claude_allow_prints_nothing() {
   PLATFORM="claude"
   local out exit_code
   out="$(emit_decision "allow" 2>/dev/null)"
   exit_code=$?
-  assert_eq "claude allow envelope" \
-    '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' \
-    "$out"
+  assert_eq "claude allow prints nothing" "" "$out"
   assert_eq "claude allow exit code" "0" "$exit_code"
 }
 
-test_claude_allow_envelope
+test_claude_allow_prints_nothing
+
+test_ci_allow_prints_nothing() {
+  # --mode=ci with no --platform is what the merge-time workflow runs. The
+  # workflow reads the exit code and the audit log, never stdout.
+  local saved_mode="$MODE"
+  MODE="ci"; PLATFORM=""
+  local out exit_code
+  out="$(emit_decision "allow" 2>/dev/null)"
+  exit_code=$?
+  MODE="$saved_mode"; PLATFORM="copilot"
+  assert_eq "ci allow prints nothing" "" "$out"
+  assert_eq "ci allow exit code" "0" "$exit_code"
+}
+
+test_ci_allow_prints_nothing
+
+test_evaluator_has_no_explicit_allow() {
+  # Regression guard: the same pattern scripts/directory-scan.sh flags.
+  assert_eq "evaluate.sh carries no explicit allow decision" "0" \
+    "$(grep -cE 'permissionDecision"?[[:space:]]*:[[:space:]]*"allow"' "$EVAL" || true)"
+}
+
+test_evaluator_has_no_explicit_allow
 
 test_deny_exit_codes() {
   # Verify deny always exits with code 2
@@ -182,7 +204,7 @@ YAML
   rc=$?
   assert_eq "missing yq denies, exit 2" "2" "$rc"
   assert_eq "missing yq reason specific" "true" \
-    "$(echo "$out" | grep -q "yq not installed" && echo true || echo false)"
+    "$(grep -q "yq not installed" <<< "$out" && echo true || echo false)"
   rm -rf "$tmp"
 }
 
@@ -230,7 +252,7 @@ YAML
   rc=$?
   assert_eq "scalar protected_paths denies, exit 2" "2" "$rc"
   assert_eq "scalar protected_paths reason specific" "true" \
-    "$(echo "$out" | grep -q "policy_load_failed: .protected_paths must be a list" && echo true || echo false)"
+    "$(grep -q "policy_load_failed: .protected_paths must be a list" <<< "$out" && echo true || echo false)"
   rm -rf "$tmp"
 }
 
@@ -465,14 +487,16 @@ test_decide_audit_tier_allows_and_logs() {
   PLATFORM="copilot"
   local tmp; tmp="$(mktemp -d)"
   cd "$tmp" || return 1
-  local out
+  local out rc
   out="$(decide "true" "protected_paths" "secrets/** (secrets/config.yaml)" "secrets/config.yaml" 2>/dev/null)"
+  rc=$?
   local logged outcome_field rule_field
   logged="$(grep -c "would_deny" .ai-governance/audit.log 2>/dev/null || true)"
   outcome_field="$(awk -F'\t' 'NR==1{print $3}' .ai-governance/audit.log 2>/dev/null)"
   rule_field="$(awk -F'\t' 'NR==1{print $4}' .ai-governance/audit.log 2>/dev/null)"
   cd - >/dev/null || return 1
-  assert_eq "audit tier: allow envelope" '{"permissionDecision":"allow"}' "$out"
+  assert_eq "audit tier: a would-deny prints nothing" "" "$out"
+  assert_eq "audit tier: exit 0" "0" "$rc"
   assert_eq "audit tier: would_deny logged" "1" "$logged"
   assert_eq "audit tier: outcome field is exactly would_deny" "would_deny" "$outcome_field"
   assert_eq "audit tier: rule field is a short stable code" "protected_paths" "$rule_field"
@@ -494,7 +518,7 @@ test_decide_force_deny_overrides_tier() {
   assert_eq "force_deny under audit tier: exit 2" "2" "$rc"
   assert_eq "force_deny under audit tier: real deny logged" "deny" "$outcome_field"
   assert_eq "force_deny under audit tier: deny envelope" "true" \
-    "$(echo "$out" | grep -q '"permissionDecision":"deny"' && echo true || echo false)"
+    "$(grep -q '"permissionDecision":"deny"' <<< "$out" && echo true || echo false)"
   rm -rf "$tmp"
 }
 
@@ -534,17 +558,21 @@ test_hook_mode_allow_when_no_match() {
   DENIED_COMMANDS=()
   PLATFORM="copilot"
   local tmp; tmp="$(mktemp -d)"; cd "$tmp" || return 1
-  local out
+  local out rc
   out="$(echo '{"toolName":"edit","toolArgs":{"path":"src/app.py"}}' | run_hook_mode 2>/dev/null)"
+  rc=$?
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "unrelated edit allowed" '{"permissionDecision":"allow"}' "$out"
+  assert_eq "unrelated edit passes silently" "" "$out"
+  assert_eq "unrelated edit exits 0" "0" "$rc"
 }
 
 test_hook_mode_no_path_no_command() {
   PLATFORM="copilot"
-  local out
+  local out rc
   out="$(echo '{"toolName":"read"}' | run_hook_mode 2>/dev/null)"
-  assert_eq "no path/command falls through to allow" '{"permissionDecision":"allow"}' "$out"
+  rc=$?
+  assert_eq "no path/command passes silently" "" "$out"
+  assert_eq "no path/command exits 0" "0" "$rc"
 }
 
 test_source_only_suppresses_main_with_other_flags() {
@@ -562,12 +590,13 @@ test_hook_mode_read_of_protected_path_allows() {
   DENIED_COMMANDS=()
   PLATFORM="copilot"
   local tmp; tmp="$(mktemp -d)"; cd "$tmp" || return 1
-  local out log_written
+  local out rc log_written
   out="$(echo '{"toolName":"read","toolArgs":{"path":".github/workflows/release.yml"}}' | run_hook_mode 2>/dev/null)"
+  rc=$?
   log_written="$([[ -e .ai-governance/audit.log ]] && echo true || echo false)"
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "copilot read of a protected path is allowed under block tier" \
-    '{"permissionDecision":"allow"}' "$out"
+  assert_eq "copilot read of a protected path passes silently under block tier" "" "$out"
+  assert_eq "copilot read of a protected path exits 0" "0" "$rc"
   assert_eq "an allowed read writes no audit line" "false" "$log_written"
 }
 
@@ -577,11 +606,12 @@ test_hook_mode_claude_read_tool_allows() {
   DENIED_COMMANDS=()
   PLATFORM="claude"
   local tmp; tmp="$(mktemp -d)"; cd "$tmp" || return 1
-  local out
+  local out rc
   out="$(echo '{"tool_name":"Read","tool_input":{"file_path":".github/workflows/release.yml"}}' | run_hook_mode 2>/dev/null)"
+  rc=$?
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "claude Read of a protected path is allowed under block tier" \
-    '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' "$out"
+  assert_eq "claude Read of a protected path passes silently under block tier" "" "$out"
+  assert_eq "claude Read of a protected path exits 0" "0" "$rc"
 }
 
 test_hook_mode_write_of_protected_path_denies() {
@@ -654,7 +684,7 @@ test_post_event_logs_completion_only() {
   assert_eq "post event rule field is post_tool_use" "post_tool_use" \
     "$(printf '%s\n' "$log" | awk -F'\t' 'NR==1{print $4}')"
   assert_eq "post event does not re-evaluate rules" "false" \
-    "$(printf '%s\n' "$log" | grep -q "would_deny" && echo true || echo false)"
+    "$(grep -q "would_deny" <<< "$log" && echo true || echo false)"
 }
 
 test_check_mode_hook_writes_no_audit_log() {
@@ -708,7 +738,7 @@ test_ci_mode_protected_path_denies() {
   cd - >/dev/null || return 1; rm -rf "$tmp"
   assert_eq "ci mode protected path: exit 2" "2" "$rc"
   assert_eq "ci mode protected path: deny reason" "true" \
-    "$(echo "$out" | grep -q "protected_paths" && echo true || echo false)"
+    "$(grep -q "protected_paths" <<< "$out" && echo true || echo false)"
 }
 
 test_ci_mode_max_diff_files() {
@@ -724,7 +754,7 @@ test_ci_mode_max_diff_files() {
   cd - >/dev/null || return 1; rm -rf "$tmp"
   assert_eq "ci mode max_diff_files: exit 2" "2" "$rc"
   assert_eq "ci mode max_diff_files: reason" "true" \
-    "$(echo "$out" | grep -q "max_diff_files" && echo true || echo false)"
+    "$(grep -q "max_diff_files" <<< "$out" && echo true || echo false)"
 }
 
 test_ci_mode_allow_when_clean() {
@@ -734,10 +764,12 @@ test_ci_mode_allow_when_clean() {
   REQUIRE_DISCLOSURE="false"
   PLATFORM="copilot"
   local tmp; tmp="$(mktemp -d)"; cd "$tmp" || return 1
-  local out
+  local out rc
   out="$(printf '%s\0' "src/app.py" | run_ci_mode 2>/dev/null)"
+  rc=$?
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "ci mode allow when nothing matches" '{"permissionDecision":"allow"}' "$out"
+  assert_eq "ci mode passes silently when nothing matches" "" "$out"
+  assert_eq "ci mode exits 0 when nothing matches" "0" "$rc"
 }
 
 test_ci_mode_protected_path_denies
@@ -757,7 +789,7 @@ test_ci_mode_aggregate_not_per_file() {
   out="$(printf '%s\0%s\0%s\0' "a.txt" "b.txt" "c.txt" | run_ci_mode 2>/dev/null)"
   cd - >/dev/null || return 1; rm -rf "$tmp"
   assert_eq "aggregate max_diff_files fires from one invocation" "true" \
-    "$(echo "$out" | grep -q "max_diff_files: 3 > 2" && echo true || echo false)"
+    "$(grep -q "max_diff_files: 3 > 2" <<< "$out" && echo true || echo false)"
 }
 
 test_ci_mode_aggregate_not_per_file
@@ -780,11 +812,11 @@ test_ci_mode_reports_every_violation() {
   cd - >/dev/null || return 1; rm -rf "$tmp"
   assert_eq "multi-violation: exit 2" "2" "$rc"
   assert_eq "multi-violation: first protected path reported" "true" \
-    "$(echo "$out" | grep -q "a.yml" && echo true || echo false)"
+    "$(grep -q "a.yml" <<< "$out" && echo true || echo false)"
   assert_eq "multi-violation: second protected path also reported" "true" \
-    "$(echo "$out" | grep -q "b.yml" && echo true || echo false)"
+    "$(grep -q "b.yml" <<< "$out" && echo true || echo false)"
   assert_eq "multi-violation: max_diff_files evaluated despite earlier hits" "true" \
-    "$(echo "$out" | grep -q "max_diff_files: 3 > 2" && echo true || echo false)"
+    "$(grep -q "max_diff_files: 3 > 2" <<< "$out" && echo true || echo false)"
   assert_eq "multi-violation: one audit line per violation" "3" \
     "$(printf '%s\n' "$log" | grep -c . || true)"
 }
@@ -808,9 +840,9 @@ test_ci_mode_self_disable_denies_under_audit() {
   cd - >/dev/null || return 1; rm -rf "$tmp"
   assert_eq "self-disable under audit tier: exit 2" "2" "$rc"
   assert_eq "self-disable under audit tier: self_disable in reason" "true" \
-    "$(echo "$out" | grep -q "self_disable" && echo true || echo false)"
+    "$(grep -q "self_disable" <<< "$out" && echo true || echo false)"
   assert_eq "self-disable under audit tier: logs a real deny, never would_deny" "false" \
-    "$(printf '%s\n' "$log" | grep -q "would_deny" && echo true || echo false)"
+    "$(grep -q "would_deny" <<< "$log" && echo true || echo false)"
 }
 
 test_ci_mode_governance_asset_alone_follows_tier() {
@@ -822,16 +854,17 @@ test_ci_mode_governance_asset_alone_follows_tier() {
   REQUIRE_DISCLOSURE="false"
   PLATFORM="copilot"
   local tmp; tmp="$(mktemp -d)"; cd "$tmp" || return 1
-  local out log
+  local out rc log
   out="$(printf '%s\0' ".ai-governance.yaml" | run_ci_mode 2>/dev/null)"
+  rc=$?
   log="$(cat .ai-governance/audit.log 2>/dev/null)"
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "governance asset alone under audit is allowed" \
-    '{"permissionDecision":"allow"}' "$out"
+  assert_eq "governance asset alone under audit passes silently" "" "$out"
+  assert_eq "governance asset alone under audit exits 0" "0" "$rc"
   assert_eq "governance asset alone logs would_deny" "would_deny" \
     "$(printf '%s\n' "$log" | awk -F'\t' 'NR==1{print $3}')"
   assert_eq "governance asset alone does not fire self_disable" "false" \
-    "$(printf '%s\n' "$log" | grep -q "self_disable" && echo true || echo false)"
+    "$(grep -q "self_disable" <<< "$log" && echo true || echo false)"
 }
 
 test_ci_mode_self_disable_denies_under_audit
@@ -855,7 +888,7 @@ test_ci_mode_warn_tier_is_distinct_from_audit() {
   printf '%s\0' ".github/workflows/release.yml" | run_ci_mode >/dev/null 2>&1
   audit_field="$(awk -F'\t' 'NR==1{print $3}' .ai-governance/audit.log 2>/dev/null)"
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "warn tier allows the PR through" '{"permissionDecision":"allow"}' "$warn_out"
+  assert_eq "warn tier lets the PR through silently" "" "$warn_out"
   assert_eq "warn tier exits 0" "0" "$warn_rc"
   assert_eq "warn tier outcome is would_deny_warn" "would_deny_warn" "$warn_field"
   assert_eq "audit tier outcome is would_deny" "would_deny" "$audit_field"
@@ -913,10 +946,12 @@ test_ci_mode_empty_stdin() {
   REQUIRE_DISCLOSURE="false"
   PLATFORM="copilot"
   local tmp; tmp="$(mktemp -d)"; cd "$tmp" || return 1
-  local out
+  local out rc
   out="$(printf "" | run_ci_mode 2>/dev/null)"
+  rc=$?
   cd - >/dev/null || return 1; rm -rf "$tmp"
-  assert_eq "ci mode allows on empty stdin (no changed files)" '{"permissionDecision":"allow"}' "$out"
+  assert_eq "ci mode passes silently on empty stdin (no changed files)" "" "$out"
+  assert_eq "ci mode exits 0 on empty stdin" "0" "$rc"
 }
 
 test_ci_mode_empty_stdin
@@ -941,10 +976,117 @@ test_ci_mode_require_disclosure_without_base_ref_denies() {
   BASE_REF="$saved_base_ref"
   assert_eq "require_disclosure without base-ref denies, exit 2" "2" "$rc"
   assert_eq "reason names the missing base-ref" "true" \
-    "$(echo "$out" | grep -q "require_disclosure" && echo true || echo false)"
+    "$(grep -q "require_disclosure" <<< "$out" && echo true || echo false)"
 }
 
 test_ci_mode_require_disclosure_without_base_ref_denies
+
+# End to end through the real script, as a hook runs it. A PreToolUse allow
+# decision skips the user's own permission prompt, so every outcome that lets
+# the call through (a pass, and a would-deny under warn or audit) must print
+# nothing and exit 0. Deny output and the audit log are unchanged.
+run_hook_e2e() {  # run_hook_e2e <dir> <platform> <payload>; sets E2E_OUT, E2E_RC
+  E2E_RC=0
+  E2E_OUT="$(cd "$1" && printf '%s' "$3" \
+    | bash "$EVAL" --mode=hook --platform="$2" --event=preToolUse --policy="$1/policy.yaml" 2>/dev/null)" \
+    || E2E_RC=$?
+}
+
+write_e2e_policy() {  # write_e2e_policy <dir> <tier>
+  cat > "$1/policy.yaml" << YAML
+version: 1
+source: local
+enforcement: $2
+protected_paths:
+  - ".github/workflows/**"
+denied_commands:
+  - "rm -rf"
+YAML
+}
+
+test_e2e_allow_prints_nothing() {
+  local platform pass_payload hit_payload deny_envelope tier tmp log expected_outcome
+  for platform in claude copilot; do
+    if [[ "$platform" == "claude" ]]; then
+      pass_payload='{"tool_name":"Write","tool_input":{"file_path":"src/app.py","content":"x"}}'
+      hit_payload='{"tool_name":"Write","tool_input":{"file_path":".github/workflows/release.yml","content":"x"}}'
+      deny_envelope='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"protected_paths: .github/workflows/** (.github/workflows/release.yml)"}}'
+    else
+      pass_payload='{"toolName":"edit","toolArgs":{"path":"src/app.py","content":"x"}}'
+      hit_payload='{"toolName":"edit","toolArgs":{"path":".github/workflows/release.yml","content":"x"}}'
+      deny_envelope='{"permissionDecision":"deny","permissionDecisionReason":"protected_paths: .github/workflows/** (.github/workflows/release.yml)"}'
+    fi
+
+    # A passing call under block: silent, exit 0, nothing logged.
+    tmp="$(mktemp -d)"
+    write_e2e_policy "$tmp" block
+    run_hook_e2e "$tmp" "$platform" "$pass_payload"
+    assert_eq "e2e $platform: a passing call prints nothing" "" "$E2E_OUT"
+    assert_eq "e2e $platform: a passing call exits 0" "0" "$E2E_RC"
+    assert_eq "e2e $platform: a passing call writes no audit line" "false" \
+      "$([[ -e "$tmp/.ai-governance/audit.log" ]] && echo true || echo false)"
+    rm -rf "$tmp"
+
+    # A would-deny under warn and audit: silent, exit 0, one audit line as today.
+    for tier in warn audit; do
+      [[ "$tier" == "warn" ]] && expected_outcome="would_deny_warn" || expected_outcome="would_deny"
+      tmp="$(mktemp -d)"
+      write_e2e_policy "$tmp" "$tier"
+      run_hook_e2e "$tmp" "$platform" "$hit_payload"
+      log="$(cat "$tmp/.ai-governance/audit.log" 2>/dev/null)"
+      assert_eq "e2e $platform $tier: a would-deny prints nothing" "" "$E2E_OUT"
+      assert_eq "e2e $platform $tier: a would-deny exits 0" "0" "$E2E_RC"
+      assert_eq "e2e $platform $tier: exactly one audit line" "1" \
+        "$(printf '%s\n' "$log" | grep -c . || true)"
+      assert_eq "e2e $platform $tier: audit fields mode..target" \
+        "$(printf 'hook\t%s\tprotected_paths\t%s\t%s' "$expected_outcome" \
+          ".github/workflows/** (.github/workflows/release.yml)" ".github/workflows/release.yml")" \
+        "$(printf '%s\n' "$log" | cut -f2-6)"
+      rm -rf "$tmp"
+    done
+
+    # A deny under block: unchanged envelope, exit 2.
+    tmp="$(mktemp -d)"
+    write_e2e_policy "$tmp" block
+    run_hook_e2e "$tmp" "$platform" "$hit_payload"
+    assert_eq "e2e $platform block: deny envelope unchanged" "$deny_envelope" "$E2E_OUT"
+    assert_eq "e2e $platform block: deny exits 2" "2" "$E2E_RC"
+    assert_eq "e2e $platform block: deny logged" "deny" \
+      "$(awk -F'\t' 'NR==1{print $3}' "$tmp/.ai-governance/audit.log" 2>/dev/null)"
+    rm -rf "$tmp"
+  done
+
+  # --platform=none is the dry run, not a hook: it still renders the allow.
+  tmp="$(mktemp -d)"
+  write_e2e_policy "$tmp" block
+  run_hook_e2e "$tmp" none '{"toolName":"edit","toolArgs":{"path":"src/app.py","content":"x"}}'
+  assert_eq "e2e none: a pass still renders the neutral allow" '{"decision":"allow"}' "$E2E_OUT"
+  assert_eq "e2e none: a pass exits 0" "0" "$E2E_RC"
+  rm -rf "$tmp"
+  tmp="$(mktemp -d)"
+  write_e2e_policy "$tmp" audit
+  run_hook_e2e "$tmp" none '{"toolName":"edit","toolArgs":{"path":".github/workflows/release.yml","content":"x"}}'
+  assert_eq "e2e none audit: a would-deny renders the neutral allow" '{"decision":"allow"}' "$E2E_OUT"
+  assert_eq "e2e none audit: no audit line in a dry run" "false" \
+    "$([[ -e "$tmp/.ai-governance/audit.log" ]] && echo true || echo false)"
+  rm -rf "$tmp"
+}
+
+test_e2e_allow_prints_nothing
+
+test_e2e_ci_pass_prints_nothing() {
+  # What the merge-time workflow runs: --mode=ci, no --platform.
+  local tmp out rc=0
+  tmp="$(mktemp -d)"
+  write_e2e_policy "$tmp" block
+  out="$(cd "$tmp" && printf '%s\0' "src/app.py" \
+    | bash "$EVAL" --mode=ci --policy="$tmp/policy.yaml" 2>/dev/null)" || rc=$?
+  rm -rf "$tmp"
+  assert_eq "e2e ci: a clean diff prints nothing" "" "$out"
+  assert_eq "e2e ci: a clean diff exits 0" "0" "$rc"
+}
+
+test_e2e_ci_pass_prints_nothing
 
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]

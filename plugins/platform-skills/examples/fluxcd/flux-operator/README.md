@@ -96,13 +96,23 @@ spec:
 
 ### Push fleet manifests from CI
 
+Log in to the registry in its own workflow step. `flux push artifact` reads that login from the Docker config, so no token is written into a command or held in a shell variable. The job needs `permissions: packages: write` to push and `id-token: write` for keyless signing.
+
+```yaml
+- name: Log in to GHCR
+  uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6  # v4.7.0
+  with:
+    registry: ghcr.io
+    username: ${{ github.actor }}
+    password: ${{ secrets.GITHUB_TOKEN }}
+```
+
 ```bash
-# Build and push manifests OCI artifact (in CI pipeline)
+# Build and push manifests OCI artifact (in a later step of the same job)
 flux push artifact oci://ghcr.io/my-org/fleet-manifests:latest \
   --path=./clusters/production \
   --source="$(git config --get remote.origin.url)" \
-  --revision="$(git rev-parse HEAD)" \
-  --creds="$GITHUB_ACTOR:$GITHUB_TOKEN"
+  --revision="$(git rev-parse HEAD)"
 
 # Sign with Cosign (keyless, Sigstore)
 cosign sign --yes ghcr.io/my-org/fleet-manifests:latest

@@ -6,7 +6,8 @@
 # - Every hook command points at a script that exists and quotes
 #   ${CLAUDE_PLUGIN_ROOT}, so a path with spaces stays one word.
 # - The governance hook is opt-in per project: with no .ai-governance.yaml it
-#   allows silently; with one it enforces (a protected-path write is denied).
+#   allows silently; with one it enforces (a protected-path write is denied)
+#   and a passing call still prints nothing.
 #
 # Run from the repository root: bash tests/guardrails-plugin.sh
 set -euo pipefail
@@ -71,6 +72,15 @@ else
   else
     fail "with .ai-governance.yaml a protected-path write must be denied (rc=$rc, out=$out)"
   fi
+  # A pass prints nothing. An explicit allow decision would skip Claude Code's
+  # own permission prompt, so a governance gate would loosen the user's controls.
+  pass_payload='{"tool_name":"Write","tool_input":{"file_path":"src/app.py","content":"x"}}'
+  out="$(printf '%s' "$pass_payload" | CLAUDE_PROJECT_DIR="$proj" CLAUDE_PLUGIN_ROOT="$ROOT_DIR/$G" bash "$G/scripts/ai-governance-hook.sh" --event=PreToolUse 2>/dev/null)" && rc=0 || rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "with .ai-governance.yaml: an unprotected write passes with no output"
+  else
+    fail "with .ai-governance.yaml a passing call must print nothing and exit 0 (rc=$rc, out=$out)"
+  fi
 fi
 
 echo "=== Released together with platform-skills ==="
@@ -88,7 +98,7 @@ else
   fail "marketplace.json has no platform-guardrails entry with source.path $G"
 fi
 g_sha="$(jq -r '.plugins[] | select(.name == "platform-guardrails") | .source.sha // ""' .claude-plugin/marketplace.json)"
-if printf '%s' "$g_sha" | grep -qE '^[0-9a-f]{40}$'; then
+if grep -qE '^[0-9a-f]{40}$' <<< "$g_sha"; then
   pass "marketplace entry is pinned to $g_sha"
 else
   fail "platform-guardrails marketplace entry has no source.sha: an enforcing-hooks plugin would ship whatever main holds"
@@ -117,7 +127,7 @@ printf '%s\n' '{"name":"t","owner":{"name":"t"},"plugins":[
   {"name":"malformed","source":{"source":"url","url":"https://example.com/r.git","sha":{"x":1}}},
   {"name":"unpinned-after","source":{"source":"git-subdir","url":"https://example.com/r.git","path":"p","ref":"main"}}]}' > "$mp/m.json"
 out="$(bash tests/marketplace-pins.sh --file "$mp/m.json" 2>&1)" && rc=0 || rc=$?
-if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q '"malformed"' && printf '%s' "$out" | grep -q '"unpinned-after"'; then
+if [ "$rc" = 1 ] && grep -q '"malformed"' <<< "$out" && grep -q '"unpinned-after"' <<< "$out"; then
   pass "pin gate: malformed sha then unpinned entry → exit 1, both reported"
 else
   fail "pin gate: malformed sha then unpinned entry → exit $rc, want 1 with both entries reported (out: $out)"

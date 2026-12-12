@@ -1,6 +1,6 @@
 ---
 name: setup-agents
-description: Scaffold a multi-agent AI setup for any repo. Scans the codebase, interviews the developer, generates agent configs for whichever AI tools the repo uses (Copilot, Claude Code, Cursor, Codex, Windsurf). Use when asked to "set up agents", "scaffold Copilot agents", or "create an AGENTS.md".
+description: "Scaffold AI agent files for a repository: AGENTS.md, CLAUDE.md, Copilot and Cursor configs, from a scan and interview. Use when asked to set up agents, create AGENTS.md or CLAUDE.md, scaffold Copilot agents or Cursor rules, or review agent files. Not for policy gates: use ai-governance for that."
 argument-hint: "[generate|upgrade|add|review]"
 title: "Setup Agents Command"
 sidebar_label: "setup-agents"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Scaffold a multi-agent AI configuration for any repo — any language, any framework.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 > **Policy, not config:** to control what these tools are *allowed to do* once configured (protected paths, dangerous commands, a merge-time backstop), use `/platform-skills:ai-governance`.
 
@@ -34,4 +36,4 @@ Then load the appropriate reference file and follow its steps exactly.
 
 ## Closing
 
-After any mode: log non-obvious findings with `/platform-skills:self-improve log`.
+After any mode: offer to log non-obvious findings with `/platform-skills:self-improve log`.

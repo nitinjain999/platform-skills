@@ -5,7 +5,7 @@ custom_edit_url: null
 
 # Trivy Reference
 
-Covers all `/platform-skills:trivy` mode logic: bootstrap, per-mode execution, severity gating, output formats, `.trivyignore` / `trivy.yaml` config, private-registry auth, and the Trivy Operator via Flux HelmRelease.
+Covers all `/platform-skills:trivy` mode logic: bootstrap (install check), per-mode execution, severity gating, output formats, `.trivyignore` / `trivy.yaml` config, private-registry auth, and the Trivy Operator via Flux HelmRelease.
 
 ---
 
@@ -27,38 +27,12 @@ Covers all `/platform-skills:trivy` mode logic: bootstrap, per-mode execution, s
 
 ## Bootstrap
 
-### macOS
+### Local install
+
+Install Trivy with a method from the [official installation guide](https://trivy.dev/docs/latest/getting-started/installation/), and check the download as [Trivy's signature verification page](https://trivy.dev/docs/latest/getting-started/signature-verification/) describes. Don't install it on the user's behalf: if `trivy` is missing, point the user to that guide. Then confirm the version:
 
 ```bash
-brew install aquasecurity/trivy/trivy
 trivy --version   # expect >= 0.50.0
-```
-
-### Linux (binary)
-
-A pinned release, checked against the checksums file published with it. The steps are chained with `&&`, so a failed download or checksum stops before anything is extracted or installed; `set -e` would do the same in a script, but pasted into an interactive shell it closes the terminal on the first error:
-
-```bash
-TRIVY_VERSION=0.76.0
-# Trivy's release asset name for this machine's architecture
-case "$(uname -m)" in
-  x86_64)        TRIVY_ARCH=64bit ;;
-  aarch64|arm64) TRIVY_ARCH=ARM64 ;;
-  i386|i686)     TRIVY_ARCH=32bit ;;
-  armv6l|armv7l) TRIVY_ARCH=ARM ;;
-  ppc64le)       TRIVY_ARCH=PPC64LE ;;
-  s390x)         TRIVY_ARCH=s390x ;;
-  *)             TRIVY_ARCH=""; echo "No Trivy Linux build for $(uname -m)" >&2 ;;
-esac
-base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
-tgz="trivy_${TRIVY_VERSION}_Linux-${TRIVY_ARCH}.tar.gz"
-[ -n "$TRIVY_ARCH" ] &&
-  curl -fsSLO "${base}/${tgz}" &&
-  curl -fsSLO "${base}/trivy_${TRIVY_VERSION}_checksums.txt" &&
-  sha256sum --check --ignore-missing "trivy_${TRIVY_VERSION}_checksums.txt" &&
-  tar xzf "$tgz" trivy &&
-  sudo install -m 0755 trivy /usr/local/bin/trivy &&
-  trivy --version
 ```
 
 ### CI (GitHub Actions)
@@ -155,21 +129,31 @@ jobs:
 
 ### Private registry auth
 
+Trivy reads registry logins on its own, so no command here handles a password or token. Never paste a registry password or token into the chat.
+
 ```bash
-# GHCR
-# Set in your own shell before starting Claude Code; the skill never reads or creates them
-export TRIVY_USERNAME=<github-user>
-export TRIVY_PASSWORD=<token with read:packages>
+# Any registry, on your own machine: log in once. docker login prompts for the password
+# (it stays out of shell history) and, with a credential helper, keeps it in the OS keychain.
+# Trivy reads Docker's stored logins; `trivy registry login` writes to the same store.
+docker login registry.example.com --username YOUR_REGISTRY_USER
+trivy image registry.example.com/image:tag
 
-# ECR (uses ambient IRSA / instance profile — no creds needed in CI with IRSA)
-# Or explicit:
-export AWS_ACCESS_KEY_ID=...
-export AWS_SECRET_ACCESS_KEY=...
-trivy image --aws-region eu-north-1 <account-id>.dkr.ecr.eu-north-1.amazonaws.com/image:tag
-
-# Generic registry
-trivy image --username $USER --password $PASS registry.example.com/image:tag
+# ECR: Trivy uses the AWS SDK credential chain and takes the region from the registry host.
+# IRSA or an instance profile in CI needs nothing more; on your own machine use an SSO profile
+aws sso login --profile <profile>
+AWS_PROFILE=<profile> trivy image <account-id>.dkr.ecr.eu-north-1.amazonaws.com/image:tag
 ```
+
+In GitHub Actions, map the token through `env:` and let Trivy read it. For `ghcr.io` Trivy reads `GITHUB_TOKEN` and sends it to `ghcr.io` only:
+
+```yaml
+- name: Scan a private GHCR image
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # the job needs permissions: packages: read
+  run: trivy image ghcr.io/org/image:tag
+```
+
+For another registry in CI, log in with that registry's login action first; Trivy reads the login it stores. `TRIVY_USERNAME` / `TRIVY_PASSWORD` also work, but Trivy then offers them to every registry the scan touches, so its docs recommend a registry login instead.
 
 ---
 
@@ -216,10 +200,19 @@ trivy repo \
 
 ### Private repo auth
 
+On your own machine, scan a local clone instead: git's credential helper already fetched it, and Trivy needs no token for a directory. Clone the repository with git as you normally do, then point Trivy at the folder:
+
 ```bash
-# Trivy reads GITHUB_TOKEN (GITLAB_TOKEN for GitLab) from the environment. Set it in your own
-# shell first; the skill never reads or creates it.
-trivy repo https://github.com/org/private-repo
+trivy fs --scanners vuln,secret,license ./private-repo
+```
+
+In CI, `trivy repo` reads `GITHUB_TOKEN` (`GITLAB_TOKEN` for GitLab) from the environment; map it through `env:`:
+
+```yaml
+- name: Scan a private repo
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # reaches this repository only; for another repo pass a GitHub App token
+  run: trivy repo https://github.com/org/private-repo
 ```
 
 ---
@@ -299,15 +292,17 @@ trivy sbom \
 
 ### One-shot cluster scan (requires kubectl context)
 
+`trivy k8s` scans the cluster of the current kubectl context. A positional argument is read as a context name, so pass one only to scan a different context.
+
 ```bash
 # Summary of all workloads
-trivy k8s --report summary cluster
+trivy k8s --report summary
 
 # Full detail — slow on large clusters
-trivy k8s --report all cluster
+trivy k8s --report all
 
 # Scope to a single namespace
-trivy k8s --report summary --namespace production cluster
+trivy k8s --include-namespaces production --report summary
 ```
 
 This scans images referenced in running pods — it is NOT manifest posture scanning. For manifest posture (does this manifest satisfy Kyverno policies?), use `/platform-skills:kyverno apply`.
@@ -506,7 +501,7 @@ exit-code: 1
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `FATAL image pull failed` | Registry auth missing | Set `TRIVY_USERNAME` / `TRIVY_PASSWORD` in your shell, or run `trivy registry login` |
+| `FATAL image pull failed` | Registry auth missing | Log in to the registry in your own terminal (`docker login <registry>` or `trivy registry login`); in CI map the token through `env:` (`GITHUB_TOKEN` for `ghcr.io`) |
 | `FATAL failed to analyze` | Corrupted layer cache | `trivy image --clear-cache` then re-run |
 | `database download failed` | Network / proxy blocks `ghcr.io` | Set `TRIVY_DB_REPOSITORY` to a mirror, or use `--offline-scan` with pre-downloaded DB |
 | Scan very slow on large images | Full image pull | Use `--skip-dirs` to exclude known-clean paths, or scope with `--image-config-scanners` |

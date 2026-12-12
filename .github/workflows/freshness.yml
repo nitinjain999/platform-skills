@@ -1,0 +1,49 @@
+name: Reference Freshness
+
+# Reference guides pin tool and API versions, and several went stale without
+# anyone noticing. Once a month this writes a table to the job summary: every
+# references/*.md, the date of the last commit that touched it, its age in
+# days, and a flag on the ones older than the threshold.
+#
+# It is a report, not a gate. The job passes whatever the table says, opens no
+# issue and pushes nothing, so it needs only contents: read. Read the summary
+# of the latest run under Actions > Reference Freshness.
+
+on:
+  schedule:
+    - cron: '0 7 1 * *'   # the 1st of every month, 07:00 UTC
+  workflow_dispatch:
+
+# Deny by default; the single job grants only what it needs.
+permissions: {}
+
+concurrency:
+  group: freshness
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Report reference guide age
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Scheduled workflows run on forks too, where this is just wasted minutes.
+    if: github.repository == 'nitinjain999/platform-skills'
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Full history: the default depth-1 clone holds one commit, which
+          # cannot say when a file was last changed. The script reports such
+          # dates as unknown rather than guess.
+          fetch-depth: 0
+          # Nothing here pushes; do not leave the token in .git/config.
+          persist-credentials: false
+
+      - name: Write the freshness report to the job summary
+        run: |
+          set -euo pipefail
+          # Default threshold of 180 days. No --fail: a stale guide is a prompt
+          # to review it, not a broken build.
+          bash scripts/freshness-report.sh | tee -a "${GITHUB_STEP_SUMMARY}"

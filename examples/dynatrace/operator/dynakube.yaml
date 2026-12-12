@@ -1,4 +1,5 @@
-apiVersion: dynatrace.com/v1beta1
+# Operator v1.11.0 serves dynatrace.com/v1beta6 (storage) and v1beta5 (deprecated) only
+apiVersion: dynatrace.com/v1beta6
 kind: DynaKube
 metadata:
   name: dynakube
@@ -12,10 +13,8 @@ spec:
   # the Platform URL (abc12345.apps.dynatrace.com).
   apiUrl: "https://ENVIRONMENT_ID.live.dynatrace.com/api"
 
-  # Token secret created with:
-  # kubectl -n dynatrace create secret generic dynakube \
-  #   --from-literal=apiToken="${DT_API_TOKEN}" \
-  #   --from-literal=dataIngestToken="${DT_DATA_INGEST_TOKEN}"
+  # Secret with keys apiToken and dataIngestToken, synced from the secrets manager
+  # by External Secrets Operator (see README.md, step 2). Never create it from a shell.
   tokens: dynakube
 
   oneAgent:

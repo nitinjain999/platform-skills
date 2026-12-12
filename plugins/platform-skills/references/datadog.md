@@ -15,12 +15,14 @@ The official Datadog MCP server lets Claude Code query logs, metrics, traces, mo
 
 ### Connect to Claude Code
 
-```bash
-# EU site
-claude mcp add --transport http datadog https://mcp.datadoghq.eu/api/unstable/mcp-server/mcp
+Adding the server changes your Claude Code MCP configuration, so run this yourself in your own terminal; the skill does not run it. Datadog's [Set Up the Datadog MCP Server](https://docs.datadoghq.com/mcp_server/setup/) page is the source for the command and for each site's endpoint:
 
-# US1 site
-claude mcp add --transport http datadog https://mcp.datadoghq.com/api/unstable/mcp-server/mcp
+```bash
+# EU1 site (datadoghq.eu)
+claude mcp add --transport http datadog https://mcp.datadoghq.eu/v1/mcp
+
+# US1 site (datadoghq.com)
+claude mcp add --transport http datadog https://mcp.datadoghq.com/v1/mcp
 ```
 
 Or add to `.mcp.json` in your project root:
@@ -30,7 +32,7 @@ Or add to `.mcp.json` in your project root:
   "mcpServers": {
     "datadog": {
       "type": "http",
-      "url": "https://mcp.datadoghq.eu/api/unstable/mcp-server/mcp"
+      "url": "https://mcp.datadoghq.eu/v1/mcp"
     }
   }
 }
@@ -38,7 +40,7 @@ Or add to `.mcp.json` in your project root:
 
 Authentication uses your Datadog session — log in via the browser prompt on first use.
 
-> **Note**: The MCP endpoint path contains `/api/unstable/`. This is the URL Datadog currently publishes. The path may change when the API is promoted to stable — check [docs.datadoghq.com/bits_ai/mcp_server/](https://docs.datadoghq.com/bits_ai/mcp_server/) for the latest endpoint.
+> **Note**: Each Datadog site has its own endpoint: `mcp.` before the site name, then `/v1/mcp`. Check [docs.datadoghq.com/mcp_server/setup/](https://docs.datadoghq.com/mcp_server/setup/) for the endpoint of your site.
 
 ### Available Capabilities
 
@@ -69,7 +71,7 @@ Use `/platform-skills:datadog investigate` for a guided 4-phase workflow:
 ```yaml
 # datadog-values.yaml
 datadog:
-  apiKeyExistingSecret: "datadog-secret"  # kubectl create secret generic datadog-secret --from-literal=api-key="${DD_API_KEY}"
+  apiKeyExistingSecret: "datadog-secret"  # Secret with key api-key, synced by External Secrets (below)
   site: "datadoghq.eu"                    # or datadoghq.com
   apm:
     portEnabled: true
@@ -89,11 +91,36 @@ clusterAgent:
   replicas: 2
 ```
 
+The chart reads the API key from the Secret that `apiKeyExistingSecret` names, under the key `api-key` (`appKeyExistingSecret` takes `app-key` the same way). Keep the key in your secrets manager and let External Secrets Operator write the Secret, so the key never passes through a shell, shell history or Git:
+
+```yaml
+# datadog-secret.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: datadog-secret
+  namespace: datadog
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager      # your store; see references/secrets.md
+  target:
+    name: datadog-secret           # matches datadog.apiKeyExistingSecret
+    creationPolicy: Owner
+  data:
+    - secretKey: api-key
+      remoteRef:
+        key: platform/datadog
+        property: api-key
+```
+
 ```bash
-# Create the API key secret first — never pass the key on the command line
-kubectl create secret generic datadog-secret \
-  --from-literal=api-key="${DD_API_KEY}" \
-  -n datadog --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace datadog
+kubectl apply -f datadog-secret.yaml
+# Synced? Expect SecretSynced. Check status, never decoded values
+kubectl -n datadog get externalsecret datadog-secret \
+  -o jsonpath='{.status.conditions[?(@.type=="Ready")].reason}{"\n"}'
 
 helm repo add datadog https://helm.datadoghq.com
 helm upgrade --install datadog datadog/datadog \
@@ -210,11 +237,13 @@ Convert high-cardinality logs into cost-effective metrics in Datadog UI:
 
 ### Anomaly Monitor (APM error rate)
 
+Prefer the Terraform monitor below, or `pup` signed in with OAuth, so no key is handled by hand. For a one-off API call, `YOUR_DD_API_KEY` and `YOUR_DD_APP_KEY` are literal placeholders: the real keys live in your secrets manager, the application key scoped to `monitors_write`. Never write them into a script or file that gets committed.
+
 ```bash
 # Create via API
 curl -X POST "https://api.datadoghq.eu/api/v1/monitor" \
-  -H "DD-API-KEY: ${DD_API_KEY}" \
-  -H "DD-APPLICATION-KEY: ${DD_APP_KEY}" \
+  -H "DD-API-KEY: YOUR_DD_API_KEY" \
+  -H "DD-APPLICATION-KEY: YOUR_DD_APP_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "orders-service high error rate",
@@ -397,7 +426,7 @@ resource "datadog_synthetics_test" "orders_api" {
 ## Security Baseline
 
 - Store API key and APP key in a Kubernetes Secret or AWS Secrets Manager — never in values files
-- Use `DD_API_KEY_SECRET_NAME` to reference secret by name in the Helm chart
+- Point the Helm chart at existing Secrets: `datadog.apiKeyExistingSecret` (key `api-key`) and `datadog.appKeyExistingSecret` (key `app-key`), filled by External Secrets Operator
 - Enable `datadog.logs.containerCollectAll: true` only if log volume is manageable — filter noisy sources
 - Redact PII in log pipeline processing rules before ingestion
 - Scope APP keys to the minimum permissions needed (Monitors Write, Dashboards Write)
@@ -410,30 +439,24 @@ resource "datadog_synthetics_test" "orders_api" {
 
 ### Install
 
-```bash
-# macOS (verify tap name at https://github.com/datadog-labs/pup)
-brew install datadog/datadog-labs/pup
-
-# Linux: the binary for your platform from a pinned release at
-# github.com/datadog-labs/pup/releases, verified before you install it
-```
-
-### Configure
+Follow the [pup installation guide](https://github.com/DataDog/pup#installation) for your platform and use a pinned release, then confirm the binary runs:
 
 ```bash
-export DD_API_KEY="<your-api-key>"
-export DD_APP_KEY="<your-app-key>"
-export DD_SITE="datadoghq.eu"   # or datadoghq.com
+pup version
 ```
 
-Or use a profile file at `~/.config/pup/profiles.yaml`:
+### Sign in
 
-```yaml
-default:
-  api_key: "${DD_API_KEY}"
-  app_key: "${DD_APP_KEY}"
-  site: datadoghq.eu
+```bash
+# Browser sign-in (OAuth2 with PKCE). pup keeps the tokens in the OS keychain where one exists
+# and refreshes them, so no API or application key is created or handled.
+pup auth login --site datadoghq.eu   # or datadoghq.com
+pup auth status
 ```
+
+Other commands take the site from `DD_SITE` or `site:` in `~/.config/pup/config.yaml`, and default to `datadoghq.com`, so on another site set one of them. A named session (`pup auth login --org <name>`) remembers its own site.
+
+API and application keys are the fallback for runs with no browser, such as a CI job. There, map them from the CI secret store into the job's environment; pup reads `DD_API_KEY` and `DD_APP_KEY` itself. Never put the keys in a config file or script that gets committed.
 
 ### Common Operations
 
@@ -492,7 +515,7 @@ echo "✅ Post-deploy error rate ${ERROR_RATE}% is within threshold"
 
 | Symptom | Fix |
 |---------|-----|
-| `401 Unauthorized` | Check `DD_API_KEY` and `DD_APP_KEY` are set and valid for your site |
+| `401 Unauthorized` | Run `pup auth status`; sign in again with `pup auth login` for the right site. In CI, check that the job's API and application keys belong to that site |
 | `403 Forbidden` | APP key lacks required scope — add Monitors Read or Logs Read |
 | `pup: command not found` | Check `brew link pup` or verify `/usr/local/bin` is in `PATH` |
 | Empty results from `logs search` | Adjust `--from`/`--to` range; verify service tag matches log pipeline |
@@ -501,26 +524,17 @@ echo "✅ Post-deploy error rate ${ERROR_RATE}% is within threshold"
 
 ## Datadog Labs Claude Skills
 
-Datadog Labs publishes Claude skills that complement the official MCP server. Install them with:
-
-```bash
-claude plugin marketplace add https://github.com/datadog-labs/dd-pup
-claude plugin marketplace add https://github.com/datadog-labs/dd-apm
-claude plugin marketplace add https://github.com/datadog-labs/dd-logs
-claude plugin marketplace add https://github.com/datadog-labs/dd-monitors
-claude plugin marketplace add https://github.com/datadog-labs/dd-docs
-claude plugin install dd-pup dd-apm dd-logs dd-monitors dd-docs
-```
+Datadog Labs publishes its own agent skills for Claude Code and other AI agents; they complement the official MCP server. The skills and Datadog's instructions for adding them are in the [datadog-labs/agent-skills](https://github.com/datadog-labs/agent-skills) repository. This handbook does not install them.
 
 ### Skill Capabilities
 
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
-| `dd-pup` | `/dd-pup` | Installs and configures the pup CLI; wraps common pup operations |
-| `dd-apm` | `/dd-apm` | Query APM data — traces, service maps, error rates, latency percentiles |
-| `dd-logs` | `/dd-logs` | Search, filter, archive, and analyze Datadog logs through pup |
-| `dd-monitors` | `/dd-monitors` | Create, update, mute, and resolve Datadog monitors through pup |
-| `dd-docs` | `/dd-docs` | Look up Datadog documentation via the LLM-optimized docs index |
+| `dd-pup` | `/agent-skills:dd-pup` | Installs and configures the pup CLI; wraps common pup operations |
+| `dd-apm` | `/agent-skills:dd-apm` | Query APM data — traces, service maps, error rates, latency percentiles |
+| `dd-logs` | `/agent-skills:dd-logs` | Search, filter, archive, and analyze Datadog logs through pup |
+| `dd-monitors` | `/agent-skills:dd-monitors` | Create, update, mute, and resolve Datadog monitors through pup |
+| `dd-docs` | `/agent-skills:dd-docs` | Look up Datadog documentation via the LLM-optimized docs index |
 
 ### When to use Labs skills vs the official MCP server
 
@@ -533,7 +547,7 @@ claude plugin install dd-pup dd-apm dd-logs dd-monitors dd-docs
 | Monitor management without Terraform | `dd-monitors` skill |
 | Looking up Datadog documentation | `dd-docs` skill |
 
-> **Note**: Labs skills use the `pup` CLI under the hood — ensure `DD_API_KEY`, `DD_APP_KEY`, and `DD_SITE` are set in your shell before invoking them.
+> **Note**: Labs skills use the `pup` CLI under the hood. Sign in once with `pup auth login` (see pup CLI above) before invoking them; no API or application key is needed.
 
 ---
 

@@ -11,37 +11,32 @@ The Flux Operator MCP server (`flux-operator-mcp`) exposes live cluster state to
 
 ## Installation
 
-```bash
-# Homebrew (macOS / Linux)
-brew install controlplaneio-fluxcd/tap/flux-operator-mcp
-
-# Binary (AMD64 / ARM64)
-# Download from: https://github.com/controlplaneio-fluxcd/flux-operator-mcp/releases
-```
+Install `flux-operator-mcp` from the [official install docs](https://fluxoperator.dev/docs/mcp/install/), then confirm it is on your `PATH` with `command -v flux-operator-mcp`.
 
 ---
 
 ## Configuration
 
-Add to your MCP client config (Claude Code, Cursor, etc.):
+Add to your MCP client config (Claude Code, Cursor, etc.). Start read-only:
 
 ```json
 {
   "mcpServers": {
     "flux-operator-mcp": {
       "command": "flux-operator-mcp",
-      "args": ["serve"],
+      "args": ["serve", "--read-only"],
       "env": {
-        "KUBECONFIG": "/Users/username/.kube/config"
+        "KUBECONFIG": "YOUR_KUBECONFIG_PATH"
       }
     }
   }
 }
 ```
 
-> Use absolute paths — environment variables like `~` and `$HOME` do not expand in JSON config.
-
-For production clusters, add `"--read-only"` to `args` to prevent the AI from modifying cluster state.
+- Replace `YOUR_KUBECONFIG_PATH` with the absolute path of a kubeconfig whose user can read Flux resources, ideally one made for this server rather than a cluster-admin config. `~` and `$HOME` do not expand in JSON config.
+- `--read-only` disables the tools that change cluster state (reconcile, suspend, resume, apply, delete). Drop it only on a non-production cluster where you want the assistant to act.
+- Secret values are masked by default (`--mask-secrets` defaults to `true`). Never set `--mask-secrets=false`: it sends Secret values to the assistant.
+- To cap the server below your own rights, add `--kube-as=system:serviceaccount:<namespace>:<service-account>` for a view-only service account. Your kubeconfig user needs permission to impersonate it.
 
 ---
 
@@ -123,6 +118,8 @@ flux reconcile kustomization apps --with-source -n flux-system
 
 ## Applying manifests
 
+Applying needs a server started without `--read-only`.
+
 1. Verify field names from `get_kubernetes_api_versions`
 2. Generate YAML using the verified schema
 3. Call `apply_kubernetes_manifest`
@@ -136,7 +133,7 @@ If the resource is Flux-managed, the `overwrite: true` flag is required — but 
 ## Key guidelines
 
 - **Always call `get_kubernetes_api_versions` first** — never assume a resource's `apiVersion`
-- **Secret values are masked** — the MCP server returns only `data` keys with empty values; never expose secret content
+- **Secret values are masked** — masking is on by default; never turn it off or expose secret content
 - **Avoid manually modifying Flux-managed resources** unless explicitly asked — Flux reverts them
 - **After switching clusters**, run `get_flux_instance` before proceeding — cluster state differs
 

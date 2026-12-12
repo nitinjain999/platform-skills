@@ -45,7 +45,9 @@ json_string() {
   printf '"%s"' "$s"
 }
 
-# emit_decision <allow|deny> [reason] [rule_code] — never returns.
+# emit_decision <allow|deny> [reason] [rule_code] — never returns. A deny
+# prints the platform's envelope and exits 2; an allow prints nothing and
+# exits 0 (see below), except under --platform=none.
 emit_decision() {
   local decision="$1"
   local reason="${2:-}"
@@ -66,23 +68,32 @@ emit_decision() {
     fi
   fi
 
+  # A pass prints nothing and exits 0, on both platforms and in CI. It never
+  # prints an explicit allow decision: from a PreToolUse hook that is not a
+  # neutral "no objection" but an approval, and Claude Code skips its own
+  # permission prompt for the call. A governance gate that lets a call through
+  # must leave the user's permission rules in charge, so it stays silent.
+  #   Claude Code (https://code.claude.com/docs/en/hooks): exit 0 with no
+  #   output means the hook has no decision to report, so the tool call
+  #   continues through the normal permission flow.
+  #   Copilot (https://docs.github.com/en/copilot/reference/hooks-reference,
+  #   "preToolUse decision control"): empty output uses default behavior.
+  # CI mode prints nothing on a pass either: the merge-time workflow reads only
+  # the exit code and the audit log.
+  #
   # MODE=ci always uses Copilot envelope; hook mode selects envelope by PLATFORM
   if [[ "$MODE" == "ci" || "$PLATFORM" == "copilot" ]]; then
     if [[ "$decision" == "deny" ]]; then
       printf '{"permissionDecision":"deny","permissionDecisionReason":%s}\n' "$(json_string "$reason")"
       exit 2
-    else
-      printf '{"permissionDecision":"allow"}\n'
-      exit 0
     fi
+    exit 0
   elif [[ "$PLATFORM" == "claude" ]]; then
     if [[ "$decision" == "deny" ]]; then
       printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":%s}}\n' "$(json_string "$reason")"
       exit 2
-    else
-      printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}\n'
-      exit 0
     fi
+    exit 0
   else
     echo "evaluate.sh: unknown platform '$PLATFORM'" >&2
     exit 1
@@ -430,6 +441,7 @@ run_ci_mode() {
   fi
 
   if [[ "$REQUIRE_DISCLOSURE" == "true" ]]; then
+    local commit_messages
     if [[ -z "$BASE_REF" ]]; then
       # A required control must not disappear because an optional flag was
       # left off. Without --base-ref there is no commit range to inspect, so
@@ -437,8 +449,8 @@ run_ci_mode() {
       v_codes+=("require_disclosure")
       v_details+=("require_disclosure is enabled but --base-ref was not given, so the commit range could not be checked")
       v_targets+=("(no base-ref)")
-    elif ! git log "${BASE_REF}..HEAD" --format=%B 2>/dev/null \
-        | grep -qiE 'co-authored-by:.*(copilot|claude)|ai-generated|ai-assisted'; then
+    elif ! commit_messages="$(git log "${BASE_REF}..HEAD" --format=%B 2>/dev/null)" \
+        || ! grep -qiE 'co-authored-by:.*(copilot|claude)|ai-generated|ai-assisted' <<< "$commit_messages"; then
       v_codes+=("require_disclosure")
       v_details+=("no AI-attribution trailer found in ${BASE_REF}..HEAD")
       v_targets+=("commit range")

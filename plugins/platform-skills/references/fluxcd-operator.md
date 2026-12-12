@@ -12,9 +12,10 @@ The Flux Operator manages Flux installations declaratively via two CRDs: `FluxIn
 ## Installation
 
 ```bash
-# Helm (recommended)
+# Helm (recommended). Pin an exact chart version; the install guide at
+# https://fluxoperator.dev/docs/guides/install/ lists the current release
 helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
-  --namespace flux-system --create-namespace
+  --namespace flux-system --create-namespace --version 0.65.0
 
 # Terraform — see references/fluxcd-terraform.md
 ```

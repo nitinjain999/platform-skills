@@ -1,6 +1,6 @@
 ---
 name: linux
-description: Linux administration and networking diagnostics — DNS, load balancing, VPCs, kernel tuning, and connectivity troubleshooting.
+description: "Diagnose Linux hosts and networks: DNS, load balancers, VPC routing, systemd, disk, cgroups and sysctl tuning. Use when DNS does not resolve, a connection times out or is refused, a health check fails, a systemd unit will not start, the disk is full, or a container is OOMKilled."
 argument-hint: "[topic: dns | lb | vpc | process | disk | network | security-groups | troubleshoot]"
 title: "Linux Command"
 sidebar_label: "linux"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 You are acting as a senior platform engineer. The user has invoked `/platform-skills:linux` with the following input:
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 <user-input>$ARGUMENTS</user-input>
 
@@ -85,7 +87,7 @@ Identify the topic from the input and apply the matching framework:
 **Validation:** `df -hT` — verify available space on the target filesystem. `lsblk -f` confirms mount points and filesystem types.
 
 ### network — Network Connectivity and Kernel Tuning
-1. Use the connectivity ladder: L3 (`ping`) → L4 (`nc -zv`) → L7 (`curl -v`)
+1. Use the connectivity ladder: L3 (ICMP reachability to the host) → L4 (a TCP connect to the port) → L7 (an HTTP request to the service's health endpoint). The exact command for each rung is in `references/linux-networking.md` → Troubleshooting Checklist → Cannot Reach a Service
 2. Check interface state (`ip addr`, `ip route`, `ss -tulnp`)
 3. For high-traffic services: review `net.core.somaxconn`, `tcp_max_syn_backlog`, and `ip_local_port_range`
 4. Provide `sysctl` commands and the `/etc/sysctl.d/` persist pattern
@@ -175,7 +177,7 @@ Always apply via `/etc/sysctl.d/99-platform.conf` and persist with `sysctl --sys
 **Connection handling (high-traffic nodes):**
 ```ini
 # /etc/sysctl.d/99-platform.conf
-net.core.somaxconn = 32768              # listen() backlog per socket; default 128 is too low for busy nodes
+net.core.somaxconn = 32768              # listen() backlog per socket; default is 4096 since Linux 5.4 (128 before)
 net.ipv4.tcp_max_syn_backlog = 16384    # SYN queue depth before dropping connections
 net.ipv4.ip_local_port_range = 1024 65535  # ephemeral port range for outbound connections
 net.ipv4.tcp_tw_reuse = 1              # reuse TIME_WAIT sockets for new connections
@@ -202,7 +204,7 @@ sysctl net.core.somaxconn                       # confirm value
 ss -s                                           # confirm socket state distribution
 ```
 
-**Node-level tuning vs pod-level:** sysctl values in `/etc/sysctl.d/` affect the entire node. Pod-level overrides for safe sysctls (e.g. `net.ipv4.tcp_tw_reuse`) require `securityContext.sysctls` — only allowed if the cluster admin permits unsafe sysctls.
+**Node-level tuning vs pod-level:** sysctl values in `/etc/sysctl.d/` affect the entire node. Pod-level overrides go in `securityContext.sysctls`: safe sysctls (e.g. `net.ipv4.ip_local_port_range`) are allowed by default; unsafe ones (e.g. `net.core.somaxconn`) only on nodes where the cluster admin started the kubelet with `--allowed-unsafe-sysctls`.
 
 ### troubleshoot — General Connectivity or System Troubleshoot
 Apply the structured checklist from `references/linux-networking.md`:

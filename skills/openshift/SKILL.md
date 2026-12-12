@@ -1,6 +1,6 @@
 ---
 name: openshift
-description: OpenShift SCC diagnosis and hardening, Route TLS patterns, OpenShift GitOps app delivery, and cluster upgrade validation.
+description: "Debug OpenShift SCC rejections, set up Route TLS, run OpenShift GitOps and check cluster upgrades. Use when pods fail with unable to validate against any security context constraint, a Route returns 503 or 504, or before an oc adm upgrade. Not for pod crashes: use kubernetes for that."
 argument-hint: "[scc|route|gitops|upgrade|debug] [namespace or manifest path]"
 title: "OpenShift Command"
 sidebar_label: "openshift"
@@ -10,6 +10,8 @@ custom_edit_url: null
 # OpenShift Command
 
 Structured guidance for OpenShift SecurityContextConstraints, Routes, GitOps app delivery, and cluster upgrades.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Activation
 
@@ -107,6 +109,8 @@ volumes:
   - persistentVolumeClaim
 ```
 
+Applying the SCC and granting it change the cluster: show both commands and wait for the user to confirm before running them.
+
 ```bash
 oc apply -f custom-scc.yaml
 
@@ -201,8 +205,9 @@ oc logs -n openshift-ingress \
   -l ingresscontroller.operator.openshift.io/deployment-ingresscontroller=default \
   --tail=100
 
-# Test connectivity from inside the cluster
-oc run curl-test --image=curlimages/curl --restart=Never --rm -it -- \
+# Test connectivity from inside the cluster (throwaway pod, image pinned by digest)
+oc run curl-test --restart=Never --rm -it \
+  --image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c -- \
   curl -v http://<service-name>.<namespace>.svc.cluster.local:<port>
 ```
 
@@ -296,7 +301,7 @@ oc adm policy add-cluster-role-to-user \
   -n openshift-gitops
 ```
 
-**Handoff:** For deeper Argo CD debug and audit → `/platform-skills:gitops`
+**Handoff:** For deeper Argo CD debug → `/platform-skills:argocd debug` (Preview). For a repository audit → `/platform-skills:gitops`
 
 ---
 
@@ -331,6 +336,8 @@ oc get installplan -A | grep Manual
 ```
 
 ### Initiate upgrade
+
+The channel patch and `oc adm upgrade` change the cluster and cannot be reverted (see Rollback note): show them with the target version, then stop and wait for the user to confirm before either is run.
 
 ```bash
 # Check available versions on the current channel
@@ -413,7 +420,7 @@ Always end a debug session with:
 
 ## Common mistakes
 
-- **Editing upstream manifests for vanilla Kubernetes and deploying to OpenShift** — `runAsRoot`, host paths, and privileged capabilities that work on vanilla clusters are rejected by `restricted-v2` SCC. Validate with `oc adm policy scc-subject-review` before deploying.
+- **Editing upstream manifests for vanilla Kubernetes and deploying to OpenShift** — `runAsUser: 0`, host paths, and privileged capabilities that work on vanilla clusters are rejected by `restricted-v2` SCC. Validate with `oc adm policy scc-subject-review` before deploying.
 - **Using ClusterRoleBinding for app teams** — grants access cluster-wide. App teams need `RoleBinding` scoped to their namespace.
 - **Skipping sync wave ordering** — applying application workloads before operators are ready causes reconciliation errors. Add sync wave annotations to control order.
 - **Upgrading without checking `apirequestcounts`** — removed APIs in the target version will break existing workloads silently at upgrade. Always check before initiating.
@@ -427,7 +434,7 @@ Full guidance: `references/openshift.md`
 
 For standard Kubernetes debug: `/platform-skills:kubernetes`
 
-For Argo CD deep debug: `/platform-skills:gitops`
+For Argo CD deep debug: `/platform-skills:argocd debug` (Preview)
 
 Examples:
-- `examples/openshift/` — Route, SCC, and GitOps baseline patterns
+- `examples/openshift/` — Route and tenant ResourceQuota/LimitRange baseline patterns

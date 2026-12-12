@@ -1,6 +1,6 @@
 ---
 name: ai-governance
-description: Generate and enforce policy gates for AI coding agents (Copilot, Claude Code) — real-time session hooks that deny protected-path edits and dangerous commands, plus a merge-time backstop for anything that bypasses them. Use when asked to "govern AI agents", "block AI from touching secrets", "add an AI policy gate", or "why did the AI agent hook not fire".
+description: "Generate policy gates for AI coding agents: hooks that deny protected edits and risky commands, plus a merge check. Use when asked to add an AI policy gate, stop AI agents editing secrets or workflows, or explain or dry-run .ai-governance.yaml. Not for agent files: use setup-agents for that."
 argument-hint: "[generate|check|audit|explain] [path]"
 title: "AI Governance Command"
 sidebar_label: "ai-governance"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Generate and enforce a policy gate for AI coding agents operating on this repo: real-time session hooks for Copilot and Claude Code, plus a merge-time GitHub Actions check that catches anything the hooks miss.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 Read `references/ai-governance.md` before responding.
 
@@ -37,6 +39,14 @@ Enter 1-4 or mode name:
 Then proceed into the relevant mode below.
 
 ---
+
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ## Mode: generate
 
@@ -73,7 +83,12 @@ Steps:
 
    **blank**: same shape, empty `protected_paths`/`denied_commands` — for a team that wants to author its own list from the CODEOWNERS-mandatory paths onward.
 
-3. Copy `examples/ai-governance/evaluate.sh` into `.ai-governance/evaluate.sh` in the target repo, executable bit set (`chmod +x`).
+3. Copy the evaluator into the target repo, executable bit set:
+   ```bash
+   mkdir -p .ai-governance
+   cp "$PLATFORM_SKILLS_HOME/examples/ai-governance/evaluate.sh" .ai-governance/evaluate.sh
+   chmod +x .ai-governance/evaluate.sh
+   ```
 
 4. Check for `yq` v4 (`command -v yq && yq --version`). If it is missing, stop and ask the user to install it: Homebrew (`brew install yq`) on macOS, their distribution's package, or a release binary from github.com/mikefarah/yq/releases checked against its published checksum. Never install it yourself. It needs `sudo`, and this binary parses the file that decides what the agent may touch, so where it comes from is the user's call. In CI, `ubuntu-latest` already ships yq v4, and `examples/ai-governance/ai-governance-check.yml` pins and verifies its own copy.
 
@@ -140,7 +155,7 @@ Steps:
 
    `(.hooks[$event] // [])` is what makes this safe on a file that has no `hooks` key, has `hooks` but not this event, or already has other matcher groups registered for this event. Never write `.hooks.PreToolUse = [...]` — that discards any matcher group the user already had.
 
-7. Write `.github/workflows/ai-governance-check.yml` (copy from `examples/ai-governance/ai-governance-check.yml`) — this fetches the **base branch's** copy of the evaluator and policy before running, not the PR's own copy (see references/ai-governance.md's "Trusted verifier" section for why).
+7. Write `.github/workflows/ai-governance-check.yml` (copy from `$PLATFORM_SKILLS_HOME/examples/ai-governance/ai-governance-check.yml`) — this fetches the **base branch's** copy of the evaluator and policy before running, not the PR's own copy (see references/ai-governance.md's "Trusted verifier" section for why).
 
    **Bootstrap ordering — state this explicitly, don't let the user find out from a failing check:** the workflow's `git show origin/<base>:.ai-governance/evaluate.sh` has nothing to read until a copy of the evaluator and policy already exists *on the base branch*. The very first PR that runs `generate` is, by definition, the PR that would create those files — so if that same PR also enables the required check, the check fails on its own PR before anything is on `main` to fetch. Sequence it in two stages:
    1. Land `.ai-governance.yaml`, `.ai-governance/evaluate.sh`, the hook configs, and the workflow file in a normal PR, merged **without** the check marked as required yet — it will run (and may fail-open on the `git show`, which is fine for this one merge) but nothing blocks on it.
@@ -163,12 +178,14 @@ Steps:
 
 **Validation:**
 ```bash
-printf '%s\0' ".github/workflows/release.yml" | .ai-governance/evaluate.sh --mode=ci --policy=.ai-governance.yaml
-# Under enforcement: block → {"permissionDecision":"deny","permissionDecisionReason":"..."}, exit 2
-# Under enforcement: warn  → {"permissionDecision":"allow"}, plus a would_deny_warn line in .ai-governance/audit.log
+printf '%s\0' ".github/workflows/release.yml" | .ai-governance/evaluate.sh --mode=ci --policy=.ai-governance.yaml; echo "exit=$?"
+# Under enforcement: block → {"permissionDecision":"deny","permissionDecisionReason":"..."}, exit=2
+# Under enforcement: warn  → no output, exit=0, plus a would_deny_warn line in .ai-governance/audit.log
 #                            (the workflow reads those lines and posts the PR comment)
-# Under enforcement: audit → {"permissionDecision":"allow"}, plus a would_deny line in .ai-governance/audit.log
+# Under enforcement: audit → no output, exit=0, plus a would_deny line in .ai-governance/audit.log
 ```
+
+A call or diff that passes prints nothing and exits 0, on both platforms and in CI. Only a deny prints a decision. The evaluator never prints an explicit allow decision: from a `PreToolUse` hook, that would skip Claude Code's own permission prompt, so the governance gate would loosen the user's controls instead of adding to them. With no output, the call goes through the normal permission flow.
 
 One exception to the tier table, worth stating when you hand this over: a diff that touches a governance asset (`.ai-governance.yaml`, `.ai-governance/**`, `.github/hooks/**`, `.github/workflows/ai-governance-check.yml`, `.claude/settings.json`) **and** another protected path denies under every tier, `audit` included. Otherwise a single PR could switch off the gate and change what it was guarding at the same time. Changing a governance asset on its own is an ordinary `protected_paths` hit and follows the tier as normal.
 

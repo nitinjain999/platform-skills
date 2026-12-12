@@ -21,10 +21,17 @@ pre_commit = shutil.which("pre-commit")
 section = guide.read_text().split(
     "### Standalone hook (no `pre-commit` framework)", 1
 )[1]
-install = section.split("```bash\n", 1)[1].split("```", 1)[0].replace(
-    "skill_dir='<absolute directory containing the loaded Kingfisher SKILL.md>'",
-    "skill_dir=" + shlex.quote(str(skill_dir)),
-)
+template = section.split("```bash\n", 1)[1].split("```", 1)[0]
+placeholder = "skill_dir='<absolute directory containing the loaded Kingfisher SKILL.md>'"
+if placeholder not in template:
+    sys.exit(f"{guide}: the standalone setup block no longer sets {placeholder}")
+
+
+def install_for(directory):
+    return template.replace(placeholder, "skill_dir=" + shlex.quote(str(directory)))
+
+
+install = install_for(skill_dir)
 
 
 class HookTests(unittest.TestCase):
@@ -47,6 +54,8 @@ class HookTests(unittest.TestCase):
                 "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL"
             }:
                 del self.env[key]
+        # Set per test: the clone fallback for plugin-directory editions.
+        self.env.pop("PLATFORM_SKILLS_HOME", None)
         self.run_command(["git", "init", "--quiet"], check=True)
         self.hook = self.repo / ".git/hooks/pre-commit"
 
@@ -54,10 +63,10 @@ class HookTests(unittest.TestCase):
         return subprocess.run(args, cwd=cwd or self.repo, env=self.env,
                               text=True, capture_output=True, check=check)
 
-    def install_hook(self, cwd=None):
+    def install_hook(self, cwd=None, setup=None):
         # Exercise a paste into an interactive shell. A guard must not exit the
         # shell, and successful setup must not leave errexit/nounset enabled.
-        script = 'setup_flags=$-\nsetup_options=$SHELLOPTS\n' + install + '''
+        script = 'setup_flags=$-\nsetup_options=$SHELLOPTS\n' + (setup or install) + '''
 printf 'KINGFISHER_SETUP_CONTINUED\\n'
 if [ "$setup_flags" = "$-" ] && [ "$setup_options" = "$SHELLOPTS" ]; then
   printf 'KINGFISHER_SHELL_OPTIONS_UNCHANGED\\n'
@@ -148,6 +157,24 @@ fi
                                      [str(self.repo.resolve()), "scan", ".",
                                       "--staged", "--quiet", "--no-update-check",
                                       "--redact"])
+
+    def test_directory_edition_copies_hook_from_platform_skills_clone(self):
+        # A plugin-directory edition ships SKILL.md with no scripts/ beside it.
+        shipped = Path(self.temp.name) / "directory edition" / "kingfisher"
+        shipped.mkdir(parents=True)
+        self.env["PLATFORM_SKILLS_HOME"] = str(root)
+        self.assertEqual(self.install_hook(setup=install_for(shipped)).returncode, 0)
+        self.assertTrue(os.access(self.hook, os.X_OK))
+        self.assertEqual(self.hook.read_bytes(),
+                         (root / "skills/kingfisher/scripts/pre-commit.sh").read_bytes())
+
+    def test_missing_hook_source_installs_nothing(self):
+        shipped = Path(self.temp.name) / "directory edition" / "kingfisher"
+        shipped.mkdir(parents=True)
+        result = self.install_hook(setup=install_for(shipped))
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Bundled hook not found", result.stderr)
+        self.assertFalse(self.hook.exists())
 
     def test_missing_scanner_fails(self):
         self.assertEqual(self.install_hook().returncode, 0)

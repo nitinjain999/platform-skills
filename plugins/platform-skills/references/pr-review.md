@@ -329,7 +329,7 @@ aws ec2 describe-security-groups --filters "Name=ip-permission.cidr,Values=0.0.0
 | `networking.k8s.io/v1beta1` Ingress | 1.19 | **1.22** | `networking.k8s.io/v1` |
 | `policy/v1beta1` PodSecurityPolicy | 1.21 | **1.25** | Kyverno / OPA / PSA |
 | `policy/v1beta1` PodDisruptionBudget | 1.21 | **1.25** | `policy/v1` |
-| `autoscaling/v2beta1` HPA | 1.23 | **1.26** | `autoscaling/v2` |
+| `autoscaling/v2beta1` HPA | 1.23 | **1.25** (`v2beta2`: **1.26**) | `autoscaling/v2` |
 | `batch/v1beta1` CronJob | 1.21 | **1.25** | `batch/v1` |
 | `apiextensions.k8s.io/v1beta1` CRD | 1.16 | **1.22** | `apiextensions.k8s.io/v1` |
 | `kyverno.io/v1` ClusterPolicy | 1.17 | **1.20** | `policies.kyverno.io/v1` |

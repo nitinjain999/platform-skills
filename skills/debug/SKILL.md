@@ -1,6 +1,6 @@
 ---
 name: debug
-description: Structured platform troubleshooting — classifies the problem layer, collects evidence, forms a root-cause hypothesis, and proposes a fix with validation and rollback steps.
+description: "Troubleshoot any platform symptom: classify the layer, gather evidence, find the cause, propose a fix and rollback. Use when something broke and the layer is unclear, you paste an error message, or you ask what changed in the cluster. Not for a known pod failure: use kubernetes for that."
 argument-hint: "[timeline <minutes>|symptom or error message]"
 title: "Debug Command"
 sidebar_label: "debug"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 ---
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Interactive Wizard (fires when $ARGUMENTS is empty)
 
@@ -38,10 +40,10 @@ Identify which layer owns this problem:
 - **Kubernetes** — workload, RBAC, policy, scheduling
 - **OpenShift** — SCC, route, operator, quota
 - **Flux CD** — source, artifact, reconciliation, chart rendering, runtime
-- **Argo CD** — sync, diff, project, health
+- **Argo CD** — sync, diff, project, health (`/platform-skills:argocd`)
 - **Linkerd** — proxy injection, mTLS, authorization policy, multi-cluster
 - **GitHub Actions** — workflow syntax, permissions, OIDC, runner
-- **AWS / Azure** — IAM, networking, managed service, quota
+- **AWS / Azure / Google Cloud** — IAM, networking, managed service, quota (GKE and Google Cloud IAM: `/platform-skills:gcp`, Preview)
 - **Secrets** — ESO sync, Sealed Secrets, rotation
 
 ## 2. Evidence to Collect
@@ -99,9 +101,10 @@ Reconstruct what happened in a cluster in the last N minutes. Use when you know 
 
 4. **Recent deployments and rollouts:**
    ```bash
-   kubectl rollout history deployment -A 2>/dev/null | grep -v "<none>"
    # Check who deployed and when
    kubectl get replicasets -A --sort-by='.metadata.creationTimestamp' | tail -10
+   # rollout history has no -A flag: run it for the Deployment the newest ReplicaSets point to
+   kubectl rollout history deployment/<name> -n <namespace>
    ```
 
 5. **Node-level events (pressure, cordoning, OOM):**
@@ -126,7 +129,7 @@ Reconstruct what happened in a cluster in the last N minutes. Use when you know 
    HH:MM  [Alert]      ErrorRateCritical fires on payment-api
    ```
 
-→ **Next:** Once the timeline is established, run `/platform-skills:debug` with the root-cause symptom for structured fix guidance, or `/platform-skills:product postmortem` to convert the timeline into a post-mortem.
+→ **Next:** Once the timeline is established, run `/platform-skills:debug` with the root-cause symptom for structured fix guidance, or `/platform-skills:product postmortem` to convert the timeline into a post-mortem. If the incident is still live, run it with `/platform-skills:incident-response` (Preview).
 
 ---
 

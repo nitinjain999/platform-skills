@@ -202,7 +202,8 @@ else
   fail "values.schema.json has duplicate property keys: $DUPLICATE_PROPS"
 fi
 
-if python3 -c "import json; json.load(open('$SCHEMA')); print('ok')" 2>/dev/null | grep -q "ok"; then
+if SCHEMA_PARSE="$(python3 -c "import json; json.load(open('$SCHEMA')); print('ok')" 2>/dev/null)" \
+  && grep -q "ok" <<< "$SCHEMA_PARSE"; then
   pass "values.schema.json is valid JSON"
 else
   fail "values.schema.json is invalid JSON"
@@ -260,7 +261,7 @@ fi
 
 # selectorLabels must NOT contain app.kubernetes.io/version
 SELECTOR_BLOCK=$(awk '/define.*selectorLabels/,/^{{- end }}/' "$HELPERS")
-if echo "$SELECTOR_BLOCK" | grep -q "app.kubernetes.io/version"; then
+if grep -q "app.kubernetes.io/version" <<< "$SELECTOR_BLOCK"; then
   fail "_helpers.tpl selectorLabels contains app.kubernetes.io/version — immutable after creation, breaks upgrades"
 else
   pass "_helpers.tpl selectorLabels does not contain app.kubernetes.io/version"
@@ -314,9 +315,10 @@ fi
 
 # ---------------------------------------------------------------------------
 echo ""
-echo "=== HOW_IT_WORKS.md completeness ==="
+echo "=== COMMANDS.md completeness ==="
 
-HOW="HOW_IT_WORKS.md"
+# The command tables in COMMANDS.md, which scripts/build-commands.sh generates.
+HOW="COMMANDS.md"
 
 if [ -f "$HOW" ]; then
   pass "$HOW exists"
@@ -328,7 +330,7 @@ for cmd in "helmchart" "preflight" "terraform" "debug" "gitops" "linkerd" "linux
   if grep -q "platform-skills:$cmd" "$HOW"; then
     pass "$HOW references /platform-skills:$cmd"
   else
-    fail "$HOW missing /platform-skills:$cmd in slash command table"
+    fail "$HOW missing /platform-skills:$cmd in its command tables"
   fi
 done
 

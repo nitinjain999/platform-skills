@@ -1,0 +1,62 @@
+{
+  "name": "platform-security",
+  "version": "2.0.0",
+  "description": "Security and policy workflows for platform engineers: PR review, Kyverno, OPA, supply chain security (Cosign, SBOM, SLSA), Kubescape posture and operator, Trivy, Checkov, Falco runtime security, Kubernetes secrets (ESO, Sealed Secrets, rotation) and SOC 2 compliance. Every answer includes blast radius, validation steps and a rollback plan.",
+  "author": {
+    "name": "Nitin Jain",
+    "email": "5239798+nitinjain999@users.noreply.github.com",
+    "url": "https://github.com/nitinjain999"
+  },
+  "homepage": "https://github.com/nitinjain999/platform-skills",
+  "repository": "https://github.com/nitinjain999/platform-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "security",
+    "pr-review",
+    "kyverno",
+    "opa",
+    "policy-as-code",
+    "supply-chain-security",
+    "cosign",
+    "sbom",
+    "kubescape",
+    "trivy",
+    "checkov",
+    "falco",
+    "secrets",
+    "soc2",
+    "compliance"
+  ],
+  "userConfig": {
+    "gitops_engine": {
+      "type": "string",
+      "title": "GitOps engine",
+      "description": "flux, argocd, or none. Skills write examples for this engine first.",
+      "default": "flux"
+    },
+    "primary_cloud": {
+      "type": "string",
+      "title": "Primary cloud",
+      "description": "aws, azure, gcp, or multi. Skills lead with this provider's commands and services.",
+      "default": "aws"
+    },
+    "aws_profile_convention": {
+      "type": "string",
+      "title": "AWS CLI profile naming",
+      "description": "How your AWS CLI profiles are named, for example <env>-workload-<team>. Used in printed aws commands. A naming pattern only: never a credential or key.",
+      "default": ""
+    },
+    "required_tag_keys": {
+      "type": "string",
+      "title": "Required tag keys",
+      "description": "Comma-separated tag and label keys every resource must carry, for example owner,cost-center,environment. Used by finops and review checks.",
+      "default": "owner,cost-center,environment"
+    },
+    "github_org": {
+      "type": "string",
+      "title": "GitHub organisation",
+      "description": "Your GitHub organisation, used in workflow, CODEOWNERS and OIDC examples.",
+      "default": ""
+    }
+  }
+}

@@ -199,6 +199,8 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 
 - [ ] File exists at `skills/<domain>/SKILL.md` (one directory per skill; supporting files can sit beside it)
 - [ ] Has YAML frontmatter: `name:`, `description:`, `argument-hint:`
+- [ ] The `description` is what makes the skill load without its command being typed. One double-quoted line, at most 300 characters: the first sentence says what the skill does (`COMMANDS.md` prints it), the second starts with `Use when ` and lists what a developer would type or see (the symptom, the error text, the tool, the file kind). No `when_to_use` key: other agents read only `description`. `tests/validate-skill.sh` checks all of this, and that all descriptions together stay under the listing budget.
+- [ ] A step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings asks first when the skill was loaded from a plain request
 - [ ] Defines at least one `## Mode:` section
 - [ ] Do not add a `commands` or `skills` key to `.claude-plugin/plugin.json`; `skills/` is scanned by default and either key fails validation
 - [ ] Run `tests/validate-skill.sh` and `tests/release-consistency.sh` to confirm the skill loads as `/platform-skills:<domain>`
@@ -220,19 +222,17 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 
 ### 5. Documentation updates
 
-- [ ] `COMMANDS.md` — add row to ToC table and add full `### /platform-skills:<domain>` section
-- [ ] `HOW_IT_WORKS.md` — add row to slash-command table
-- [ ] `GETTING_STARTED.md` — increment command count, add row to command table
-- [ ] `QUICKSTART.md` — increment command count (`See all N commands`)
-- [ ] `README.md` — add domain to the domain table (lines ~40–75)
-- [ ] `EDITOR_INTEGRATIONS.md` — add `### <domain>` section with 4–6 Copilot Chat prompts, update command count
+- [ ] `scripts/directory-plugins.json` — add the skill to one plugin's `skills` list (or to `excluded`, with the reason)
+- [ ] `COMMANDS.md` — run `bash scripts/build-commands.sh`; the command tables are generated from each skill's `description` and `argument-hint`, so do not edit them by hand
+- [ ] `README.md` — add the command name to its row under "What it covers", and update the `Commands-N` badge and the "Current release" line
+- [ ] `INSTALLATION.md` — update the command count where it is stated
 - [ ] `.github/copilot-instructions.md` — add domain section with key patterns and never-generate list; update version to next release
 - [ ] `CHANGELOG.md` — add bullet under the upcoming release version
 
 ### 6. Cursor rules (optional)
 
 - [ ] If the domain has specific file types, add `.cursor/rules/<domain>.mdc`
-- [ ] Register the `.mdc` globs in the `EDITOR_INTEGRATIONS.md` file reference table
+- [ ] Add the new file to the Cursor section of `INSTALLATION.md`
 
 ### 7. CI validation
 
@@ -243,17 +243,13 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `bash tests/validate-ci.sh` — all checks pass
 - [ ] `bash tests/scan-secrets.sh` — all checks pass (stage new files first; it scans tracked files)
 - [ ] `bash tests/validate-terraform.sh` — only if you touched `*.tf`; takes a few minutes
+- [ ] `git ls-files -z -- '*.sh' ':(exclude)plugins/platform-skills/' | xargs -0 shellcheck --severity=warning` prints nothing (shellcheck v0.12.0, the version `lint.yml` pins)
+- [ ] `git ls-files -z -- ':(glob).github/workflows/*.yml' ':(glob)examples/github-actions/*.yml' ':(glob)examples/github-actions/reusable-workflows/*.yml' ':(exclude,glob).github/workflows/*.lock.yml' | SHELLCHECK_OPTS=--severity=warning xargs -0 actionlint -pyflakes=` prints nothing (actionlint v1.7.12; the gh-aw `*.lock.yml` is generated and excluded)
+- [ ] `bash tests/freshness-report.sh` — only if you touched `scripts/freshness-report.sh`
 
 The last two are the exact scripts `validate.yml` and `release.yml` run, so a local
 pass means those gates will pass. Run them from anywhere — they resolve the repo
 root themselves.
-
-### 8. Wiki (post-merge)
-
-- [ ] Create `Command-<Domain>.md` page in the wiki
-- [ ] Create `Domain-<Domain>.md` page in the wiki
-- [ ] Update `Home.md` and `Commands.md` command count
-- [ ] Add rows to `Home.md` Commands table, `Domains.md` table
 
 ## Documentation Standards
 
@@ -314,7 +310,7 @@ See [AWS IAM docs](https://docs.aws.amazon.com/iam/) for reference.
 
 ## Development Setup
 
-Before contributing, read `CLAUDE.md` for the design philosophy and writing principles that all patterns in this repository follow. The repository layout is in the "Repository structure" section of `README.md`.
+Before contributing, read `CLAUDE.md` for the design philosophy and writing principles that all patterns in this repository follow. The repository layout is in the "How it works" section of `README.md`.
 
 ### Prerequisites
 
@@ -342,8 +338,8 @@ If you have Claude Code installed:
 
 ```bash
 # Register the local repo as a marketplace and install
-claude plugin marketplace add $(pwd)
-claude plugin install platform-skills
+claude plugin marketplace add "$(pwd)"
+claude plugin install platform-skills@platform-skills
 
 # Verify version and status
 claude plugin list
@@ -355,8 +351,8 @@ claude plugin uninstall platform-skills
 To upgrade after making further changes, re-run:
 
 ```bash
-claude plugin marketplace update
-claude plugin install platform-skills
+claude plugin marketplace update platform-skills
+claude plugin update platform-skills@platform-skills
 ```
 
 ## Release Process
@@ -375,23 +371,29 @@ Platform Skills uses automated GitHub Actions workflows for releases.
    # Update CHANGELOG.md
    vim CHANGELOG.md  # Add [X.Y.Z] section with changes
 
-   # Rebuild the folder the plugin directory lists, after the version bump
-   bash scripts/build-plugin.sh
+   # Rebuild the generated plugin folders, after the version bump
+   bash scripts/build-plugin.sh               # plugins/platform-skills/, the full plugin
+   bash scripts/build-directory-plugins.sh    # plugins/directory/*, the plugin directory listings
    bash tests/plugin-folder.sh --strict
+   bash tests/directory-plugins.sh --strict
    
-   # Commit
+   # Commit on a branch and open the release pull request
+   git switch -c release/vX.Y.Z
    git add .
    git commit -m "Prepare vX.Y.Z release"
-   git push origin main
+   git push -u origin release/vX.Y.Z
    ```
 
-2. **Create and push tag (triggers automated release):**
+2. **Pin the marketplace to the merged commit.** After the release pull request is merged, open a second pull request that touches only `.claude-plugin/marketplace.json` and sets every plugin's `source.sha` to that merge commit. `bash tests/marketplace-pins.sh --release <commit>` checks it.
+
+3. **Create and push the tag (triggers the automated release), once the pin pull request is merged:**
    ```bash
+   git switch main && git pull
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z
    ```
 
-3. **Automated workflow handles:**
+4. **Automated workflow handles:**
    - ✅ Version validation (tag matches marketplace.json)
    - ✅ Quality checks (markdown presence, YAML/JSON syntax, internal links, Terraform validation)
    - ✅ GitHub Release creation with changelog extraction
@@ -399,20 +401,19 @@ Platform Skills uses automated GitHub Actions workflows for releases.
    
    **Note:** Release workflow validates syntax and structure. For comprehensive validation including Kubernetes manifests and GitHub Actions security checks, use the standard PR workflow before tagging.
 
-4. **Verify release:**
+5. **Verify release:**
    - GitHub Release created automatically
    - Release notes extracted from CHANGELOG.md
    - Tag and version match
 
-5. **Distribution:**
+6. **Distribution:**
    
    This repository is distributed through multiple channels:
    - **Claude Marketplace**: Default end-user distribution for one-command install
    - **GitHub Repository**: Source of truth for the handbook, examples, and release history
    - **Local Installation**: Clone and install as a Claude plugin for testing or customization
 
-   **Current state:** Marketplace publication is manual (see Marketplace Publication section below).
-   **Future state:** When the Claude marketplace API is available, publication will be automated via the GitHub Release workflow.
+   **Current state:** The marketplace is published by the pin PR, not by a command (see Marketplace Publication below).
 
 #### Versioning
 
@@ -431,13 +432,32 @@ Before creating a tag:
 - [ ] Every plugin's `source.sha` in `.claude-plugin/marketplace.json` set to the content merge commit, in a PR that touches only that file. Not managed by Renovate; `bash tests/marketplace-pins.sh --release <tag-commit>` is what `release.yml` runs
 - [ ] CHANGELOG.md updated with release notes
 - [ ] `plugins/platform-skills/` rebuilt in the release PR (`bash scripts/build-plugin.sh`); `bash tests/plugin-folder.sh --strict` passes, and `release.yml` runs it again on the tag
+- [ ] `plugins/directory/` rebuilt in the release PR (`bash scripts/build-directory-plugins.sh`); `bash tests/directory-plugins.sh --strict` passes, and `release.yml` runs it again on the tag
+- [ ] `COMMANDS.md` matches the skills (`bash scripts/build-commands.sh --check`; rerun without `--check` if it does not)
 - [ ] All CI checks passing
 - [ ] Examples tested locally
 - [ ] Documentation reviewed
 
-#### The plugin folder
+#### The generated plugin folders
 
-The plugin directory lists `plugins/platform-skills/`, not the repository root. The root holds over 900 files, and the directory holds any version over 512 for review. `scripts/build-plugin.sh` generates the folder from the source:
+Two sets of folders under `plugins/` are generated from the source. Neither is edited by hand.
+
+| Folder | Built by | Who installs it |
+|---|---|---|
+| `plugins/platform-skills/` | `scripts/build-plugin.sh` | This repository's own marketplace: the full handbook as one plugin, with scripts, examples, the router skill and the subagent |
+| `plugins/directory/<name>/` | `scripts/build-directory-plugins.sh` | The Claude plugin directory: six Markdown-only plugins, one per domain |
+
+**Why the directory gets a split.** From a publisher that is not Verified, the directory accepts only Markdown, text, JSON, YAML and images, at most 500 KiB of text per plugin, and no scripts, agents, commands, hooks or settings. The full plugin is about 2.9 MB of text and was refused in v1.45.10. `scripts/directory-plugins.json` assigns each skill to one of six plugins, or leaves it out with a reason. Each plugin carries its skills' `SKILL.md` files and the references they name, and nothing else from the source. The build renames `/platform-skills:<skill>` to the plugin that ships the skill, strips frontmatter keys the directory rejects, and turns a path the plugin does not ship into a link to that file at the release tag.
+
+Rules for the directory plugins:
+
+- **A new skill must be placed.** Add it to one plugin in `scripts/directory-plugins.json`, or to `excluded` with the reason. The build fails on a skill that is neither.
+- **Stay under the size budget.** `tests/directory-plugins.sh` fails a plugin over 480 KiB of text (the directory refuses above 500 KiB) and names it. Move a skill to another plugin.
+- **Keep the text inside the directory's rules.** No reading a credential from the user's machine (use a placeholder such as `YOUR_API_KEY`), no download-and-run install command (link the tool's install docs), and nothing that approves tool calls for the user. `scripts/directory-scan.sh <file>...` checks a file for the patterns the directory has refused so far.
+- **A script a skill copies or runs is written as `$PLATFORM_SKILLS_HOME/<path>`.** The skill's "Where the scripts come from" section tells the model how to set it for each install channel. A bare `examples/...` path becomes a link in the directory edition, which is right for "see this example" and wrong inside a command.
+- **Each directory plugin is its own listing.** Submit `plugins/directory/<name>` as the folder for that plugin in the directory's publisher page.
+
+The full plugin, `plugins/platform-skills/`, is generated from the source like this:
 
 - the root manifest without `experimental`, plus the icon
 - `README.md`, built from `scripts/plugin-readme.md` plus a command list taken from each skill's frontmatter
@@ -453,27 +473,22 @@ Rules:
 
 #### Marketplace Publication
 
-The release workflow provides marketplace publication instructions in the GitHub Release notes.
+There is no publish command. The marketplace is `.claude-plugin/marketplace.json` in this repository, read from `main`. Each plugin entry pins the commit that installs download, in `source.sha`. A release reaches users in three steps:
 
-**Current Process (Manual):**
+1. **Content PR.** The version bump, `CHANGELOG.md` and the rebuilt plugin folders. Merge it to `main`.
+2. **Marketplace pin PR.** Set every plugin's `source.sha` in `.claude-plugin/marketplace.json` to the merge commit of the content PR. This PR touches only that file. Once it is merged, `claude plugin marketplace update platform-skills` picks up the new version.
+3. **Tag.** Tag the merge commit of the pin PR as `vX.Y.Z` and push the tag. `release.yml` runs `bash tests/marketplace-pins.sh --release <tag-commit>` and the strict plugin-folder checks, then creates the GitHub Release.
 
-1. After GitHub Release is created, follow the instructions in the release summary
-2. Use Claude Code CLI to publish:
-   ```bash
-   claude plugin publish .
-   ```
-3. Or submit via Claude marketplace publisher portal
+A commit cannot contain its own hash, so the pin always points at a commit before the tag. The release gate fails if anything but `marketplace.json` differs between the pinned commit and the tag.
 
-**Future (Automated):**
-- When Claude marketplace API is available, publication will be fully automated
-- The workflow has placeholder steps ready to uncomment
+The Claude plugin directory is a separate listing. Each `plugins/directory/<name>` folder is submitted through the directory's publisher page, as described under "The generated plugin folders".
 
 #### Post-Release
 
 After marketplace publication:
 
-- [ ] Verify marketplace installation: `claude plugin marketplace update && claude plugin install platform-skills`
-- [ ] Verify local installation: `claude plugin marketplace add $(pwd) && claude plugin install platform-skills`
+- [ ] Verify marketplace installation: `claude plugin marketplace add nitinjain999/platform-skills && claude plugin install platform-skills@platform-skills`
+- [ ] Verify one skill loads from a plain request, for example "address the review comments on my pull request" should load `triage`
 - [ ] Update README badges if needed
 - [ ] Announce release (optional)
 - [ ] Monitor issues for feedback
@@ -491,14 +506,21 @@ Renovate automatically:
 - **Container Images**: Updates image tags in Kubernetes manifests
 - **Vulnerability alerts**: Raises separate security-labelled PRs for CVE-flagged dependencies (handled by the `vulnerabilityAlerts` config block, separate from normal update rules)
 
+`freshness.yml` writes a table of every `references/*.md` and the age of its last commit to its job summary on the 1st of each month; a guide marked `STALE` (over 180 days) is due a check of its pinned versions. Run `bash scripts/freshness-report.sh [--max-age-days N] [--fail]` for the same table locally.
+
 ### Reviewing Renovate PRs
 
 When Renovate creates a pull request:
 
-1. **Check the CI status** - All validation workflows must pass
+1. **Check the CI status** - All validation workflows must pass. Never merge a Renovate PR with a failing check: a red check on `main` then fails every later PR, and the real cause gets buried. Two merges in late 2026 did exactly that (see the two holds below).
 2. **Review the changes** - Verify version compatibility
 3. **Test if needed** - For major updates, test examples locally
 4. **Merge promptly** - Security updates should be merged quickly
+
+### Pins Renovate must not move on its own
+
+- **Gateway API CRDs** stay on the minor line the pinned Envoy Gateway release is built against. The [Envoy Gateway compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) lists one Gateway API version per Envoy Gateway minor. `examples/gateway-api/gateway-api-validate.sh` enforces the pair, and a rule in `renovate.json` holds the CRDs on that line. To move to a new line, change the Envoy Gateway tag, the CRD tag, the two patterns at the top of that script and the Renovate rule in one PR.
+- **gh-aw workflow sources** (`.github/workflows/*.md`) are excluded from Renovate. Each compiles to a `.lock.yml` that records a hash of the source, and Renovate cannot recompile it. To bump a pin there, edit the `.md`, run `gh aw compile <workflow>` and commit both files.
 
 ### Renovate Configuration
 

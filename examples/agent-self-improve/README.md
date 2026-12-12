@@ -106,10 +106,7 @@ Copy-Item examples\agent-self-improve\global-claude.md "$env:USERPROFILE\.claude
 
 Then edit the four `command` strings in `settings.json` and replace `C:\Users\alex` with your own profile directory. The paths are spelled out in full on purpose: a hook `command` is a raw string handed to a shell, so `%USERPROFILE%` is only expanded by `cmd` and `$env:USERPROFILE` only by PowerShell. A literal path works whichever shell Claude Code uses to spawn the hook. `echo $env:USERPROFILE` prints the value to paste in.
 
-If you see an execution policy error when the hooks run, allow local scripts once:
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
+If PowerShell's execution policy blocks the hook script, the hook does not run. That policy is your own setting to change. Microsoft describes the policies and their scopes in [about_Execution_Policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies).
 
 What the hooks do:
 

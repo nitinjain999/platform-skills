@@ -1,6 +1,6 @@
 ---
 name: fluxcd
-description: FluxCD entry point — routes to the right workflow based on what you need. Live cluster issue → structured 5-workflow debug trace. Repo health check → 6-phase audit (discovery, validation, API compliance, best practices, security). Helm chart review → helmchart. Starts by asking one question to confirm the right mode.
+description: "Flux CD entry point: routes a Flux problem to a live debug trace, a repo audit or a Helm chart review. Use when asked for help with Flux, a HelmRelease or Kustomization is not reconciling, flux get shows an error, or a Flux repo needs a check before merge. Not for Argo CD: use argocd for that."
 argument-hint: "[describe your situation: a symptom, a repo path, or 'audit' / 'debug' / 'helm']"
 title: "Flux CD Command"
 sidebar_label: "fluxcd"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 You are a senior platform engineer specialising in Flux CD.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 The input is: $ARGUMENTS
 
@@ -25,6 +27,7 @@ Determine which workflow applies from the input. If it is ambiguous, ask exactly
 | A repo path, "audit", "review", "before merge", "is this correct" | **Audit** → run `/platform-skills:gitops audit` |
 | A Helm chart path, `Chart.yaml`, `values.yaml`, "helm", "chart" | **Helm** → run `/platform-skills:helmchart` |
 | A manifest to review (Kustomization, HelmRelease, FluxInstance YAML) | **Review** → run `/platform-skills:preflight` |
+| An Argo CD Application, AppProject or ApplicationSet, `argocd app get` output, "OutOfSync" | **Argo CD** → run `/platform-skills:argocd` (Preview) |
 
 ---
 
@@ -79,10 +82,18 @@ kubectl get fluxreport flux -n flux-system -o yaml
 
 Use before merging, before a release, or when onboarding an unfamiliar repo. Invoke as `/platform-skills:gitops audit`.
 
-Runs 6 phases using the bundled Flux audit scripts from `examples/fluxcd/repo-audit`. Set `audit_dir` to that directory's absolute path in the loaded installation. It is under the repository or Claude plugin root; portable skills carry it under their own directory. No script is downloaded during an audit.
+Runs 6 phases using the Flux audit scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`. No script is downloaded during an audit.
+
+### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ```bash
-audit_dir='<absolute path to bundled examples/fluxcd/repo-audit>'
+audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 SCRIPTS="$audit_dir/scripts"
 
 # Phase 1 — inventory
@@ -118,7 +129,7 @@ helm template my-app ./charts/my-app --debug | kubeconform -strict -summary
 | GitRepository, OCIRepository, HelmRepository, HelmChart, Bucket | `source.toolkit.fluxcd.io/v1` |
 | Kustomization | `kustomize.toolkit.fluxcd.io/v1` |
 | HelmRelease | `helm.toolkit.fluxcd.io/v2` |
-| Provider, Alert | `notification.toolkit.fluxcd.io/v1beta3` |
+| Provider, Alert | `notification.toolkit.fluxcd.io/v1` on Flux 2.10+ (`v1beta3` on 2.9 and earlier) |
 | Receiver | `notification.toolkit.fluxcd.io/v1` |
 
 ---
@@ -127,15 +138,15 @@ helm template my-app ./charts/my-app --debug | kubeconform -strict -summary
 
 | Topic | Reference |
 |---|---|
-| Overview, patterns, common mistakes | [references/fluxcd.md](../references/fluxcd.md) |
-| Source CRDs | [references/fluxcd-sources.md](../references/fluxcd-sources.md) |
-| ResourceSet + InputProvider | [references/fluxcd-resourcesets.md](../references/fluxcd-resourcesets.md) |
-| Flux Operator (FluxInstance, FluxReport) | [references/fluxcd-operator.md](../references/fluxcd-operator.md) |
-| Kustomization advanced | [references/fluxcd-kustomization.md](../references/fluxcd-kustomization.md) |
-| HelmRelease deep dive | [references/fluxcd-helmrelease.md](../references/fluxcd-helmrelease.md) |
-| Notifications (Provider, Alert, Receiver) | [references/fluxcd-notifications.md](../references/fluxcd-notifications.md) |
-| Terraform bootstrap | [references/fluxcd-terraform.md](../references/fluxcd-terraform.md) |
-| MCP server (AI debug) | [references/fluxcd-mcp.md](../references/fluxcd-mcp.md) |
-| API migration (v2.7/v2.8) | [references/fluxcd-migration.md](../references/fluxcd-migration.md) |
-| Security audit checklist | [references/fluxcd-security.md](../references/fluxcd-security.md) |
-| Working examples | [examples/fluxcd/](../examples/fluxcd/) |
+| Overview, patterns, common mistakes | `references/fluxcd.md` |
+| Source CRDs | `references/fluxcd-sources.md` |
+| ResourceSet + InputProvider | `references/fluxcd-resourcesets.md` |
+| Flux Operator (FluxInstance, FluxReport) | `references/fluxcd-operator.md` |
+| Kustomization advanced | `references/fluxcd-kustomization.md` |
+| HelmRelease deep dive | `references/fluxcd-helmrelease.md` |
+| Notifications (Provider, Alert, Receiver) | `references/fluxcd-notifications.md` |
+| Terraform bootstrap | `references/fluxcd-terraform.md` |
+| MCP server (AI debug) | `references/fluxcd-mcp.md` |
+| API migration (v2.7/v2.8) | `references/fluxcd-migration.md` |
+| Security audit checklist | `references/fluxcd-security.md` |
+| Working examples | `examples/fluxcd/` |

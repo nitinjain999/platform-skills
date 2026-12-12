@@ -1,6 +1,6 @@
 ---
 name: kubernetes
-description: Cluster baseline scaffolding, RBAC diagnosis and generation, workload hardening, and structured pod/scheduling debug for plain Kubernetes across all distributions.
+description: "Scaffold namespace baselines, fix RBAC errors, harden workloads and debug failing pods on Kubernetes. Use when a pod is in CrashLoopBackOff, Pending, OOMKilled or ImagePullBackOff, kubectl says Forbidden, or you need a hardened Deployment. Not for Helm charts: use helmchart for that."
 argument-hint: "[baseline|rbac|workload|debug] [namespace or manifest path]"
 title: "Kubernetes Command"
 sidebar_label: "kubernetes"
@@ -10,6 +10,8 @@ custom_edit_url: null
 # Kubernetes Command
 
 Structured guidance for cluster baseline standards, RBAC, workload patterns, and operational debugging on Kubernetes.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Activation
 
@@ -163,8 +165,9 @@ kubectl describe resourcequota app-team-quota -n app-team
 # Confirm network policy is in place
 kubectl get networkpolicy -n app-team
 
-# Test DNS still works from a pod
-kubectl run dns-test --image=busybox --restart=Never --rm -it -n app-team \
+# Test DNS still works from a throwaway pod: deleted on exit, image pinned by digest
+kubectl run dns-test --restart=Never --rm -it -n app-team \
+  --image=busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662 \
   -- nslookup kubernetes.default
 ```
 
@@ -390,7 +393,7 @@ For event-driven or custom metric scaling → `/platform-skills:keda`
 |---|---|
 | No `resources.requests` | Pod is unschedulable under resource pressure; add requests |
 | `resources.limits.cpu` set | Causes throttling even when cores are idle; remove CPU limit unless hard isolation is needed |
-| `runAsRoot: true` or no `runAsNonRoot` | Run as non-root; most app images support UID 1000+ |
+| `runAsUser: 0`, or no `runAsNonRoot: true` | Run as non-root; most app images support UID 1000+ |
 | No `readinessProbe` | Pod receives traffic before it is ready; add readiness probe |
 | No `startupProbe` for slow apps | Liveness kills pods during slow start; add startup probe |
 | `default` service account | Creates implicit access to cluster APIs; create a dedicated SA |

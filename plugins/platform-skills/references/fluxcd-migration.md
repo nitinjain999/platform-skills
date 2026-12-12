@@ -41,9 +41,9 @@ All `v1beta2` versions were removed:
 | GitRepository, OCIRepository, HelmRepository, HelmChart, Bucket | `source.toolkit.fluxcd.io/v1` |
 | Kustomization | `kustomize.toolkit.fluxcd.io/v1` |
 | HelmRelease | `helm.toolkit.fluxcd.io/v2` |
-| Provider, Alert | `notification.toolkit.fluxcd.io/v1beta3` |
+| Provider, Alert | `notification.toolkit.fluxcd.io/v1` on Flux 2.10+ (`v1beta3` on 2.9 and earlier) |
 | Receiver | `notification.toolkit.fluxcd.io/v1` |
-| ImageRepository, ImagePolicy, ImageUpdateAutomation | `image.toolkit.fluxcd.io/v1beta2` (for non-gitless) |
+| ImageRepository, ImagePolicy, ImageUpdateAutomation | `image.toolkit.fluxcd.io/v1` (GA since Flux v2.7) |
 | FluxInstance, ResourceSet, ResourceSetInputProvider | `fluxcd.controlplane.io/v1` |
 
 ---
@@ -53,13 +53,24 @@ All `v1beta2` versions were removed:
 ```bash
 # Preview all files that need updating (dry-run — no changes written)
 flux migrate -f . --dry-run
+```
 
-# Or use the audit script bundled with the loaded skill
-audit_dir='<absolute path to bundled examples/fluxcd/repo-audit>'
+Or run the deprecated-API helper from `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`.
+
+### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
+```bash
+audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 bash "$audit_dir/scripts/check-deprecated.sh" -d .
 ```
 
-The bundled helper fails when deprecated versions are found or the Flux CLI fails. Resolve `audit_dir` under the repository or Claude plugin root; in a portable install it is inside the loaded skill's directory. See `examples/fluxcd/repo-audit/README.md` for prerequisites and provenance.
+The helper fails when deprecated versions are found or the Flux CLI fails. See `examples/fluxcd/repo-audit/README.md` for prerequisites and provenance.
 
 ---
 
@@ -69,11 +80,9 @@ Use when managing Flux via `flux bootstrap`.
 
 ### Step 1 — Migrate Git manifests
 
-```bash
-# Clone your GitOps repo
-git clone https://github.com/my-org/fleet-manifests.git
-cd fleet-manifests
+Run from the root of your local checkout of the GitOps repository:
 
+```bash
 # Rewrite deprecated apiVersions in all YAML files
 flux migrate -f .
 
@@ -92,23 +101,28 @@ flux reconcile ks flux-system --with-source
 ### Step 2 — Migrate in-cluster resources
 
 ```bash
-# Update resources already stored in etcd
-# Safe to run multiple times — idempotent
+# Update resources already stored in etcd, in the current kubeconfig context
+# (needs cluster-admin). Safe to run multiple times — idempotent
 flux migrate
 
 # For a specific cluster context
-flux migrate --context my-cluster --kubeconfig ~/.kube/config
+flux migrate --context my-cluster
 ```
 
 ### Step 3 — Upgrade Flux components
 
+Upgrade the Flux CLI to the target version from the [official install docs](https://fluxcd.io/flux/installation/#install-the-flux-cli) and confirm it with `flux --version`. Then regenerate the components manifest in Git, the Git-based path in the [Flux upgrade guide](https://fluxcd.io/flux/installation/upgrade/). Re-running your original `flux bootstrap` command with the new CLI also works; that guide covers it.
+
 ```bash
-# Re-run your original bootstrap command with the new version
-flux bootstrap github \
-  --owner=my-org \
-  --repository=fleet-manifests \
-  --branch=main \
-  --path=clusters/production
+# In the bootstrap repo checkout. If you bootstrapped extra controllers, pass them too:
+#   --components-extra image-reflector-controller,image-automation-controller
+flux install --export > ./clusters/production/flux-system/gotk-components.yaml
+git add clusters/production/flux-system/gotk-components.yaml
+git commit -m "chore: upgrade Flux components"
+git push
+
+# Apply now instead of waiting for the next sync
+flux reconcile ks flux-system --with-source
 
 # Verify
 flux check
@@ -122,10 +136,12 @@ Use when managing Flux via `FluxInstance`.
 
 ### Step 1 — Upgrade Flux Operator
 
+Pin an exact chart version, 0.43.0 or later; the [operator install guide](https://fluxoperator.dev/docs/guides/install/) lists the current release. If a Flux `HelmRelease` or `ResourceSet` manages the operator, as that guide recommends, bump the version in Git instead.
+
 ```bash
 helm upgrade flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
   --namespace flux-system \
-  --version ">=0.43.0"
+  --version 0.65.0
 ```
 
 ### Step 2 — Migrate Git manifests
@@ -152,8 +168,9 @@ The Flux Operator automatically handles in-cluster API migrations when the versi
 ## Post-migration validation
 
 ```bash
-# Validate manifests and overlays using the bundled audit helper
-audit_dir='<absolute path to bundled examples/fluxcd/repo-audit>'
+# Validate manifests and overlays with the audit helper
+# ($PLATFORM_SKILLS_HOME as set in "Where the scripts come from" above)
+audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 bash "$audit_dir/scripts/validate.sh" -d .
 
 # Check Flux component health
@@ -172,12 +189,19 @@ Add to your GitHub Actions workflow:
 ```yaml
 - name: Check for deprecated Flux APIs
   run: |
-    flux migrate -f . --dry-run
-    if [ $? -ne 0 ]; then
+    # GitHub runs this script with bash -e, so a "$?" test after a failing
+    # command never runs: handle the failure inline instead. The dry run's
+    # exit status on finding deprecated APIs is undocumented, so also fail on
+    # its "<kind> v<old> -> v<new>" lines (the bundled audit helper's check).
+    flux migrate -f . --dry-run > flux-migrate.txt 2>&1 || { cat flux-migrate.txt; exit 1; }
+    cat flux-migrate.txt
+    if grep -qE ' v[0-9][a-zA-Z0-9]* -> v[0-9]' flux-migrate.txt; then
       echo "Deprecated Flux API versions found — run 'flux migrate -f .' to fix"
       exit 1
     fi
 ```
+
+The step needs the Flux CLI on the runner; see the [install docs](https://fluxcd.io/flux/installation/#install-the-flux-cli).
 
 ---
 
@@ -187,5 +211,5 @@ Add to your GitHub Actions workflow:
 |---|---|---|
 | `no matches for kind "HelmRelease" in version "helm.toolkit.fluxcd.io/v2beta2"` | YAML not migrated | Run `flux migrate -f .` |
 | Resources stuck after `flux migrate` | Cached schema in kubeconfig | Run `rm -rf ~/.kube/cache` |
-| `flux check` shows outdated components | Components not upgraded | Re-run bootstrap or update FluxInstance version |
+| `flux check` shows outdated components | Components not upgraded | Regenerate `gotk-components.yaml` (CLI Step 3) or update FluxInstance version |
 | `flux migrate` shows no changes but errors persist | In-cluster resources not migrated | Run `flux migrate` (without `-f .`) to update etcd |

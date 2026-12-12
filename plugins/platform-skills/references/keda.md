@@ -125,7 +125,6 @@ spec:
     - type: prometheus
       metadata:
         serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
-        metricName: orders_queue_depth
         query: sum(orders_queue_depth)
         threshold: "10"             # Scale up when depth > 10 per replica
 ```
@@ -373,7 +372,6 @@ triggers:
   - type: prometheus
     metadata:
       serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
-      metricName: http_requests_per_second
       query: rate(http_requests_total[2m])
       threshold: "100"
       activationThreshold: "10"    # Min value to activate scaling (avoids flapping)

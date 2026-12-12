@@ -1,6 +1,6 @@
 ---
 name: awesome-docs
-description: Generate, convert, and maintain animated GitHub-safe Markdown documents with animated SVG diagrams. Covers four SVG patterns (architecture flow, lifecycle loop, field carousel, timeline phases), guided interview for any doc type (README, architecture guide, runbook, API reference, tutorial, RFC, post-mortem, how-it-works, or custom), converting existing plain Markdown, diffing for stale diagrams, quality auditing, local preview, and multi-platform export. Use when asked to "create a README for X", "write an architecture doc", "animate this guide", "convert my doc to animated", "check if my diagrams are stale", or "export my doc for Confluence".
+description: "Generate, convert and maintain Markdown documents with animated, GitHub-safe SVG diagrams. Use when asked for a README, architecture guide or runbook with animated diagrams, to animate an existing doc, or to check a doc for stale diagrams. Not for docstrings or OpenAPI: use document for that."
 argument-hint: "[generate|convert|update|diff|audit|preview|export] [doc type or file path]"
 title: "Awesome Docs Command"
 sidebar_label: "awesome-docs"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Generate, convert, and maintain animated Markdown documents with GitHub-safe SVG animations.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ---
 
@@ -41,7 +43,7 @@ Steps:
    - Only proceed to the next SVG after explicit confirmation
 5. Build the document structure from the **doc type section map** below
 6. Write the file to the output path with all confirmed SVGs embedded using `<img>` tags, each followed by a `>` blockquote caption
-7. Commit: `git add <output-path> assets/ && git commit -m "docs(<scope>): add <doc-type> for <topic>"`
+7. Offer to commit, and run it only when the user agrees: `git add <output-path> assets/ && git commit -m "docs(<scope>): add <doc-type> for <topic>"`
 
 **Doc type section map** — use these as the default structure, adapt to user needs:
 
@@ -86,7 +88,7 @@ Steps:
    - Generate SVG per blueprint in `references/awesome-docs.md`
    - Show to user — confirm before inserting (skip confirmation in batch mode)
    - Insert `<img src="assets/<filename>.svg" />` + `>` blockquote caption immediately after the matching section heading
-5. Commit: `git add <doc-path> assets/ && git commit -m "feat(awesome-docs): animate <doc-filename>"`
+5. Offer to commit, and run it only when the user agrees: `git add <doc-path> assets/ && git commit -m "feat(awesome-docs): animate <doc-filename>"`
    - In batch mode: single commit after all files: `git commit -m "feat(awesome-docs): animate docs in <dir>"`
 
 ---
@@ -102,7 +104,7 @@ Steps:
 4. Regenerate the SVG using the same blueprint, incorporating the changes
 5. Show the new SVG — confirm before writing
 6. Overwrite `assets/<filename>.svg`
-7. Commit: `git add assets/<filename>.svg && git commit -m "fix(awesome-docs): update <diagram-name> — <what changed>"`
+7. Offer to commit, and run it only when the user agrees: `git add assets/<filename>.svg && git commit -m "fix(awesome-docs): update <diagram-name> — <what changed>"`
 
 ---
 
@@ -157,7 +159,7 @@ Steps:
 1. Ask: path to the doc
 2. Start a minimal local HTTP server:
    ```bash
-   python3 -m http.server 8080 --directory .
+   python3 -m http.server 8080 --bind 127.0.0.1 --directory .
    ```
 3. Tell the user the preview URL and how to open it:
    - macOS: `open http://localhost:8080/<doc-path>`
@@ -183,7 +185,7 @@ Steps:
 3. For `png`:
    - Do not run the export — document the manual step instead:
      ```bash
-     # Requires svgexport (npm install -g svgexport)
+     # Requires svgexport, installed by the user: https://github.com/piqnt/svgexport#installation
      for f in assets/*.svg; do svgexport "$f" "${f%.svg}.png" 2x; done
      ```
-   - Explain: "PNG export requires `svgexport` or Puppeteer. Install with `npm install -g svgexport` then run the command above."
+   - Explain: "PNG export requires `svgexport` or Puppeteer. Install `svgexport` from its own instructions (https://github.com/piqnt/svgexport#installation), then run the command above."

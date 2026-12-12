@@ -4,7 +4,7 @@ Status: Beta
 
 Posture checks for Kubernetes manifests, Helm charts and Kustomize with the Kubescape CLI: the same workload before and after hardening, an exceptions file with both exception actions, and a CI workflow that fails a pull request only on findings it introduces.
 
-Verified with Kubescape CLI v4.0.16 and regolibrary v2.0.38 (`--controls-version v2.0.38`).
+Verified with Kubescape CLI v4.0.21 and regolibrary v2.0.39 (`--controls-version v2.0.39`).
 
 | File | What it shows |
 |---|---|
@@ -18,8 +18,7 @@ Verified with Kubescape CLI v4.0.16 and regolibrary v2.0.38 (`--controls-version
 ## Quick start
 
 ```bash
-# Install and check the CLI
-brew install kubescape            # or see references/kubescape.md for the verified download
+# Install the CLI first (https://kubescape.io/docs/install-cli/), then check it
 kubescape version
 
 # Score the "before" and "after"
@@ -41,7 +40,7 @@ bash examples/kubescape/kubescape-validate.sh
 
 **A scan without a gate always exits 0.** The insecure manifest scores 45% and the command still succeeds. In CI, pass `--severity-threshold`, `--compliance-threshold`, or `--baseline … --baseline-fail-on-new`.
 
-**`alertOnly` does not silence a finding.** An `alertOnly` exception marks the control `failed (w/exceptions)`: it still lowers the score and still fails every gate. Only `"actions": ["disable"]` removes the finding from the score and the gates (it shows as `passed (w/exceptions)`). The docs list `alertOnly` as the only action; the source (opa-utils v0.0.315) has both. Use `disable` for reviewed, accepted risks and put an `until-YYYY-MM-DD` date in the name: the workflow fails once that date passes.
+**`alertOnly` does not silence a finding.** An `alertOnly` exception marks the control `failed (w/exceptions)`: it still lowers the score and still fails every gate. Only `"actions": ["disable"]` removes the finding from the score and the gates (it shows as `passed (w/exceptions)`). The docs list `alertOnly` as the only action; the source (opa-utils v0.0.318) has both. Use `disable` for reviewed, accepted risks and put an `until-YYYY-MM-DD` date in the name: the workflow fails once that date passes.
 
 ## Adopting the workflow
 
@@ -50,7 +49,7 @@ bash examples/kubescape/kubescape-validate.sh
 3. Optional: copy `exceptions.json` to `.kubescape/exceptions.json` and replace the entries with your own.
 4. Make the `posture` check required in branch protection.
 
-The workflow also runs on every pull request (a required check skipped by a `paths` filter blocks merges), turns off inline `kubescape.io/skip-controls` annotations on both scans so a PR cannot suppress its own finding, and builds Helm chart dependencies before scanning (Kubescape only warns when its own build fails).
+The workflow also runs on every pull request (a required check skipped by a `paths` filter blocks merges), turns off inline `kubescape.io/skip-controls` annotations on both scans so a PR cannot suppress its own finding, and builds Helm chart dependencies before scanning (Kubescape does not build them and only warns when they are missing).
 
 The baseline only works when base and head are scanned from the same clone (it compares by repository identity), which is why the workflow scans the base branch from a `git worktree` of the PR checkout rather than from a second clone.
 

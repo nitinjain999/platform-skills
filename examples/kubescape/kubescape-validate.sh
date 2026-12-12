@@ -31,7 +31,7 @@ fi
 echo ""
 echo "=== exceptions.json follows the postureExceptionPolicy schema ==="
 # Each entry needs a reason-bearing name, the fixed policyType, one action and
-# at least one resource and one policy. Kubescape (opa-utils v0.0.315) treats the
+# at least one resource and one policy. Kubescape (opa-utils v0.0.318) treats the
 # two actions differently: "disable" removes the finding from the score and the
 # gates; "alertOnly" keeps it failing. A disable entry is an accepted risk, so
 # its name must carry an until-YYYY-MM-DD review date. Expiry itself is enforced
@@ -148,7 +148,7 @@ PY
   if grep -q 'helm dependency build' "$WORKFLOW"; then
     ok "Helm chart dependencies are built (and fail loudly) before scanning"
   else
-    fail "workflow must run 'helm dependency build' for charts under SCAN_PATH; kubescape only warns when its own build fails"
+    fail "workflow must run 'helm dependency build' for charts under SCAN_PATH; kubescape only warns when chart dependencies are missing"
   fi
 
   # Behaviour test of chart discovery in the dependency step: it must find chart
@@ -208,7 +208,7 @@ for s in doc["jobs"]["posture"]["steps"]:
     mk "accepted-until-2000-01-01" '["disable"]' expired
     mk "accepted-without-a-date" '["disable"]' undated
     mk "known-issue-kept-visible" '["alertOnly"]' alertonly
-    # opa-utils v0.0.315 suppresses unless every matching exception is explicitly
+    # opa-utils v0.0.318 suppresses unless every matching exception is explicitly
     # alertOnly: a mixed list, an empty or missing actions field and an unknown
     # value all suppress. Only the singletons are accepted, whatever the date.
     mk "mixed-until-2999-12-31" '["alertOnly","disable"]' mixed

@@ -1,6 +1,6 @@
 ---
 name: runtime-security
-description: Detect and respond to in-container threats at the syscall level using Falco (eBPF-based, CNCF, open-source, no license cost). Covers Falco installation on EKS/GKE with eBPF driver, custom rule authoring, alert routing via Falcosidekick, rule debugging, and bridging Falco runtime signals to Kyverno admission enforcement. Use when asked to "detect privilege escalation in containers", "set up runtime threat detection", "write a Falco rule", "route Falco alerts to Slack", or "debug why my Falco rule is not firing".
+description: "Detect threats inside running containers at the syscall level with Falco: install, write rules, route alerts. Use when asked to set up runtime threat detection, write a Falco rule, send Falco alerts to Slack, or debug a Falco rule that is not firing."
 argument-hint: "[install|rules|alerts|debug|harden] [description or symptom]"
 title: "Runtime Security Command"
 sidebar_label: "runtime-security"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Detect and respond to threats inside running containers using Falco.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ---
 
@@ -43,6 +45,14 @@ Then proceed into the relevant mode below.
 
 ---
 
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
 ## Mode: install
 
 Deploy Falco on Kubernetes (EKS or GKE) using the eBPF driver via Helm.
@@ -58,13 +68,15 @@ Steps:
    helm repo add falcosecurity https://falcosecurity.github.io/charts
    helm repo update
    ```
-2. Install Falco with eBPF driver (never kernel module on managed K8s):
+2. Show the current context (`kubectl config current-context`) and ask before installing. Install Falco with eBPF driver (never kernel module on managed K8s):
    ```bash
    helm install falco falcosecurity/falco \
      --namespace falco \
      --create-namespace \
-     -f examples/runtime-security/falco-values.yaml
+     --version 8.0.5 \
+     -f "$PLATFORM_SKILLS_HOME/examples/runtime-security/falco-values.yaml"
    ```
+   Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
 3. Verify DaemonSet is running on all nodes:
    ```bash
    kubectl rollout status daemonset/falco -n falco
@@ -129,14 +141,15 @@ Steps:
 Configure Falcosidekick to route Falco alerts to Slack, webhooks, or other outputs.
 
 Steps:
-1. Install Falcosidekick alongside Falco:
+1. Ask before upgrading the release, then install Falcosidekick alongside Falco:
    ```bash
    helm upgrade --install falco falcosecurity/falco \
      --namespace falco \
      --create-namespace \
+     --version 8.0.5 \
      --set falcosidekick.enabled=true \
      --set falcosidekick.webui.enabled=true \
-     -f examples/runtime-security/falcosidekick-values.yaml
+     -f "$PLATFORM_SKILLS_HOME/examples/runtime-security/falcosidekick-values.yaml"
    ```
 2. Configure Slack output in Falcosidekick values:
    ```yaml
@@ -201,7 +214,7 @@ Steps:
    kubectl label deployment <name> -n <namespace> \
      security.platform/falco-alert=critical
    ```
-3. Apply the Kyverno policy to block re-admission:
+3. Ask before applying, then apply the Kyverno policy to block re-admission:
    ```yaml
    apiVersion: policies.kyverno.io/v1
    kind: ValidatingPolicy

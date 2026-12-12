@@ -57,7 +57,7 @@ vals = hr["spec"].get("values", {})
 if not vals.get("clusterName") or vals.get("clusterName") == "cluster": errors.append("set values.clusterName (the chart default 'cluster' makes every cluster look the same)")
 caps = vals.get("capabilities", {})
 # Mutating or self-upgrading capabilities stay off: GitOps owns upgrades, and
-# remediation grants cluster-wide patch on nodes.
+# remediation lets the operator patch workloads and pods and write NetworkPolicies.
 # Chart default true grants the scanner and operator cluster-wide Secret reads.
 if vals.get("global", {}).get("enableClusterWideSecretAccess") is not False:
     errors.append("set values.global.enableClusterWideSecretAccess: false (chart default true lets the scanner and operator read Secrets in every namespace)")
@@ -66,15 +66,25 @@ for k in ("remediation", "autoUpgrading", "manageWorkloads"):
 for k in ("riskAcceptance", "runtimeDetection", "prometheusExporter", "continuousScan"):
     if caps.get(k) != "enable": errors.append(f"capabilities.{k} must be enable in this example")
 if vals.get("alertCRD", {}).get("installDefault") is not True: errors.append("alertCRD.installDefault must be true (installs the default-rules Rules object)")
-# Chart 1.40.4 bundles scanner v4.0.13, whose "all" framework scans (every
-# scheduled and operator-triggered scan) fail with "framework 'C-0042' not found";
-# fixed in v4.0.14 (kubescape#3768). Require an explicit scanner tag >= v4.0.14.
+# The scanner tag is pinned so the cluster runs the CLI release CI uses. Limits:
+#   - never below v4.0.14: older scanners (chart 1.40.4 bundled v4.0.13) fail every
+#     "all" framework scan, which is every scheduled and operator-triggered scan,
+#     with "framework 'C-0042' not found" (kubescape#3768);
+#   - v4.0.19 and later need chart >= 1.42.0: the scanner exits at start-up
+#     ("API auth initialization error") unless the chart sets POD_NAMESPACE for
+#     it, and 1.42.0 is the first chart that does;
+#   - never below the chart's bundled tag (checked in the helm section below).
 tag = str(vals.get("kubescape", {}).get("image", {}).get("tag", ""))
-try:
-    parts = tuple(int(x) for x in tag.lstrip("v").split("."))
-except ValueError:
-    parts = ()
-if len(parts) != 3 or parts < (4, 0, 14): errors.append(f"values.kubescape.image.tag must pin the scanner to >= v4.0.14 (got {tag!r})")
+def semver(text):
+    try:
+        t = tuple(int(x) for x in text.lstrip("v").split("."))
+    except ValueError:
+        return ()
+    return t if len(t) == 3 else ()
+parts = semver(tag)
+if not parts or parts < (4, 0, 14): errors.append(f"values.kubescape.image.tag must pin the scanner to >= v4.0.14 (got {tag!r})")
+if parts >= (4, 0, 19) and semver(v) and semver(v) < (1, 42, 0):
+    errors.append(f"scanner {tag} needs chart >= 1.42.0 (got {v}): on older charts it exits at start-up with 'API auth initialization error'")
 if hr["spec"].get("install", {}).get("crds") not in ("Create", "CreateReplace"): errors.append("install.crds must be Create or CreateReplace")
 if hr["spec"].get("upgrade", {}).get("crds") != "CreateReplace": errors.append("upgrade.crds must be CreateReplace so chart CRD changes land")
 for e in errors: print("    -", e)
@@ -88,8 +98,8 @@ fi
 
 echo ""
 echo "=== No deprecated profile resources ==="
-# storage v0.0.331 (chart 1.40.4) deletes applicationprofiles and
-# networkneighborhoods; containerprofiles replaced them.
+# storage (v0.0.331 in chart 1.40.4, still so in v0.0.382, chart 1.42.0) deletes
+# applicationprofiles and networkneighborhoods; containerprofiles replaced them.
 if grep -rnE 'applicationprofiles?|networkneighborhoods?|ApplicationProfile|NetworkNeighborhood' \
      "$DIR" --include='*.yaml' --include='*.sh' | grep -v 'kubescape-operator-validate.sh' >/dev/null; then
   fail "examples reference applicationprofiles/networkneighborhoods (removed); use containerprofiles"
@@ -135,7 +145,7 @@ for m in kubescape_controls_total_cluster_critical kubescape_controls_total_clus
   if grep -q "$m" "$DIR/prometheusrule.yaml" 2>/dev/null; then ok "prometheusrule.yaml uses $m"; else fail "prometheusrule.yaml should alert on $m"; fi
 done
 
-# node-agent v0.3.219 (Config.SkipNamespace) never traces pods in
+# node-agent (Config.SkipNamespace, v0.3.219 and v0.3.310) never traces pods in
 # excludeNamespaces, so a binding for an excluded namespace can never fire.
 # The opt-in ci-runners/ narrowing has two steps: the binding (ci-runners/), then
 # release/ = base + a post-renderer removing the namespace from the default
@@ -191,7 +201,7 @@ else
   fail "runtime binding would never fire or would double up with all-rules-all-pods (see above)"
 fi
 
-# prometheus-exporter v0.2.23 registers the cluster gauges in init(): a running
+# prometheus-exporter (v0.2.23, v0.2.27) registers the cluster gauges in init(): a running
 # exporter always serves them (0, or the last value), so absent() only means
 # "exporter not scraped". It must not be sold as scan-failure detection.
 if python3 -I - "$DIR/prometheusrule.yaml" <<'PY'
@@ -221,6 +231,33 @@ elif command -v helm >/dev/null 2>&1; then
     ok "helm template kubescape-operator $ver renders"
     if grep -q 'name: node-agent' "$tmp/out.yaml"; then ok "node-agent DaemonSet rendered"; else fail "node-agent not rendered"; fi
     if grep -q 'name: prometheus-exporter' "$tmp/out.yaml"; then ok "prometheus-exporter rendered"; else fail "prometheus-exporter not rendered"; fi
+    # The override must not run a scanner older than the one the chart was
+    # released with: such a scanner can lack what the chart relies on (chart
+    # 1.42.0 has the scanner check service-account tokens; v4.0.17 does not).
+    if helm show values kubescape-operator --repo https://kubescape.github.io/helm-charts/ \
+         --version "$ver" > "$tmp/chart-values.yaml" 2>"$tmp/err"; then
+      if python3 -I - "$tmp/chart-values.yaml" "$tmp/values.yaml" <<'PY3'
+import sys, yaml
+def semver(text):
+    try:
+        t = tuple(int(x) for x in str(text).lstrip("v").split("."))
+    except ValueError:
+        return ()
+    return t if len(t) == 3 else ()
+bundled = yaml.safe_load(open(sys.argv[1]))["kubescape"]["image"]["tag"]
+pinned = yaml.safe_load(open(sys.argv[2]))["kubescape"]["image"]["tag"]
+if not semver(bundled) or not semver(pinned) or semver(pinned) < semver(bundled):
+    print(f"    - values.kubescape.image.tag {pinned} is below the chart's bundled scanner {bundled}")
+    sys.exit(1)
+PY3
+      then
+        ok "scanner tag is at or above the chart's bundled scanner"
+      else
+        fail "scanner tag is older than the scanner chart $ver bundles (see above)"
+      fi
+    else
+      fail "helm show values failed: $(head -3 "$tmp/err")"
+    fi
     # The rendered RBAC, not just the value: no ClusterRole may grant Secrets.
     if python3 -I - "$tmp/out.yaml" <<'PY2'
 import sys, yaml

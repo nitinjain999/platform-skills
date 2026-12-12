@@ -26,18 +26,18 @@ cd ~/platform-skills
 Pick your tool:
 
 ```bash
-# Claude Code — interactive plugin workflows and slash commands
-claude plugin marketplace add https://github.com/nitinjain999/platform-skills
-claude plugin install platform-skills
+# Claude Code — a plugin, per user rather than per repo; commands are /platform-skills:<name>
+claude plugin marketplace add nitinjain999/platform-skills
+claude plugin install platform-skills@platform-skills
 
-# Codex — skill invocation with $platform-skills
-./install.sh --codex
+# Codex — skills folder in the repo; skills are $platform-skills-<name>
+./install.sh --skills --target ../your-repo
 
-# Cursor — project rules for Chat and Agent
-./install.sh --cursor --target ../your-repo
+# Cursor — skills folder plus project rules
+./install.sh --skills --cursor --target ../your-repo
 
-# GitHub Copilot — instructions committed to the repo
-./install.sh --copilot --target ../your-repo
+# GitHub Copilot — skills folder plus instructions, committed to the repo
+./install.sh --skills --copilot --target ../your-repo
 ```
 
 ### Step 3: Verify installation
@@ -46,8 +46,8 @@ claude plugin install platform-skills
 # Claude Code
 claude plugin list | grep platform-skills
 
-# Codex
-codex "list skills" | grep platform-skills
+# Codex, Cursor and Copilot — check that the skills folder exists
+ls your-repo/.agents/skills/platform-skills-preflight/SKILL.md
 
 # Cursor — check that rules file exists
 ls your-repo/.cursor/rules/platform-skills.mdc
@@ -85,7 +85,9 @@ on:
         required: true
         default: cursor
       repos:
-        description: "Comma-separated list of owner/repo"
+        # A JSON array, because GitHub Actions expressions have no function
+        # that splits a string into a matrix.
+        description: 'JSON array of owner/repo, for example ["acme/payments","acme/web"]'
         required: true
 
 jobs:
@@ -96,7 +98,7 @@ jobs:
       pull-requests: write
     strategy:
       matrix:
-        repo: ${{ fromJson(format('["{0}"]', replace(github.event.inputs.repos, ',', '","'))) }}
+        repo: ${{ fromJson(inputs.repos) }}
       fail-fast: false
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
@@ -111,9 +113,16 @@ jobs:
           token: ${{ secrets.ROLLOUT_TOKEN }}
 
       - name: Install platform-skills
+        env:
+          TOOL: ${{ github.event.inputs.tool }}
         run: |
           cd platform-skills
-          ./install.sh --${{ github.event.inputs.tool }} --target ../target
+          case "$TOOL" in
+            cursor)  ./install.sh --skills --cursor --target ../target ;;
+            copilot) ./install.sh --skills --copilot --target ../target ;;
+            codex)   ./install.sh --skills --target ../target ;;
+            *) echo "unknown tool: $TOOL" >&2; exit 1 ;;
+          esac
 
       - name: Open PR
         uses: peter-evans/create-pull-request@5e914681574cf53f24b88ede31338b00d2b09b78  # v7.0.5
@@ -129,10 +138,11 @@ jobs:
             **What this does:** Gives ${{ github.event.inputs.tool }} access to platform engineering
             patterns for Kubernetes, Terraform, Flux, GitHub Actions, AWS, and more.
 
-            **Try it:** Paste a prompt from [PROMPTS.md](https://github.com/nitinjain999/platform-skills/blob/main/PROMPTS.md)
+            **Try it:** Paste a prompt from [COMMANDS.md](https://github.com/nitinjain999/platform-skills/blob/main/COMMANDS.md#example-prompts)
             into ${{ github.event.inputs.tool }} while reviewing any platform file.
 
-            **Rollback:** Delete `.cursor/rules/platform-skills.mdc` (or equivalent) and close this PR.
+            **Rollback:** Close this PR, or revert it after merge. It adds `.agents/skills/platform-skills*`
+            and, for Cursor or Copilot, the rules or instructions file.
 ```
 
 ### Step 2: Create a fine-grained PAT
@@ -213,11 +223,12 @@ gh search code "platform-skills" --filename "*.mdc" \
 
 ```bash
 # Claude Code plugin — update to latest
-claude plugin update platform-skills
+claude plugin marketplace update platform-skills
+claude plugin update platform-skills@platform-skills
 
-# Cursor/Copilot — re-run install.sh from a fresh clone
+# Codex/Cursor/Copilot — pull the clone, run the same install.sh command again, commit
 git -C ~/platform-skills pull
-cd ~/platform-skills && ./install.sh --cursor --target ../your-repo
+cd ~/platform-skills && ./install.sh --skills --cursor --target ../your-repo
 ```
 
 For the Tier 2 matrix approach, re-trigger the workflow after each platform-skills release.
@@ -226,6 +237,6 @@ For the Tier 2 matrix approach, re-trigger the workflow after each platform-skil
 
 ## Getting help
 
-- [PROMPTS.md](../PROMPTS.md) — copy-paste prompts for every team
+- [COMMANDS.md](../COMMANDS.md#example-prompts) — every command, plus example prompts to copy
 - [INSTALLATION.md](../INSTALLATION.md) — detailed install options
 - [GitHub Issues](https://github.com/nitinjain999/platform-skills/issues) — report problems or gaps

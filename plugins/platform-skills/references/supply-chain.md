@@ -46,7 +46,7 @@ permissions:
   packages: write   # required to push to GHCR
 
 - name: Install Cosign
-  uses: sigstore/cosign-installer@11086d9f32b178aa24e93c2b86eba3ef4b16b68a  # v3.8.1
+  uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a  # v3.8.1
 
 - name: Sign image
   run: |
@@ -88,7 +88,7 @@ permissions:
   packages: write   # required to push attestation to GHCR
 
 - name: Generate SBOM
-  uses: anchore/sbom-action@61119d458adab75f756bc0b9e4bde25725f86a7a  # v0.20.0
+  uses: anchore/sbom-action@e11c554f704a0b820cbf8c51673f6945e0731532  # v0.20.0
   with:
     image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
     format: spdx-json
@@ -128,7 +128,7 @@ Both tools scan container images for CVEs. Use Trivy for new setups; use Grype i
 
 ```yaml
 - name: Scan image
-  uses: aquasecurity/trivy-action@18f2135c0b15d26b3a4c2efded75e06b6f0e4884  # v0.30.0
+  uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5  # v0.30.0
   with:
     image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
     format: table

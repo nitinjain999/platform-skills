@@ -1,6 +1,6 @@
 ---
 name: gitops
-description: "Flux CD and Argo CD — two modes. debug: five structured debug workflows for live clusters (installation, source, HelmRelease, Kustomization, ResourceSet) producing a five-section report. audit: six-phase read-only repo analysis (discovery, validation, API compliance, best practices, security) producing a prioritised Critical/Warning/Info report."
+description: "Debug live GitOps failures in Flux CD or Argo CD and audit a GitOps repository read-only. Use when a reconcile or sync keeps failing and the cause is unclear, or a GitOps repo needs an audit for deprecated APIs, plain Secrets or structure before release. Not for Argo CD design: use argocd for that."
 argument-hint: "debug [describe symptom or paste flux/argocd output] | audit [repo path or paste directory listing]"
 title: "GitOps Command"
 sidebar_label: "gitops"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 ---
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Interactive Wizard (fires when $ARGUMENTS is empty)
 
@@ -225,7 +227,7 @@ kubectl logs -n <namespace> <pod-name> --tail=100
 - Flux-managed resources: warn before manual changes — Flux will revert them on next reconciliation.
 - Stale status: if `lastReconcileTime` is old relative to `interval`, check controller logs for backpressure.
 
-For a scannable symptom → cause → fix cheat-sheet across all failure categories, see [references/fluxcd-troubleshooting.md](../references/fluxcd-troubleshooting.md).
+For a scannable symptom → cause → fix cheat-sheet across all failure categories, see `references/fluxcd-troubleshooting.md`.
 
 ---
 
@@ -243,9 +245,11 @@ kubectl describe application <name> -n argocd
 | Symptom | Cause | Fix |
 |---|---|---|
 | OutOfSync: managedFields drift | Server-side apply divergence | Add `ignoreDifferences` for the conflicting field |
-| Sync stuck on namespace creation | App-of-apps ordering | Use sync waves (`argocd.argoproj.io/sync-wave`) |
-| Health check never passes | Custom resource without health check | Add a custom Lua health check or use `IgnoreExtraneous` |
+| Sync stuck on namespace creation | App-of-apps ordering | Use sync waves (`argocd.argoproj.io/sync-wave`). Between child Applications the parent only waits for a wave once the `argoproj.io/Application` health check is restored with the `resource.customizations.health.argoproj.io_Application` key in the `argocd-cm` ConfigMap |
+| Health check never passes | Custom resource without health check | Add a custom Lua health check under `resource.customizations.health.<group>_<kind>` in `argocd-cm`, or exclude the resource from Application health with the annotation `argocd.argoproj.io/ignore-healthcheck: "true"`. `IgnoreExtraneous` affects sync status only, not health |
 | Sync loop | Resource mutated by another controller | Add the field to `ignoreDifferences` |
+
+For Argo CD-specific depth (OutOfSync that never converges, Degraded or Progressing forever, ComparisonError, a sync stuck on a hook), hand off to `/platform-skills:argocd debug` (Preview).
 
 ---
 
@@ -271,6 +275,8 @@ Provide the exact configuration change, annotation, or command. Show before/afte
 
 ### 6. Validation
 
+`flux reconcile` makes the controller apply what Git holds now, so ask the user before running it; the other two commands are read-only.
+
 ```bash
 flux get all -A | grep -v "True"
 flux reconcile kustomization <name> --with-source
@@ -278,6 +284,8 @@ kubectl get events -n flux-system --sort-by='.lastTimestamp' | tail -20
 ```
 
 ### 7. Rollback
+
+These commands pause reconciliation and push to Git. State what each one changes and wait for the user's confirmation before running any of them.
 
 ```bash
 flux suspend kustomization <name>
@@ -294,10 +302,18 @@ Use before merging, before a release, or when onboarding an unfamiliar repo. Rea
 
 ### Bundled tooling
 
-Use `examples/fluxcd/repo-audit` from the loaded installation. Set `audit_dir` to that directory's absolute path: it is under the repository or Claude plugin root, or inside this skill's directory in a portable install. No script is downloaded during an audit.
+The audit runs the scripts in `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`. No script is downloaded during an audit.
+
+#### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ```bash
-audit_dir='<absolute path to bundled examples/fluxcd/repo-audit>'
+audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 SCRIPTS="$audit_dir/scripts"
 ```
 
@@ -367,7 +383,7 @@ grep -rn "type: oci" . --include="*.yaml"
 | GitRepository, OCIRepository, HelmRepository, HelmChart, Bucket | `source.toolkit.fluxcd.io/v1` |
 | Kustomization | `kustomize.toolkit.fluxcd.io/v1` |
 | HelmRelease | `helm.toolkit.fluxcd.io/v2` |
-| Provider, Alert | `notification.toolkit.fluxcd.io/v1beta3` |
+| Provider, Alert | `notification.toolkit.fluxcd.io/v1` on Flux 2.10+ (`v1beta3` on 2.9 and earlier) |
 | Receiver | `notification.toolkit.fluxcd.io/v1` |
 | FluxInstance, ResourceSet, ResourceSetInputProvider | `fluxcd.controlplane.io/v1` |
 

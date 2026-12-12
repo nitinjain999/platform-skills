@@ -1,5 +1,5 @@
 ---
-description: "Ported from evals/pr-triage. Two scenarios: missing limits (real fix) and a renamed function that still has the bug."
+description: "Ported from the former evals/pr-triage checklist (removed in 2.0.0). Two scenarios: missing limits (real fix) and a renamed function that still has the bug."
 tags: [triage, smoke]
 max_turns: 12
 timeout_seconds: 420

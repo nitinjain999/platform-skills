@@ -14,8 +14,10 @@
   "prCreation": "not-pending",
   "rebaseWhen": "conflicted",
   "semanticCommits": "enabled",
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  },
   "osvVulnerabilityAlerts": true,
   "commitMessagePrefix": "chore(deps):",
   "postUpdateOptions": ["gomodTidy", "npmDedupe"],
@@ -122,9 +124,15 @@
       "allowedVersions": "<7"
     },
     {
-      "description": "kubescape-operator 1.40.5 is a GitHub pre-release, but the Helm index has no pre-release flag, so Renovate offered it as stable (#223). references/kubescape-operator.md pins 1.40.4 for that reason. Drop this rule once a stable release after 1.40.4 ships.",
-      "matchPackageNames": ["kubescape-operator"],
-      "allowedVersions": "!/^1\\.40\\.5$/"
+      "description": "Leave gh-aw workflow sources to manual bumps. A .md source compiles to a .lock.yml that records a hash of the source's frontmatter, and Renovate cannot run 'gh aw compile'. #268 bumped terraform_version in renovate-gate.md alone; the lock went stale and the gate's own activation job failed on every pull request after it. To bump a pin there, edit the .md, run 'gh aw compile renovate-gate', and commit both files.",
+      "matchFileNames": [".github/workflows/*.md"],
+      "enabled": false
+    },
+    {
+      "description": "Hold the Gateway API CRDs on the v1.6 line. Each Envoy Gateway minor is built against one Gateway API release: v1.10 against v1.6.1, and v1.7.0 only by the unreleased 'latest' (https://gateway.envoyproxy.io/news/releases/matrix/). #280 moved the CRDs to v1.7.0 and examples/gateway-api/gateway-api-validate.sh has failed on main since. Patch releases still flow. Raise this cap, and GATEWAY_API_LINE in that script, in the PR that moves Envoy Gateway to a minor built against the next line.",
+      "matchManagers": ["flux"],
+      "matchDepNames": ["gateway-api"],
+      "allowedVersions": "/^v?1\\.6\\./"
     },
     {
       "description": "Python packages — minor/patch, merged by renovate-gate",
@@ -149,9 +157,9 @@
       "pinDigests": false
     },
     {
-      "description": "The Kubescape CLI in CI and the operator's scanner image override must move together; the operator HelmRelease says so.",
-      "matchDepNames": ["kubescape/kubescape", "quay.io/kubescape/kubescape"],
-      "groupName": "Kubescape CLI and scanner image"
+      "description": "The Kubescape CLI in CI, the operator's scanner image override and the operator chart move together. Scanner v4.0.19 and later refuses to start on a chart older than 1.42.0, and a chart moved alone can leave the override below the scanner the chart bundles; examples/kubescape-operator/kubescape-operator-validate.sh fails either. #283 and #286 arrived as two pull requests that only worked as one.",
+      "matchDepNames": ["kubescape/kubescape", "quay.io/kubescape/kubescape", "kubescape-operator"],
+      "groupName": "Kubescape operator chart, CLI and scanner image"
     },
     {
       "description": "The loadtester chart is released with Flagger; bump them together.",

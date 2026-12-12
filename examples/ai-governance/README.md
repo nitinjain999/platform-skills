@@ -31,3 +31,5 @@ bash tests/evaluate_test.sh
 ```
 
 `protected_paths` only fires on write intent, so a `Read` against a protected path is allowed by design even under `enforcement: block`. Blocking reads is what gets a governance hook uninstalled.
+
+As a Copilot or Claude Code hook, and in CI mode, a call that passes prints nothing and exits 0. That includes a would-deny under `audit` or `warn`. Only a deny prints a decision. An explicit allow decision would skip Claude Code's own permission prompt, so a pass stays silent and the user's permission rules still apply. Only the `--platform=none` dry run prints `{"decision":"allow"}`.

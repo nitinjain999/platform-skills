@@ -1,6 +1,6 @@
 ---
 name: zizmor
-description: Audit GitHub Actions workflows, composite actions, Dependabot configs, and pre-commit configs for security findings using zizmor — template injection, credential persistence, unpinned uses, over-broad permissions, impostor commits. Covers local CLI, auto-fix, zizmor.yml policy, severity-based CI gates, SARIF upload, and pre-commit. Use when asked to "audit my workflows", "run zizmor", "is this workflow safe", "check for template injection", "pin my actions", or "set up a zizmor CI gate". Workflow syntax and shell errors → /platform-skills:github-actions (actionlint). IaC misconfig → /platform-skills:checkov. Image and dependency CVEs → /platform-skills:trivy. Keeping SHA pins fresh → /platform-skills:renovate.
+description: "Audit GitHub Actions workflows for security findings with zizmor, then fix, triage or gate them in CI. Use when asked to audit my workflows, run zizmor, check for template injection, pin actions to a SHA, or add a zizmor gate to CI. Not for workflow syntax errors: use github-actions for that."
 argument-hint: "[scan|audit|fix|triage|config|ci|precommit|explain] [path|finding]"
 title: "Zizmor Command"
 sidebar_label: "zizmor"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Audit GitHub Actions workflows for security findings — before an attacker reads them for you.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 Read `references/zizmor.md` before responding. It contains bootstrap steps, the full 41-audit catalogue with persona and online gating, `zizmor.yml` schema and discovery rules, exit-code semantics, auto-fix blast radius, and the CI and pre-commit templates.
 
@@ -91,9 +93,9 @@ What should I audit? (press Enter for the recommended value)
     or name specific ones (e.g. 'workflows,actions').
 ```
 
-Detect and resolve silently where possible:
+Run these read-only checks without a question; anything that writes a file is asked first:
 
-- Run `zizmor --version`. Not installed → offer `uvx zizmor@1.29.0` (no install) or `brew install zizmor`. Do not ask permission to check the version.
+- Run `zizmor --version`. It is a read-only check, so the wizard has no separate question for it. Not installed → stop, say so, and link zizmor's own installation page (https://docs.zizmor.sh/installation/); continue once `zizmor --version` works. Never install zizmor, and never fetch it through a package runner such as `uvx`.
 - Never look for, read, print or create a GitHub token. zizmor reads `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN` from the environment itself. When its output says it is running in offline mode, state plainly that the four online audits were skipped, and that they run once the user exports one of those variables in the shell that starts Claude Code.
 - Check for `.github/zizmor.yml` or `zizmor.y{a,}ml` at the repo root. Found → say which file will apply. Not found → note that defaults apply, including blanket SHA-pinning for **all** actions.
 - Check whether the target is inside a Git repo. If yes, warn that config discovery starts **and ends** at the repo root, so a `zizmor.yml` in a subdirectory is never read.
@@ -142,7 +144,7 @@ Ask these only when the situation triggers them:
 | `ci` mode, repo already has a zizmor workflow | "`.github/workflows/<name>.yml` already runs zizmor. Update it in place, or add a second workflow?" |
 | Findings suppressed with no justification found | "N existing suppressions have no reason string. Add justifications now?" |
 
-Never ask about: output format (default `plain`, `sarif` only in CI), whether to install zizmor (just do it via `uvx`), or whether to re-audit after `fix` (always re-audit). Never check for saved GitHub logins or token variables (no `gh auth status`, no inspecting `GH_TOKEN`): zizmor's own output says whether it ran online or offline.
+Two things have a fixed answer, so the wizard has no question for them: output format (default `plain`, `sarif` only in CI), and re-auditing after `fix` (always re-audit). Installing zizmor is not a step of this command at all: when it is missing, stop and link the installation page (Layer 2). Never check for saved GitHub logins or token variables (no `gh auth status`, no inspecting `GH_TOKEN`): zizmor's own output says whether it ran online or offline.
 
 ---
 
@@ -157,9 +159,6 @@ zizmor --strict-collection .
 
 # Explicitly offline — the four online audits are skipped
 zizmor --strict-collection --offline .
-
-# Without a local install
-uvx zizmor@1.29.0 --strict-collection .
 ```
 
 Report in this order:

@@ -1,6 +1,6 @@
 ---
 name: dora
-description: Measure, benchmark, instrument, and debug DORA metrics (Deployment Frequency, Lead Time for Changes, Change Failure Rate, MTTR) for production engineering teams. Covers GitHub Actions instrumentation, Prometheus recording rules, Grafana dashboards, incident source integration, SaaS tool selection, and anti-pattern detection. Use when asked to "instrument DORA metrics", "benchmark our deployment frequency", "why is my MTTR data missing", or "generate a DORA dashboard".
+description: "Instrument, chart, benchmark and debug DORA delivery metrics with GitHub Actions, Prometheus and Grafana. Use when asked for delivery metrics, deployment frequency, lead time, change failure rate or MTTR, a DORA dashboard, an Elite to Low rating of a team, or why change failure rate reads 0%."
 argument-hint: "[instrument|dashboard|benchmark|debug] [description or file path]"
 title: "DORA Metrics Command"
 sidebar_label: "dora"
@@ -8,6 +8,10 @@ custom_edit_url: null
 ---
 
 Measure, benchmark, and instrument DORA metrics for production engineering teams.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+Names: this skill keeps the four-metric names. [dora.dev](https://dora.dev/guides/dora-metrics/) now defines five: deployment frequency, change lead time (here Lead Time for Changes), change fail rate (here Change Failure Rate), failed deployment recovery time (it replaced time to restore service, here MTTR, in 2023 and counts only failures a deployment caused, while the MTTR rule here takes every incident it is sent) and deployment rework rate (added in 2024, not measured here). The definitions, formulas and bands below are unchanged.
 
 ## Mode: instrument
 
@@ -23,14 +27,7 @@ Steps:
    ```bash
    kubectl get svc -A | grep pushgateway
    ```
-   If absent, stop: Pushgateway is a prerequisite, and installing it into the user's cluster is their call, not this skill's. Give them a pinned install to run, then continue once the check above finds it:
-   ```bash
-   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-   helm upgrade --install prometheus-pushgateway prometheus-community/prometheus-pushgateway \
-     --version 3.9.1 \
-     --namespace monitoring \
-     --create-namespace
-   ```
+   If absent, stop: Pushgateway is a prerequisite, and installing it into the user's cluster is their call, not this skill's. Point them to the chart's [official install instructions](https://github.com/prometheus-community/helm-charts/tree/main/charts/prometheus-pushgateway), with an exact chart version pinned (ideally as a HelmRelease in their GitOps repo), then continue once the check above finds it.
 
 3. Generate GitHub Actions steps for each event type:
    - **Deploy event**: push `dora_deployment_timestamp` and `dora_lead_time_seconds` to Pushgateway
@@ -53,25 +50,29 @@ Steps:
        FIRST_COMMIT_TS=${FIRST_COMMIT_TS:-$DEPLOY_TS}
        LEAD_TIME=$((DEPLOY_TS - FIRST_COMMIT_TS))
        INSTANCE="${REPO//\//_}"
-       curl --data-binary @- "${PUSHGATEWAY_URL}/metrics/job/dora/instance/${INSTANCE}" <<EOF
+       # Write the metrics to a file, then push the file. The text format needs
+       # a newline after the last line, which the heredoc provides.
+       cat > dora-deploy.prom <<EOF
        # TYPE dora_deployment_timestamp gauge
        dora_deployment_timestamp{repo="${REPO}",env="production"} ${DEPLOY_TS}
        # TYPE dora_lead_time_seconds gauge
        dora_lead_time_seconds{repo="${REPO}",env="production"} ${LEAD_TIME}
        EOF
+       curl --fail --data-binary @dora-deploy.prom "${PUSHGATEWAY_URL}/metrics/job/dora/instance/${INSTANCE}"
    ```
 
 5. Warn: Change Failure Rate requires incident source integration — a rate of 0% without incident data is a configuration gap, not a real metric. Never report 0% CFR without confirmed incident source connectivity.
 
 **Validation:**
 ```bash
-# Confirm Pushgateway received the metric
-curl -s http://pushgateway:9091/metrics | grep dora_deployment_timestamp
+# Confirm Pushgateway received the metric: save its metrics page, then search it
+curl -s -o pushgateway-metrics.txt http://pushgateway:9091/metrics
+grep dora_deployment_timestamp pushgateway-metrics.txt
 
 # Confirm Prometheus scraped it (allow up to 1 scrape interval, default 15s)
-curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp' \
-  | jq '.data.result[0].value[1] // "not yet scraped — wait 15s and retry"'
+curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp'
 ```
+In the query response, read `.data.result[0].value[1]`. An empty `.data.result` array means Prometheus has not scraped it yet: wait 15s and retry.
 
 Reference: `references/dora.md` → Open-source instrumentation pattern
 
@@ -88,9 +89,9 @@ Steps:
 
    Verify with:
    ```bash
-   curl -s 'http://prometheus:9090/api/v1/query?query=dora:deployment_frequency:rate30d' | jq '.data.result[0].value[1] // "no data"'
+   curl -s 'http://prometheus:9090/api/v1/query?query=dora:deployment_frequency:rate30d'
    ```
-   If any query returns no data, check the recording rule deployment — see `references/dora.md` for the full rule set.
+   Read `.data.result[0].value[1]` in the response. If `.data.result` is empty for any rule, check the recording rule deployment — see `references/dora.md` for the full rule set.
 
 2. Dashboard structure: four panels arranged in a 2×2 grid, one per DORA metric:
    - **Panel 1 — Deployment Frequency**: stat + time-series, unit: deploys/day
@@ -100,17 +101,33 @@ Steps:
 
    Each panel includes DORA performance band overlays as threshold regions (Elite/High/Medium/Low). A time range selector provides 30/60/90 day views.
 
-3. Import the complete dashboard JSON from `examples/dora/grafana-dashboard.json`:
+3. Import the complete dashboard. Copy `$PLATFORM_SKILLS_HOME/examples/dora/grafana-dashboard.json` (set as described under "Where the scripts come from" below) into the user's own repository as `grafana-dashboard.json`, so the dashboard they import is a reviewed, versioned file. Then import their copy, either in the Grafana UI (**Dashboards → New → Import**, upload the file) or through the HTTP API. `POST /api/dashboards/db` takes the dashboard wrapped in a `dashboard` field, with `id` set to null for a new dashboard:
    ```bash
-   # Import via Grafana API
-   curl -s -X POST http://grafana:3000/api/dashboards/import \
+   # Wrap the dashboard model in the request body the API expects
+   jq '{dashboard: (. + {id: null}), overwrite: true, message: "DORA dashboard"}' \
+     grafana-dashboard.json > dora-dashboard-request.json
+
+   # Authenticate with a Grafana service account token that has dashboards:create
+   # and dashboards:write on the target folder. Paste it in your own terminal from
+   # wherever you keep it; never commit it.
+   curl -s -X POST http://grafana:3000/api/dashboards/db \
      -H "Content-Type: application/json" \
-     -d @examples/dora/grafana-dashboard.json
+     -H "Authorization: Bearer YOUR_GRAFANA_TOKEN" \
+     -d @dora-dashboard-request.json
    ```
+   A successful response has `"status": "success"` and the dashboard `uid` (`dora-metrics`). Grafana 12 and later also offer the newer `/apis/dashboard.grafana.app` dashboard API, which replaces the legacy `/api/dashboards/*` endpoints.
 
 4. Threshold values for each performance tier are embedded directly in the panel JSON as threshold bands. Update them in the panel `thresholds` field if your organisation uses different band definitions.
 
 Reference: `references/dora.md` → DORA performance bands
+
+### Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
 ## Mode: benchmark
 
@@ -120,11 +137,12 @@ Steps:
 1. Accept current metric values — either provided directly or queried from Prometheus:
    ```bash
    # Query current values
-   curl -s 'http://prometheus:9090/api/v1/query?query=dora:deployment_frequency:rate30d' | jq '.data.result[0].value[1] // "no data"'
-   curl -s 'http://prometheus:9090/api/v1/query?query=dora:lead_time_seconds:p50' | jq '.data.result[0].value[1] // "no data"'
-   curl -s 'http://prometheus:9090/api/v1/query?query=dora:change_failure_rate:ratio30d' | jq '.data.result[0].value[1] // "no data"'
-   curl -s 'http://prometheus:9090/api/v1/query?query=dora:mttr_seconds:p50' | jq '.data.result[0].value[1] // "no data"'
+   curl -s 'http://prometheus:9090/api/v1/query?query=dora:deployment_frequency:rate30d'
+   curl -s 'http://prometheus:9090/api/v1/query?query=dora:lead_time_seconds:p50'
+   curl -s 'http://prometheus:9090/api/v1/query?query=dora:change_failure_rate:ratio30d'
+   curl -s 'http://prometheus:9090/api/v1/query?query=dora:mttr_seconds:p50'
    ```
+   From each response, read `.data.result[0].value[1]` (the value, as a string). An empty `.data.result` means no data for that metric.
 
 2. Map each metric to Elite / High / Medium / Low using the 2023 DORA performance bands:
 
@@ -163,7 +181,8 @@ Steps:
      ```
    - Check: is the Pushgateway scrape target present in Prometheus?
      ```bash
-     curl -s http://prometheus:9090/api/v1/targets | jq '.data.activeTargets[] | select(.labels.job == "pushgateway")'
+     curl -s -o prometheus-targets.json http://prometheus:9090/api/v1/targets
+     jq '.data.activeTargets[] | select(.labels.job == "pushgateway")' prometheus-targets.json
      ```
 
 2. **Missing MTTR** (or stuck at 0)
@@ -178,6 +197,7 @@ Steps:
    - Flag as anti-pattern: a CFR of 0% without confirmed incident source integration is a configuration gap, not a real measurement.
    - Check: is any incident source (PagerDuty, OpsGenie, Jira) connected and sending events?
    - Do not accept 0% CFR without evidence that the incident source is emitting resolved incident events.
+   - No incident tool at all? The timeline header kept by `/platform-skills:incident-response` records the two facts these metrics need: the incident's duration and whether a deployment caused it.
 
 4. **Metrics stop at a specific date**
    - Check: Pushgateway retention — metrics expire after the configured push interval if not refreshed:

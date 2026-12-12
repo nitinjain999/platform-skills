@@ -1,6 +1,6 @@
 ---
 name: supply-chain
-description: Secure the software supply chain from source to running container. Covers Cosign keyless image signing (Sigstore/Rekor), SBOM generation and attestation (Syft), vulnerability scanning with severity gates (Trivy/Grype), SLSA Level 2 provenance, and Kyverno/OPA admission enforcement. All open-source, no license cost. Use when asked to "sign my image", "generate an SBOM", "scan for CVEs", "attest build provenance", "enforce image signatures in Kubernetes", or "implement SLSA".
+description: "Secure container builds in CI: Cosign keyless signing, Syft SBOMs, CVE gates and SLSA provenance. Use when asked to sign an image, generate or attest an SBOM, fail the build on CVEs, add SLSA provenance, or block unsigned images in Kubernetes. Not for running scans: use trivy for that."
 argument-hint: "[audit|sign|sbom|scan|enforce|slsa] [description or file path]"
 title: "Supply Chain Command"
 sidebar_label: "supply-chain"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Secure the software supply chain — from the build pipeline to running containers.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ---
 
@@ -70,7 +72,7 @@ Steps:
 2. Generate the signing workflow step:
    ```yaml
    - name: Install Cosign
-     uses: sigstore/cosign-installer@11086d9f32b178aa24e93c2b86eba3ef4b16b68a  # v3.8.1
+     uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a  # v3.8.1
 
    - name: Sign image
      run: |
@@ -90,7 +92,7 @@ Steps:
 Key rules:
 - Never store signing keys in CI secrets — use keyless only
 - Always sign the digest, not the tag
-- Pin `cosign-installer` to a full SHA, e.g.: `sigstore/cosign-installer@11086d9f32b178aa24e93c2b86eba3ef4b16b68a`
+- Pin `cosign-installer` to a full SHA, e.g.: `sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a`
 
 Reference: `references/supply-chain.md` → Keyless signing, Rekor transparency log
 
@@ -102,7 +104,7 @@ Steps:
 1. Add the SBOM generation step after build and push (digest is only available after registry push):
    ```yaml
    - name: Generate SBOM
-     uses: anchore/sbom-action@61119d458adab75f756bc0b9e4bde25725f86a7a  # v0.20.0
+     uses: anchore/sbom-action@e11c554f704a0b820cbf8c51673f6945e0731532  # v0.20.0
      with:
        image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
        format: spdx-json
@@ -133,7 +135,7 @@ Steps:
 1. Add Trivy scan step:
    ```yaml
    - name: Scan image for vulnerabilities
-     uses: aquasecurity/trivy-action@18f2135c0b15d26b3a4c2efded75e06b6f0e4884  # v0.30.0
+     uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5  # v0.30.0
      with:
        image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
        format: table

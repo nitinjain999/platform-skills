@@ -1,15 +1,17 @@
 ---
 name: checkov
-description: Bootstrap Checkov on a developer laptop, run static or plan-level Terraform security scanning for AWS/Azure/GCP/EKS, resolve private GitHub modules with a GITHUB_PAT you export, generate pre-commit hooks, produce multi-format output (cli/json/sarif/junit), and fix violations with AI-generated patches. Use when asked to "scan my Terraform", "run checkov", "check my IaC for security issues", "set up checkov pre-commit", or "fix checkov findings".
+description: "Scan Terraform source and plans for security misconfigurations with Checkov, then fix or baseline the findings. Use when asked to scan Terraform, run checkov, check IaC for security issues, fix a CKV_ finding, or add a checkov pre-commit hook."
 argument-hint: "[static|plan|secrets|audit|multi|baseline|fix|scaffold] [path]"
 title: "Checkov Command"
 sidebar_label: "checkov"
 custom_edit_url: null
 ---
 
-Bootstrap Checkov and scan Terraform code for security misconfigurations — locally, before CI catches them.
+Check that Checkov is installed and scan Terraform code for security misconfigurations — locally, before CI catches them.
 
-Read `references/checkov.md` before responding. It contains all mode logic, bootstrap steps, provider detection, and fix patterns.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+Read `references/checkov.md` before responding. It contains all mode logic, the bootstrap check, provider detection, and fix patterns.
 
 ## Mode dispatch
 
@@ -80,7 +82,7 @@ Do not pepper the user with questions. Only prompt for inputs where getting it w
 | Fix → Apply mode | "Apply these changes? (y/N)" — show unified diff first |
 | scaffold writes a new file | "Write .checkov.yaml to <path>? (y/N)" |
 
-Never ask about: output format (default to `cli`), whether to run bootstrap (always do it), whether to gitignore output files (always do it), or pre-commit detection (always check silently).
+These have a fixed answer, so the wizard has no question for them: output format (default `cli`), the bootstrap check (it runs before every scan, only reads tool versions and installs nothing), adding the scan's output files to `.gitignore` (always done, and reported), and pre-commit detection (a read-only check on every run).
 
 ## Cross-references
 

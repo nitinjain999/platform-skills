@@ -11,6 +11,15 @@ const sidebars = {
   // ── Commands sidebar ───────────────────────────────────────────────
   commandsSidebar: [
     {
+      // First for a reason: it is the one command a new reader can run without
+      // knowing any of the others.
+      type: 'category',
+      label: 'Start Here',
+      items: [
+        { type: 'doc', id: 'start' },
+      ],
+    },
+    {
       // Featured first: these two govern what an AI agent may do and what it
       // costs to let it work. They are the newest capabilities and the reason
       // most people arrive at this handbook.
@@ -41,6 +50,7 @@ const sidebars = {
       items: [
         { type: 'doc', id: 'fluxcd' },
         { type: 'doc', id: 'gitops' },
+        { type: 'doc', id: 'argocd' },
         { type: 'doc', id: 'progressive-delivery' },
       ],
     },
@@ -53,11 +63,12 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'AWS & Azure',
+      label: 'AWS, Azure & Google Cloud',
       items: [
         { type: 'doc', id: 'aws' },
         { type: 'doc', id: 'aws-profile' },
         { type: 'doc', id: 'azure' },
+        { type: 'doc', id: 'gcp' },
       ],
     },
     {
@@ -107,6 +118,7 @@ const sidebars = {
       label: 'Platform Engineering',
       items: [
         { type: 'doc', id: 'debug' },
+        { type: 'doc', id: 'incident-response' },
         { type: 'doc', id: 'preflight' },
         { type: 'doc', id: 'product' },
         { type: 'doc', id: 'dora' },

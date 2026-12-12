@@ -1,6 +1,6 @@
 ---
 name: chaos
-description: Design, run, and debug Chaos Engineering experiments on Kubernetes using Litmus Chaos v3 and Chaos Mesh v2. Covers fault injection (pod-delete, network-loss, CPU stress, node-drain), steady-state hypothesis probes, GameDay runbooks, scheduled experiments, DORA feedback loop, and RBAC setup. Use when asked to "inject a pod fault", "run a GameDay", "schedule chaos experiments", or "debug why my ChaosEngine is stuck".
+description: "Design, run and debug chaos experiments on Kubernetes with Litmus Chaos or Chaos Mesh. Use when asked to inject a pod, network, CPU or node fault, test resilience, plan a GameDay, schedule recurring experiments or fix a stuck ChaosEngine. Not for a real outage: use incident-response for that."
 argument-hint: "[install|experiment|schedule|gameday|debug|report] [description or file path]"
 title: "Chaos Engineering Command"
 sidebar_label: "chaos"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Design, run, and debug Chaos Engineering experiments on Kubernetes.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ---
 
@@ -40,13 +42,21 @@ Then proceed into the relevant mode below.
 
 ---
 
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
 ## Mode: install
 
-Install Litmus Chaos or Chaos Mesh via Helm.
+Install Litmus Chaos or Chaos Mesh via Helm. Both commands change the cluster: show the command and the current context (`kubectl config current-context`), and run it only after the user says yes.
 
 Steps:
 1. Choose the tool:
-   - **Litmus Chaos**: CNCF graduated, ChaosCenter UI, broad experiment library → recommended default
+   - **Litmus Chaos**: CNCF incubating, ChaosCenter UI, broad experiment library → recommended default
    - **Chaos Mesh**: CNCF incubating, fine-grained NetworkChaos, IOChaos → choose for network partitions or I/O faults
 
 2. Install Litmus Chaos:
@@ -57,7 +67,7 @@ Steps:
      --namespace litmus \
      --create-namespace \
      --version 3.9.0 \
-     -f examples/chaos/litmus-install-values.yaml
+     -f "$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml"
    ```
 
 3. Install Chaos Mesh:
@@ -68,7 +78,7 @@ Steps:
      --namespace chaos-mesh \
      --create-namespace \
      --version 2.7.0 \
-     -f examples/chaos/chaos-mesh-install-values.yaml
+     -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
    ```
 
 4. Verify:
@@ -171,7 +181,7 @@ Steps:
    - Label selector: `app=<service-name>`
    - Max affected pods: 50% for first run
 
-3. **Inject the fault** (reference experiment from `experiment` mode output)
+3. **Inject the fault** (reference experiment from `experiment` mode output), only after the person running the GameDay confirms the cluster, the namespace and the time window
 
 4. **Observe:**
    - Watch probe results in ChaosResult
@@ -181,6 +191,7 @@ Steps:
 5. **Record the verdict:**
    - PASS: steady-state probe held throughout, service recovered within SLO
    - FAIL: probe failed, alert did not fire within expected window, or recovery exceeded SLO
+   - If the fault causes real user impact, stop the experiment and run it as an incident with `/platform-skills:incident-response start`
 
 6. **Output DORA impact summary:**
    - Change failure rate delta: did this fault class cause failures in past deploys?

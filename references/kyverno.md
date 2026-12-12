@@ -11,7 +11,7 @@ Covers the new CEL-based policy types (`ValidatingPolicy`, `MutatingPolicy`, `Ge
 > `ValidatingPolicy` + `ImageValidatingPolicy` → Kyverno v1.14 (April 2025)
 > `MutatingPolicy`, `GeneratingPolicy`, `DeletingPolicy` → Kyverno v1.15 (July 2025)
 > All types use `apiVersion: policies.kyverno.io/v1`
-> Legacy `ClusterPolicy` (`kyverno.io/v1`) still works but is deprecated as of v1.17 and planned for removal in v1.20.
+> Legacy `ClusterPolicy` (`kyverno.io/v1`) was deprecated in v1.17, and Kyverno v1.20 no longer executes it: the objects stay readable but nothing acts on them, so migrate before upgrading to v1.20.
 
 ---
 
@@ -581,9 +581,7 @@ Test policies locally without a running cluster.
 
 ### Install
 
-```bash
-brew install kyverno                          # macOS
-```
+Install the Kyverno CLI by following Kyverno's own instructions, https://kyverno.io/docs/subprojects/kyverno-cli/, then confirm it with `kyverno version`.
 
 ### Apply a policy to a manifest
 
@@ -661,12 +659,11 @@ jobs:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Install kyverno CLI
-        run: |
-          VERSION=$(curl -s https://api.github.com/repos/kyverno/kyverno/releases/latest \
-            | jq -r .tag_name)
-          curl -LO "https://github.com/kyverno/kyverno/releases/download/${VERSION}/kyverno-cli_${VERSION}_linux_x86_64.tar.gz"
-          tar xzf kyverno-cli_*.tar.gz
-          sudo mv kyverno /usr/local/bin/
+        uses: kyverno/action-install-cli@fcee92fca5c883169ef9927acf543e0b5fc58289  # v0.2.0
+        with:
+          # Pin the CLI release. The action's own default (v1.10.3) predates
+          # the policies.kyverno.io/v1 policy types this guide uses.
+          release: v1.20.0
 
       - name: Apply policies to manifests
         run: |
@@ -805,4 +802,4 @@ spec:
 | `verifyImageSignatures()` returns 0 | Attestor subject/issuer mismatch, or no signature in transparency log | Run `cosign verify` manually; check `subjectRegExp`/`issuerRegExp` against the actual certificate |
 | PolicyException not taking effect | PolicyException still uses `kyverno.io/v2` — check the rule name matches | Verify `spec.exceptions[].ruleNames` matches the rule name in the policy's `validations` |
 | `resource.Get()` in GeneratingPolicy returns empty | Source resource does not exist or RBAC missing for background controller | Confirm source resource exists; check Kyverno RBAC for `get` on that resource type |
-| Legacy `ClusterPolicy` coexists with new types | Both APIs work in parallel — no conflict | Migration is optional until v1.20; convert incrementally |
+| Legacy `ClusterPolicy` coexists with new types | Both APIs work in parallel up to Kyverno v1.19 | Convert incrementally, and finish before upgrading to v1.20, which no longer executes `ClusterPolicy` |

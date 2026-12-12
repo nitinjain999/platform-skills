@@ -1,0 +1,201 @@
+{
+  "repository": "https://github.com/nitinjain999/platform-skills",
+  "maxTextBytes": 491520,
+  "maxFileBytes": 245760,
+  "maxFiles": 512,
+  "skillFrontmatter": [
+    "name",
+    "description",
+    "when_to_use",
+    "argument-hint"
+  ],
+  "plugins": [
+    {
+      "name": "platform-kubernetes",
+      "title": "Platform Kubernetes",
+      "description": "Kubernetes workflows for platform engineers: baseline and workload hardening, RBAC, debugging, Helm chart review, Karpenter, KEDA, Gateway API (ingress-nginx migration), Linkerd, OpenShift, cluster upgrades, Velero backup and restore drills, and Linux networking. Every answer includes blast radius, validation steps and a rollback plan.",
+      "keywords": [
+        "kubernetes",
+        "helm",
+        "karpenter",
+        "keda",
+        "gateway-api",
+        "linkerd",
+        "openshift",
+        "cluster-upgrade",
+        "velero",
+        "backup-restore",
+        "linux",
+        "networking",
+        "platform-engineering"
+      ],
+      "skills": [
+        "kubernetes",
+        "debug",
+        "helmchart",
+        "karpenter",
+        "keda",
+        "gateway-api",
+        "linkerd",
+        "openshift",
+        "cluster-upgrade",
+        "backup-dr",
+        "linux"
+      ]
+    },
+    {
+      "name": "platform-gitops",
+      "title": "Platform GitOps",
+      "description": "GitOps and delivery workflows for platform engineers: Flux CD (Flux Operator, OCI delivery, HelmRelease and Kustomization troubleshooting), Argo CD (Application, ApplicationSet, AppProject, sync policy; preview), GitOps repository audits, Flagger progressive delivery, Renovate, Terraform and Conventional Commits. Every answer includes blast radius, validation steps and a rollback plan.",
+      "keywords": [
+        "gitops",
+        "fluxcd",
+        "flux-operator",
+        "argocd",
+        "flagger",
+        "progressive-delivery",
+        "renovate",
+        "terraform",
+        "infrastructure-as-code",
+        "conventional-commits",
+        "platform-engineering"
+      ],
+      "skills": [
+        "fluxcd",
+        "gitops",
+        "argocd",
+        "progressive-delivery",
+        "renovate",
+        "terraform",
+        "commit"
+      ]
+    },
+    {
+      "name": "platform-security",
+      "title": "Platform Security",
+      "description": "Security and policy workflows for platform engineers: PR review, Kyverno, OPA, supply chain security (Cosign, SBOM, SLSA), Kubescape posture and operator, Trivy, Checkov, Falco runtime security, Kubernetes secrets (ESO, Sealed Secrets, rotation) and SOC 2 compliance. Every answer includes blast radius, validation steps and a rollback plan.",
+      "keywords": [
+        "security",
+        "pr-review",
+        "kyverno",
+        "opa",
+        "policy-as-code",
+        "supply-chain-security",
+        "cosign",
+        "sbom",
+        "kubescape",
+        "trivy",
+        "checkov",
+        "falco",
+        "secrets",
+        "soc2",
+        "compliance"
+      ],
+      "skills": [
+        "pr-review",
+        "kyverno",
+        "opa",
+        "supply-chain",
+        "kubescape",
+        "kubescape-operator",
+        "trivy",
+        "checkov",
+        "runtime-security",
+        "secrets",
+        "compliance"
+      ]
+    },
+    {
+      "name": "platform-cicd",
+      "title": "Platform CI/CD",
+      "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, PR comment triage, pre-merge preflight checks and Kingfisher secret scanning. Every answer includes blast radius, validation steps and a rollback plan.",
+      "keywords": [
+        "ci-cd",
+        "github-actions",
+        "composite-actions",
+        "zizmor",
+        "workflow-security",
+        "sha-pinning",
+        "triage",
+        "pr-comment-triage",
+        "kingfisher",
+        "secret-scanning",
+        "platform-engineering"
+      ],
+      "skills": [
+        "github-actions",
+        "composite-actions",
+        "zizmor",
+        "triage",
+        "preflight",
+        "kingfisher"
+      ]
+    },
+    {
+      "name": "platform-cloud-ops",
+      "title": "Platform Cloud and Operations",
+      "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), MCP servers, FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
+      "keywords": [
+        "aws",
+        "azure",
+        "gcp",
+        "gke",
+        "mcp",
+        "finops",
+        "cost-optimization",
+        "observability",
+        "prometheus",
+        "opentelemetry",
+        "datadog",
+        "dynatrace",
+        "dora-metrics",
+        "chaos-engineering",
+        "incident-response",
+        "postmortem",
+        "platform-engineering"
+      ],
+      "skills": [
+        "aws",
+        "mcp",
+        "azure",
+        "gcp",
+        "finops",
+        "observability",
+        "datadog",
+        "dynatrace",
+        "dora",
+        "chaos",
+        "incident-response"
+      ]
+    },
+    {
+      "name": "platform-devex",
+      "title": "Platform Developer Experience",
+      "description": "Developer-experience workflows for platform teams: a start command that reads your repository and proposes the handbook commands to run first, animated and technical documentation, and product RFCs. Every answer includes blast radius, validation steps and a rollback plan.",
+      "keywords": [
+        "developer-experience",
+        "devex",
+        "getting-started",
+        "documentation",
+        "animated-docs",
+        "rfc",
+        "product",
+        "platform-engineering"
+      ],
+      "skills": [
+        "start",
+        "awesome-docs",
+        "document",
+        "product"
+      ]
+    }
+  ],
+  "excluded": {
+    "platform-skills": "The router skill routes across every domain and reads references no single directory plugin ships. It stays in the full plugin.",
+    "aws-profile": "Its job is reading the user's AWS CLI profile configuration, which the directory treats as reading a credential from the user's machine. It stays in the full plugin.",
+    "self-improve": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
+    "token-optimizer": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
+    "ai-governance": "Its job is to register a hook in Claude Code or GitHub Copilot settings and install a script the directory never reviews. The directory refused v1.45.10 for weakening permission controls, so it stays in the full plugin.",
+    "setup-agents": "It renders agent files from templates and a render script under assets/, which a Markdown-only plugin does not carry. It stays in the full plugin."
+  }
+}

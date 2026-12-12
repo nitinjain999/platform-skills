@@ -115,7 +115,7 @@ if command -v kyverno >/dev/null 2>&1; then
     fail "kyverno test failed — run 'kyverno test examples/kyverno' for details"
   fi
 else
-  echo "  INFO: kyverno CLI not found — skipping live test (install: https://kyverno.io/docs/kyverno-cli/)"
+  echo "  INFO: kyverno CLI not found — skipping live test (install: https://kyverno.io/docs/subprojects/kyverno-cli/)"
 fi
 
 echo ""

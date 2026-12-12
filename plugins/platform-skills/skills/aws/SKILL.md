@@ -1,6 +1,6 @@
 ---
 name: aws
-description: Structured guidance for AWS CloudFront distributions, WAF web ACLs, Lambda@Edge, CloudFront Functions, Firewall Manager multi-account enforcement, and IAM/IRSA patterns. Covers OAC, cache policies, security headers, managed rule groups, rate limiting, FMS FIRST/MIDDLE/LAST ownership model, and production-ready Terraform generation.
+description: "Build and review AWS CloudFront, WAF, Lambda@Edge, Firewall Manager and Organizations SCPs. Use when a CloudFront origin or cache misbehaves, a WAF rule blocks real users, you need an edge function, or WAF and SCPs enforced across accounts; it covers no other AWS service."
 argument-hint: "[cloudfront|waf|lambda-edge|multi-account|orgs|review|terraform] [description or code]"
 title: "AWS Command"
 sidebar_label: "aws"
@@ -10,6 +10,8 @@ custom_edit_url: null
 # AWS Command
 
 Structured guidance for AWS CloudFront, WAF, Lambda@Edge, and multi-account security patterns.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Interactive Wizard (fires when no mode is provided)
 
@@ -48,6 +50,7 @@ Invoke with `/platform-skills:aws` followed by a mode, or describe your problem 
 /platform-skills:aws waf               # WAF web ACLs, managed rules, rate limiting
 /platform-skills:aws lambda-edge       # Lambda@Edge and CloudFront Functions
 /platform-skills:aws multi-account     # Firewall Manager, cross-account, Organizations
+/platform-skills:aws orgs              # Organizations, SCPs, OU design, account vending, Control Tower
 /platform-skills:aws review            # Production-readiness review of your config
 /platform-skills:aws terraform         # Generate Terraform module scaffold
 ```
@@ -411,3 +414,5 @@ output "distribution_arn" {
   value       = aws_cloudfront_distribution.this.arn
 }
 ```
+
+Reference: `references/aws.md` → AWS Reference

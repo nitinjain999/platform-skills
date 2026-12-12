@@ -1,6 +1,6 @@
 ---
 name: trivy
-description: Scan container images, filesystems, git repos, and existing SBOMs for CVEs, secrets, and license violations using Trivy. Covers local CLI, CI severity gates with SARIF upload, and continuous monitoring via Trivy Operator (Flux HelmRelease). Use when asked to "scan my image", "check for CVEs", "scan this repo for secrets", "scan an SBOM", or "set up continuous cluster vulnerability monitoring". IaC misconfig → /platform-skills:checkov. Admission posture → /platform-skills:kyverno. Image signing/SBOM generation → /platform-skills:supply-chain.
+description: "Scan container images, filesystems, git repositories and SBOMs for CVEs, secrets and license violations with Trivy. Use when asked to scan an image, check for CVEs, find hardcoded secrets in a repo, fail CI on HIGH or CRITICAL CVEs, or set up Trivy Operator."
 argument-hint: "[image|fs|repo|secrets|sbom|k8s] [target]"
 title: "Trivy Command"
 sidebar_label: "trivy"
@@ -9,6 +9,8 @@ custom_edit_url: null
 
 Scan for vulnerabilities, secrets, and license violations — from local dev to running cluster.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
 Read `references/trivy.md` before responding. It contains all mode logic, bootstrap steps, severity gating, output formats, `.trivyignore` patterns, and the Trivy Operator install via Flux HelmRelease.
 
 ## Ownership boundary (enforced at the menu)
@@ -16,7 +18,7 @@ Read `references/trivy.md` before responding. It contains all mode logic, bootst
 | Question | Authoritative command |
 |---|---|
 | "Is there a misconfig in my Terraform?" | `/platform-skills:checkov` |
-| "Will this manifest pass admission?" | `/platform-skills:kyverno apply` |
+| "Will this manifest pass admission?" | `/platform-skills:kyverno` |
 | "How do I sign my image / generate an SBOM?" | `/platform-skills:supply-chain` |
 | "Is this image safe to ship?" | **this command** |
 | "Are there secrets in this repo?" (fast, offline pattern match) | **this command** |
@@ -56,7 +58,7 @@ What are you trying to find out?
   5. "Is this SBOM vulnerable?"                  → SBOM scan (Syft output)
 
   IaC misconfig?              → /platform-skills:checkov
-  Will this manifest pass admission? → /platform-skills:kyverno apply
+  Will this manifest pass admission? → /platform-skills:kyverno
   Image signing / SBOM generation?   → /platform-skills:supply-chain
 
 Enter 1–5 or mode name:
@@ -89,7 +91,7 @@ A few quick settings (press Enter to accept the recommended value):
 ```
 
 Detected-only prompts (ask silently, only if needed):
-- Private registry credentials: if the image ref contains a private host, ask for `TRIVY_USERNAME` / `TRIVY_PASSWORD` or registry token.
+- Private registry: if the image ref contains a private host, never ask for a password or token. Ask the user to log in in their own terminal (`docker login <registry>` or `trivy registry login`); Trivy reads the stored login. In CI, map the token through `env:` (see `references/trivy.md` → Private registry auth).
 - Large image warning: if `docker inspect` shows > 2 GB, warn before pulling.
 
 Do not pepper with questions. Only prompt where getting it wrong causes real harm.
@@ -179,11 +181,11 @@ Reference: `references/trivy.md` → Mode: sbom
 ## Mode: k8s
 
 Continuous image-CVE monitoring across all cluster workloads via Trivy Operator, deployed through Flux HelmRelease.
-This mode is NOT manifest posture scanning — that is owned by `/platform-skills:kyverno apply`.
+This mode is NOT manifest posture scanning — that is owned by `/platform-skills:kyverno`.
 
 ```bash
 # One-shot cluster scan (requires kubectl context)
-trivy k8s --report summary cluster
+trivy k8s --report summary
 ```
 
 For continuous monitoring, deploy the Trivy Operator via Flux HelmRelease.
@@ -216,10 +218,10 @@ Before asking any question, classify from the user's free-text request:
 | `image` mode, image ref not provided | "Which image? (e.g. ghcr.io/org/image:tag or digest)" |
 | `sbom` mode, file path not provided | "Path to the SBOM file? (e.g. sbom.spdx.json)" |
 | `k8s` mode, goal (b) vs (c) not clear | "CI one-shot scan or deploy the Trivy Operator for continuous monitoring?" |
-| Private registry detected | "Registry credentials? Set TRIVY_USERNAME and TRIVY_PASSWORD, or provide a token." |
+| Private registry detected | "Are you logged in to this registry? If not, run `docker login <registry>` in your own terminal; don't paste a password or token here." |
 | `.trivyignore` has entries without expiry | "These suppressions have no expiry date — add one? (y/N)" |
 
-Never ask about: output format (default table for CLI, sarif for CI), or whether to bootstrap (always do it). Never add `.trivyignore` to `.gitignore` — it must be committed so the suppression policy is shared and reviewable across the repo.
+These have a fixed answer, so the wizard has no question for them: output format (default table for CLI, sarif for CI) and the bootstrap check (it runs before every scan, only reads the Trivy version and installs nothing). If `trivy` is missing or too old, link the [official installation guide](https://trivy.dev/docs/latest/getting-started/installation/) and stop; never download or install it yourself. Never add `.trivyignore` to `.gitignore` — it must be committed so the suppression policy is shared and reviewable across the repo.
 
 ---
 

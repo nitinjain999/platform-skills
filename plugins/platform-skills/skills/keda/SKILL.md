@@ -1,6 +1,6 @@
 ---
 name: keda
-description: Design, debug, and review KEDA ScaledObject/ScaledJob autoscaling. Covers all major scalers (Prometheus, SQS, Kafka, Redis, Cron, HTTP Add-on, Azure Service Bus), TriggerAuthentication, scaling lifecycle tuning, GitOps integration, and troubleshooting. Use when asked to "add KEDA autoscaling", "debug why my ScaledObject isn't scaling", "review my KEDA config", or "generate a ScaledObject for <trigger>".
+description: "Design, debug and review KEDA event-driven autoscaling with ScaledObject and ScaledJob. Use when a ScaledObject is not scaling, a workload should scale to zero or on SQS, Kafka, Prometheus or cron triggers, or the HPA shows unknown targets. Not for node scaling: use karpenter for that."
 argument-hint: "[scale|debug|review|generate] [description or file path]"
 title: "KEDA Command"
 sidebar_label: "keda"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Design, debug, and review KEDA (Kubernetes Event-Driven Autoscaling) ScaledObject and ScaledJob resources.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Mode: generate
 

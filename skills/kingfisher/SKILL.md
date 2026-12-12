@@ -1,6 +1,6 @@
 ---
 name: kingfisher
-description: Find, live-validate, map the blast radius of, and revoke leaked secrets with Kingfisher (MongoDB) — across a local repo, Git history, a GitHub/GitLab/Bitbucket org, S3/GCS, Docker images, Slack, Jira, Confluence, Teams, or Postman. Covers local CLI scanning, direct validate/revoke without a scan, baseline management (track only new secrets), kingfisher.yaml policy, CI diff-scan gates, and pre-commit/Husky hooks. Use when asked to "scan for secrets", "is this key still live", "what can this credential reach", "revoke this token", "did we leak a secret", or "block new secrets in CI". Pattern-only secret scan bundled with a CVE pass → /platform-skills:trivy. Secrets-context safety in workflow YAML → /platform-skills:zizmor. Storing/rotating secrets inside the cluster → /platform-skills:secrets.
+description: "Find leaked secrets with Kingfisher, show which are still live and guide revoking them. Use when asked to scan for secrets, did we leak a key, is this token still live, what can it reach, revoke this token, or block new secrets in CI. Not for storing secrets in a cluster: use secrets for that."
 argument-hint: "[scan|audit|validate|revoke|baseline|triage|config|ci|precommit|explain] [target|finding]"
 title: "Kingfisher Command"
 sidebar_label: "kingfisher"
@@ -9,9 +9,19 @@ custom_edit_url: null
 
 Find a leaked secret, prove whether it's still alive, see what it can reach, and kill it — in that order.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
 Read `references/kingfisher.md` before responding. It contains bootstrap steps, the full CLI surface (scan, validate, revoke, baseline, config), the `kingfisher.yaml` schema, platform-target commands with their auth env vars, exit-code semantics, CI templates, and the pre-commit/Husky setup.
 
-The bundled hook is `scripts/pre-commit.sh`, relative to this `SKILL.md`. Set `skill_dir` to the absolute directory containing this loaded skill before standalone setup. In a repository clone that is `skills/kingfisher`; a portable install carries the script inside `platform-skills-kingfisher/scripts/`.
+## Where the scripts come from
+
+Steps that copy or run a script from the platform-skills repository use `$PLATFORM_SKILLS_HOME`. Set it once, before the first such step:
+
+- If `${CLAUDE_PLUGIN_ROOT}/examples` exists (the full plugin from the platform-skills marketplace), use `${CLAUDE_PLUGIN_ROOT}`.
+- Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
+- Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
+
+The one script here is the bundled hook `scripts/pre-commit.sh`, relative to this `SKILL.md`, which the standalone setup in `references/kingfisher.md` → Standalone hook copies. Set `skill_dir` to the absolute directory containing this loaded skill before that setup. In a repository clone that is `skills/kingfisher`; the full plugin carries the script beside this file too, and a portable install carries it inside `platform-skills-kingfisher/scripts/`. Only when `$skill_dir/scripts/pre-commit.sh` does not exist (a plugin-directory edition) set `$PLATFORM_SKILLS_HOME` as above; the setup then copies `$PLATFORM_SKILLS_HOME/skills/kingfisher/scripts/pre-commit.sh`. Set both in the same command as the setup block, because shell variables do not carry over between Bash commands.
 
 **This command is interactive by default.** With no arguments, run the three-layer wizard below. Never dump a raw `kingfisher scan` invocation and stop — the useful output is a validated, triaged verdict, not a wall of candidate strings.
 
@@ -39,12 +49,12 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, ru
 |---|---|
 | `scan` | Default local/repo run, live validation on — the everyday check |
 | `audit` | Deep sweep for a security review: low confidence, full history, blast-radius, all outcomes |
-| `validate` | Check whether one known secret string is still live — no scan |
-| `revoke` | Kill one known secret directly through its provider — destructive, confirm first |
+| `validate` | Check whether one known secret string is still live — no scan; the user runs the command, the secret stays out of the conversation |
+| `revoke` | Kill one known secret directly through its provider — destructive, confirm first; the user runs the command |
 | `baseline` | Create or update a baseline so future scans report only new secrets |
 | `triage` | Walk existing findings one at a time → validate / revoke / rotate / accept-in-baseline / false-positive |
 | `config` | Generate or repair `kingfisher.yaml` |
-| `ci` | Emit a CI gate: hard-fail, SARIF alerts, or Docker-based |
+| `ci` | Emit a CI gate: hard-fail, SARIF alerts, or both, from a digest-pinned image or a runner binary |
 | `precommit` | Add the `kingfisher` pre-commit hook, which runs the installed binary (or Husky), and state the caveat |
 | `explain` | Explain a rule id, an exit code, or a validation outcome |
 | _(empty)_ | Three-layer interactive wizard |
@@ -71,6 +81,9 @@ What are you trying to find out?
   Pattern-only secret scan bundled with a CVE pass? → /platform-skills:trivy
   Workflow secrets: context usage?                  → /platform-skills:zizmor
   Storing/rotating secrets inside the cluster?       → /platform-skills:secrets
+
+  For 3 and 4, do not paste the key or token here. I give you the command
+  with a placeholder and you run it in your own terminal.
 
 Enter 1–10 or a mode name:
 ```
@@ -102,9 +115,9 @@ What should I scan? (press Enter for the recommended value)
 
 **Before touching a platform target, Slack/Jira/Confluence/Teams/Postman search, or `--blast-radius`, confirm authorization out loud.** These are not passive reads: platform-target scans pull private organizational content, and blast-radius mapping authenticates *as the discovered credential* against a live provider. State plainly that you're only proceeding because the user confirmed access is authorized.
 
-Detect and resolve silently where possible:
+Run these read-only checks without a question; anything that writes a file is asked first:
 
-- Run `kingfisher --version`. Not installed → offer `brew install kingfisher`, `uv tool install kingfisher-bin==2.13.0`, or a pinned version from `references/kingfisher.md` → Bootstrap. Do not ask permission to check the version.
+- Run `kingfisher --version`. It is a read-only check, so the wizard has no separate question for it. Not installed → point the user to the official installation guide (https://github.com/mongodb/kingfisher/blob/main/docs/INSTALLATION.md) and the pinning notes in `references/kingfisher.md` → Bootstrap, and continue once `kingfisher --version` works.
 - Check for `kingfisher.yaml` at the target root. **It is never auto-loaded** — if found, ask whether to pass `--config kingfisher.yaml` explicitly; if not found, say defaults apply.
 - Check for a baseline file (`baseline-file.yml`, `baseline.json`, or similar committed near the repo root). Found → ask whether to pass `--baseline-file`; a scan without it re-reports the entire existing backlog as if it were new.
 
@@ -136,8 +149,10 @@ A few decisions worth making explicitly (Enter accepts the recommendation):
     secret now lives. Turn it on only for a locked-down, need-to-know sink,
     and say so explicitly if the user asks for it anyway.
 
-  • Docker tag, for `ci` [pinned version, not `latest`]: `:latest` moves
-    under you; pin `ghcr.io/mongodb/kingfisher:<version>` for reproducible CI.
+  • Container image, for `ci` [pinned digest, not `latest`]: `:latest`
+    moves under you, and so can a version tag; pin
+    `ghcr.io/mongodb/kingfisher@sha256:<digest>` (the digest behind a
+    release tag) for reproducible CI.
 ```
 
 Ask these only when the situation triggers them:
@@ -150,9 +165,9 @@ Ask these only when the situation triggers them:
 | `baseline` mode, `--manage-baseline` about to run with a narrower `--rule`/`--exclude`/path scope than a prior baseline run | "This baseline run's scope is narrower than usual. `--manage-baseline` replaces this repository's section with exactly what this run finds — narrower scope can prune real, still-valid entries. Proceed, or widen scope to match the original baseline run?" |
 | `config` mode about to write a file | "Write `kingfisher.yaml`? (y/N)" — show the full proposed file first |
 | Repo already has a kingfisher CI workflow | "A kingfisher workflow already exists at `<path>`. Update it in place, or add a second one?" |
-| Finding is `assumed` (not `verified_active`) and the user is treating it as confirmed | State plainly: `assumed` is high-confidence but not network-checked. Offer to re-run with validation on, or `kingfisher validate` directly on that string. |
+| Finding is `assumed` (not `verified_active`) and the user is treating it as confirmed | State plainly: `assumed` is high-confidence but not network-checked. Offer to re-run with validation on, or give the `kingfisher validate` command for the user to run on that string (`validate` mode). |
 
-Never ask about: output format for a quick local check (default `pretty`; ask only for `ci`/automation, where `sarif`/`json`/`toon` matter), whether to install kingfisher (just do it via `brew` or a pinned `uv tool install`, per Bootstrap), or whether to check for a `kingfisher.yaml`/baseline file (always check silently).
+Two things have a fixed answer, so the wizard has no question for them: output format for a quick local check (default `pretty`; it is asked only for `ci`/automation, where `sarif`/`json`/`toon` matter), and looking for a `kingfisher.yaml` or baseline file (a read-only check that always runs; whether to pass a file it finds is still asked, per Layer 2). Installing kingfisher is not a step of this command at all: when it is missing, point to the official installation guide (Layer 2).
 
 ---
 
@@ -162,14 +177,16 @@ The everyday run. Live validation on, default rule set, working tree + history f
 
 ```bash
 # Local checkout
-kingfisher scan /path/to/code
+kingfisher scan /path/to/code --redact
 
 # Skip history if you only care about the current working tree
-kingfisher scan /path/to/code --git-history=none
+kingfisher scan /path/to/code --git-history=none --redact
 
 # Fast offline pre-check (static only, no network)
-kingfisher scan /path/to/code --no-validate
+kingfisher scan /path/to/code --no-validate --redact
 ```
+
+**Every scan this command runs carries `--redact`**, in every mode. It replaces each finding's value with a one-way hash, so a found secret is never printed into the conversation; `file:line`, rule id and validation outcome are still reported, and they are all the report below needs.
 
 Report in this order:
 
@@ -187,7 +204,8 @@ Deep sweep for a human security review. Not a CI gate.
 kingfisher scan /path/to/repo \
   --confidence low \
   --validation-filter all \
-  --blast-radius
+  --blast-radius \
+  --redact
 ```
 
 State up front, before running: blast-radius mapping authenticates against each validated credential's provider — confirm authorization (Layer 2 gate). Low confidence surfaces more candidates, including likely false positives; this mode is for a human to triage, not a pass/fail signal.
@@ -198,17 +216,23 @@ Present findings in three buckets: **confirmed live** (act now), **candidate, un
 
 Direct check on one known secret — no scan, no file context needed.
 
+**The secret never enters this conversation.** Never ask the user for the value, and never put one on a command line yourself: print the command with a `YOUR_...` placeholder, have the user run it in their own terminal with the value from the reported `file:line`, and ask only for the verdict it printed. A secret pasted into the chat is stored in the session transcript and sent to the model, which leaks a second time the credential being investigated. If the user pastes one anyway, do not repeat it or run anything with it; say that it now needs rotating whatever the verdict, and continue with the placeholder command.
+
 ```bash
-kingfisher validate --rule github-pat "ghp_..."
-echo "ghp_..." | kingfisher validate --rule github -
+# Run in your own terminal, with the real value in place of the placeholder
+kingfisher validate --rule github-pat "YOUR_GITHUB_TOKEN"
+
+# Or let kingfisher read it from stdin (`-`), which keeps it out of shell
+# history: paste the value, press Enter, then Ctrl-D
+kingfisher validate --rule github-pat -
 
 # Validator needs an extra component
 kingfisher validate --rule aws-access-token \
-  --var AWS_SECRET_ACCESS_KEY="secret_key" \
-  "AKIAEXAMPLE000000000"
+  --var AWS_SECRET_ACCESS_KEY="YOUR_AWS_SECRET_ACCESS_KEY" \
+  "YOUR_AWS_ACCESS_KEY_ID"
 ```
 
-Use the shortest rule selector that resolves (`github-pat`, not `betterleaks.github-pat` — the prefix is optional). Report the verdict plainly: live or not, and if live, hand off to `revoke` immediately rather than waiting to be asked — a validated-live credential is a standing incident until it's rotated or killed.
+Use the shortest rule selector that resolves (`github-pat`, not `betterleaks.github-pat` — the prefix is optional). When the user reports the verdict, state it plainly: live or not, and if live, hand off to `revoke` immediately rather than waiting to be asked — a validated-live credential is a standing incident until it's rotated or killed.
 
 ## Mode: revoke
 
@@ -216,15 +240,20 @@ Use the shortest rule selector that resolves (`github-pat`, not `betterleaks.git
 
 Required gate, no exceptions: confirm (1) the credential was validated as still live, (2) an owner or system has been identified, (3) a replacement is ready to redeploy. If any of the three is unconfirmed, say so and stop — do not revoke "to be safe."
 
-```bash
-kingfisher revoke --rule github-pat "ghp_..."
+As in `validate`, the secret never enters this conversation: once the gate is confirmed, print the command with a `YOUR_...` placeholder and have the user run it in their own terminal.
 
+```bash
+# Run in your own terminal, with the real value in place of the placeholder
+# (or `-` in its place, to have kingfisher read it from stdin)
+kingfisher revoke --rule github-pat "YOUR_GITHUB_TOKEN"
+
+# AWS: secret key positional, access-key ID via --var
 kingfisher revoke --rule aws-access-token \
-  --var AKID=AKIAIOSFODNN7EXAMPLE \
-  "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+  --var AKID=YOUR_AWS_ACCESS_KEY_ID \
+  "YOUR_AWS_SECRET_ACCESS_KEY"
 ```
 
-After a successful revoke, re-run `validate` on the same string to confirm it's actually dead — a revocation call returning success is not the same as the provider having applied it instantly on every downstream cache.
+After a successful revoke, have the user re-run `validate` on the same string to confirm it's actually dead — a revocation call returning success is not the same as the provider having applied it instantly on every downstream cache.
 
 ## Mode: baseline
 
@@ -235,10 +264,11 @@ Track only new secrets against an established, repository-aware baseline.
 kingfisher scan /path/to/code \
   --confidence low \
   --manage-baseline \
-  --baseline-file ./baseline-file.yml
+  --baseline-file ./baseline-file.yml \
+  --redact
 
 # Use on every later scan
-kingfisher scan /path/to/code --baseline-file ./baseline-file.yml
+kingfisher scan /path/to/code --baseline-file ./baseline-file.yml --redact
 ```
 
 State the two gotchas from `references/kingfisher.md` → Baseline before running an update: `--manage-baseline` replaces the *scanned* repository's section with exactly what that run finds (narrower scope than the original creation run silently prunes still-valid entries), and a failed repository worker leaves the whole file untouched rather than partially updating it. Recommend committing the baseline file and reviewing diffs to it in PR review, the same way a `zizmor.yml` `ignore:` list gets reviewed — an unreviewed, ever-growing baseline is a backlog nobody is actually looking at.
@@ -272,7 +302,7 @@ kingfisher config init \
   > kingfisher.yaml
 ```
 
-**Never pass `--alert-webhook` to `config init`.** A webhook URL is a bearer credential, and `kingfisher.yaml` is meant to be committed — baking a webhook in serializes that credential straight into git. Leave webhooks out of the generated file and inject them at scan time from a CI secret (`--alert-webhook "$SLACK_SECURITY_WEBHOOK"`) instead, per `references/kingfisher.md` → CI pattern.
+**Never pass `--alert-webhook` to `config init`.** A webhook URL is a bearer credential, and `kingfisher.yaml` is meant to be committed — baking a webhook in serializes that credential straight into git. Leave webhooks out of the generated file and add them at scan time instead (`--alert-webhook "YOUR_SLACK_WEBHOOK_URL"`); in CI the URL comes from a CI secret mapped through the step's `env:`, per `references/kingfisher.md` → CI pattern.
 
 State plainly, once, because it trips people: **this file is never auto-discovered.** Every invocation, local or CI, needs `--config kingfisher.yaml` explicitly or the file has no effect. Walk through: confidence/redaction defaults, exclude globs, skip-words for known fixture patterns, and output format/path — and remind that alert webhooks belong at runtime, not in this file, and that scan-target inputs (paths, org/user/bucket flags, auth tokens) are deliberately **not** config-overridable; they stay on the CLI.
 
@@ -286,12 +316,13 @@ How should this gate behave?
   b. SARIF alerts       → findings become code-scanning alerts; job stays green,
                            blocking is a ruleset decision, not a workflow-exit decision
   c. Both               → alerts for visibility, plus a separate failing check
-  d. Docker-based       → no runner-side install, pin the image tag
+  d. Runner binary      → no container; install a verified release binary
+                           per the official guide
 
 Enter a, b, c, or d:
 ```
 
-There is no official `mongodb/kingfisher-action` — say this plainly if the user expects one. Copy the matching template from `references/kingfisher.md` → CI integration (Options A–C), which install a pinned, checksum-verified release binary or run a pinned Docker image, and already SHA-pin `actions/checkout` and `upload-sarif`.
+There is no official `mongodb/kingfisher-action` — say this plainly if the user expects one. Copy the matching template from `references/kingfisher.md` → CI integration (Options A–C). Options A and B run the scanner's container image pinned by digest and already SHA-pin `actions/checkout` and `upload-sarif`; Option C points to the official guide for a verified release binary on the runner.
 
 Ask the rollout question from Layer 3 before finalizing threshold: gate on `205` (confirmed-live) for a repo's first run, or `200` (any candidate) if a baseline already absorbs the backlog. Never default a first-time gate to `200` without asking — see `references/kingfisher.md` → "Rolling this out on a repo that has never run it."
 
@@ -349,14 +380,16 @@ Before asking anything, classify the free-text request:
 
 ### Never do these
 
-- **Never run `revoke` without the three-part confirmation** (validated live, owner identified, replacement ready). No exceptions, even under time pressure — a wrong revoke is an outage, not a rollback.
+- **Never let a secret value into the conversation.** Never ask for one, never repeat one, never run `validate` or `revoke` with one on the command line: print the command with a `YOUR_...` placeholder for the user to run in their own terminal. The transcript is one more place the secret would then live.
+- **Never run a scan without `--redact`.** Unredacted output prints every found secret into the conversation.
+- **Never hand over a `revoke` command without the three-part confirmation** (validated live, owner identified, replacement ready). No exceptions, even under time pressure — a wrong revoke is an outage, not a rollback.
 - **Never run `--blast-radius`, a platform-target scan, or a Slack/Jira/Confluence/Teams search without confirming authorization first.** These authenticate against or pull from live systems the requester may not have unrestricted rights to inspect.
 - **Never treat an `assumed` finding as network-confirmed.** Say "high-confidence, not live-checked" every time one is reported, not just the first time.
 - **Never gate a first-time CI rollout on exit code `200`** without surfacing the "long tail of fixtures" trade-off from Layer 3 — an established repo's first run will otherwise fail every PR on day one and get routed around.
 - **Never suggest disabling an entire rule family to silence one fixture.** Use a baseline entry or a scoped `skip-word`/`skip-regex` instead — disabling hides every future real secret matching that rule too.
 - **Never turn on `--alert-include-secret` without saying, explicitly, that the literal secret value will land in the alert payload.**
 - **Never invent a rule id, CLI flag, exit code, or `kingfisher.yaml` key.** Everything here is verified against Kingfisher v2.0.0; anything not in `references/kingfisher.md` needs the linked upstream docs checked first.
-- **Never claim there's an official `mongodb/kingfisher-action`.** There isn't, as of this writing — the CI templates are install-script or Docker based.
+- **Never claim there's an official `mongodb/kingfisher-action`.** There isn't, as of this writing — the CI templates run a digest-pinned container image.
 
 ### Always do these
 

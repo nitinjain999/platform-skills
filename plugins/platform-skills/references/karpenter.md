@@ -135,10 +135,9 @@ aws events put-targets --rule KarpenterSpotInterruption \
 ### Helm install (OCI chart — the only supported method)
 
 ```bash
-# Log in to the public ECR registry (no credentials needed for public)
-helm registry login public.ecr.aws --username AWS --password $(
-  aws ecr-public get-login-password --region us-east-1
-)
+# The chart is public: pull it without credentials. Logging out first, as the Karpenter
+# docs do, makes Helm pull anonymously even if an old public.ecr.aws login is stored
+helm registry logout public.ecr.aws
 
 helm upgrade --install karpenter \
   oci://public.ecr.aws/karpenter/karpenter \
@@ -619,7 +618,7 @@ aws ecr batch-get-image \
 
 # Fastest check — pull the manifest and look for multi-arch index
 crane manifest <image>:<tag> | jq '[.manifests[]?.platform.architecture]'
-# crane: go install github.com/google/go-containerregistry/cmd/crane@latest
+# crane: install it from its official installation guide (https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md#installation), then check with `crane version`
 ```
 
 **The failure mode:** if `arm64` is in the NodePool requirements but an image is `amd64`-only, the pod is scheduled onto a Graviton node and immediately fails with:
@@ -1170,9 +1169,9 @@ kubectl describe nodeclaim <name>
 
 For IAM errors:
 ```bash
-# Test from inside the karpenter namespace
+# Test from inside the karpenter namespace (image pinned by digest)
 kubectl run -it --rm iamtest \
-  --image=amazon/aws-cli \
+  --image=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd \
   --serviceaccount=karpenter \
   --namespace=karpenter \
   -- ec2 describe-instance-types --region eu-north-1 --max-items 1

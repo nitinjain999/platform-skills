@@ -122,9 +122,9 @@ effective mode:       audit  [capped to audit: redirection unsupported on copilo
 
 ## Why pass emits nothing
 
-On pass the core emits NO JSON and never `permissionDecision: "allow"`. An explicit allow could contend with an `ai-governance` deny registered on the same `PreToolUse` event. Multiple hooks compose: the first to deny wins, and an explicit allow from a different hook has no authority to override that.
+On pass the core emits NO JSON and never an explicit allow decision. An explicit allow could contend with an `ai-governance` deny registered on the same `PreToolUse` event. Multiple hooks compose: the first to deny wins, and an explicit allow from a different hook has no authority to override that.
 
-A read that does not meet the size threshold simply exits 0 with no output. The client sees silence and allows the call to proceed.
+A read that does not meet the size threshold simply exits 0 with no output. The client sees silence, and the call proceeds under its normal permission rules: the user is still prompted wherever they would have been.
 
 ## Why this fails open while `ai-governance` fails closed
 

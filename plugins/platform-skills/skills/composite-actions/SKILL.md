@@ -1,6 +1,6 @@
 ---
 name: composite-actions
-description: Generate, review, secure, and test composite GitHub Actions following best practices — full repo scaffold, interview-driven generation, PR creation on existing repos, SHA pinning, secrets-as-inputs, job summaries, and actionlint validation.
+description: "Generate, review, harden, test and publish composite GitHub Actions. Use when writing or reviewing an action.yml, turning repeated workflow steps into a shared action, testing an action locally with act, or listing one on the Marketplace. Not for whole workflows: use github-actions for that."
 argument-hint: "[generate|review|secure|test] [action.yml path or description]"
 title: "Composite Actions Command"
 sidebar_label: "composite-actions"
@@ -10,6 +10,8 @@ custom_edit_url: null
 # Composite Actions Command
 
 Generate production-ready composite GitHub Actions or audit existing ones against best practices.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ## Activation
 
@@ -26,7 +28,7 @@ Generate production-ready composite GitHub Actions or audit existing ones agains
 
 **Triggers:** generate, create, new action, scaffold, write action, build action
 
-Run a guided interview, then generate a complete, production-ready composite action with all supporting files. If the target repo already exists, open a PR.
+Run a guided interview, then generate a complete, production-ready composite action with all supporting files. If the target repo already exists, offer to open a PR.
 
 ### Interview — ask these questions in order
 
@@ -44,7 +46,7 @@ Derive the action name from the description (kebab-case, under 30 chars). Confir
 If **existing repo**: ask for `owner/repo`. Verify it exists with `gh repo view owner/repo`. Then ask:
 > Which subdirectory? (default: `.github/actions/<action-name>`)
 
-If the repo exists and is accessible, the action will be created on a branch and a PR will be opened automatically.
+If the repo exists and is accessible, the action is created on a branch in a local clone; pushing that branch and opening the PR are asked first (see PR creation).
 
 **Step 3 — Pinning strategy**
 > How should external actions be pinned?
@@ -242,7 +244,7 @@ A test workflow that:
 
 ### PR creation (existing repo)
 
-After generating all files:
+After generating all files, show the branch name, the file list and the PR title, and ask before the push and the `gh pr create`. On a no, stop after the commit and say where the local clone is:
 
 ```bash
 # Clone the target repo
@@ -423,11 +425,12 @@ Also output:
 act -W .github/workflows/test-<action-name>.yml \
     -P ubuntu-latest=catthehacker/ubuntu:act-22.04
 
-# With secrets
+# With secrets: give names only. act uses a variable of that name if your shell
+# has one, and otherwise asks at a prompt; values never go on the command line
 act -W .github/workflows/test-<action-name>.yml \
     -P ubuntu-latest=catthehacker/ubuntu:act-22.04 \
-    --secret SLACK_WEBHOOK_URL=https://hooks.slack.com/test \
-    --secret KUBECONFIG=<base64-encoded>
+    -s SLACK_WEBHOOK_URL \
+    -s KUBECONFIG
 
 # Dry run
 act -W .github/workflows/test-<action-name>.yml --dry-run
@@ -519,6 +522,8 @@ Valid Feather icons: `activity`, `alert-circle`, `archive`, `bell`, `box`, `chec
 Valid colors: `white`, `yellow`, `blue`, `green`, `orange`, `red`, `purple`, `gray-dark`
 
 ### Step 3 — Release checklist
+
+These commands push tags, and the last push moves the `v1` tag by force. Show them and run them only after the user says yes.
 
 ```bash
 # Tag the release

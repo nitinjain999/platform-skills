@@ -11,7 +11,7 @@ For managing AWS MCP servers across multiple accounts (SSO, Granted, assumed-rol
 
 → See `references/aws-mcp-profiles.md`
 
-Commands: `/platform-skills:aws-profile` · `/platform-skills:mcp configure-aws`
+Command: `/platform-skills:mcp configure-aws`. The aws-profile command, which discovers, switches and checks the profiles themselves, is in the full platform-skills plugin from the project's marketplace.
 
 ---
 
@@ -54,10 +54,7 @@ Host (client)                    MCP Server
 
 ### Scaffold
 
-```bash
-npx @modelcontextprotocol/create-server my-server
-cd my-server && npm install
-```
+The `@modelcontextprotocol/create-server` scaffolding package is deprecated on npm. Start from the SDK instead: the [MCP TypeScript SDK documentation](https://ts.sdk.modelcontextprotocol.io/) shows how to add it to a project. Pin the version in `package.json` and commit the lockfile.
 
 ### Tool Registration with Zod
 
@@ -172,9 +169,7 @@ app.listen(3000);
 
 ### Scaffold
 
-```bash
-pip install mcp
-```
+The SDK is the `mcp` package on PyPI. Add it as the [MCP Python SDK installation guide](https://github.com/modelcontextprotocol/python-sdk#installation) describes, with the version pinned in your project's dependency file.
 
 ### Tool with Pydantic Validation
 
@@ -292,9 +287,11 @@ async def risky_op(id: str) -> str:
 
 ### MCP Inspector
 
+Run the inspector yourself in your own terminal; the skill prints this command and does not run it. The version is pinned so that `npx` fetches a known release, not whatever was published last. Modes and flags are in the [MCP Inspector documentation](https://modelcontextprotocol.io/docs/tools/inspector).
+
 ```bash
 # Launch interactive protocol debugger
-npx @modelcontextprotocol/inspector node dist/index.js
+npx @modelcontextprotocol/inspector@2.19.0 node dist/index.js
 ```
 
 Verify:
@@ -341,7 +338,7 @@ app.use("/message", rateLimit({
 
 ```typescript
 // ❌ Never expose credentials in tool output
-return { content: [{ type: "text", text: JSON.stringify({ apiKey: process.env.SECRET }) }] };
+return { content: [{ type: "text", text: JSON.stringify({ apiKey: upstreamClient.apiKey }) }] };
 
 // ✅ Return only what the client needs
 return { content: [{ type: "text", text: JSON.stringify({ status: "authenticated" }) }] };
@@ -357,5 +354,5 @@ return { content: [{ type: "text", text: JSON.stringify({ status: "authenticated
 - [ ] Authentication on HTTP/SSE transports
 - [ ] Rate limiting configured
 - [ ] Protocol compliance verified with MCP Inspector
-- [ ] Environment variables used for all secrets (`process.env` / `os.environ`)
+- [ ] Secrets supplied at runtime (the host config's `env` block or a secret manager), never hard-coded in source or committed config
 - [ ] Logging of tool calls (without sensitive param values)

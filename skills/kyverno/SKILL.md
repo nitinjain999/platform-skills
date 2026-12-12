@@ -1,6 +1,6 @@
 ---
 name: kyverno
-description: Generate, test, audit, debug, and migrate Kyverno policies using the new CEL-based policy types (ValidatingPolicy, MutatingPolicy, GeneratingPolicy, ImageValidatingPolicy — all apiVersion policies.kyverno.io/v1). Covers matchConstraints, matchConditions, CEL validations/mutations, generator.Apply(), Audit→Deny promotion, PolicyException, kyverno-cli testing, and migration from legacy ClusterPolicy or PodSecurityPolicy. Use when asked to "write a Kyverno policy", "test a ValidatingPolicy", "audit my cluster for violations", "why is my policy not firing", or "migrate from ClusterPolicy".
+description: "Write, test, audit, debug and migrate CEL-based Kyverno admission policies. Use when asked to write a Kyverno policy, test a ValidatingPolicy, find why a policy does not block or mutate, read PolicyReport violations, or migrate a ClusterPolicy. Not for Rego or Conftest: use opa for that."
 argument-hint: "[generate|test|audit|debug|migrate] [policy description or file path]"
 title: "Kyverno Command"
 sidebar_label: "kyverno"
@@ -9,7 +9,9 @@ custom_edit_url: null
 
 Write, test, audit, debug, and migrate Kyverno policies using the new CEL-based policy types.
 
-All new policies use `apiVersion: policies.kyverno.io/v1`. Legacy `ClusterPolicy` (`kyverno.io/v1`) still works but is deprecated in v1.17 and planned for removal in v1.20.
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
+All new policies use `apiVersion: policies.kyverno.io/v1`. Legacy `ClusterPolicy` (`kyverno.io/v1`) was deprecated in v1.17, and Kyverno v1.20 no longer executes it: the objects stay readable but nothing acts on them, so migrate before upgrading to v1.20.
 
 ---
 
@@ -182,7 +184,7 @@ Key syntax changes:
 
 Migration workflow:
 1. Write the new-style policy in `[Audit]` mode
-2. Deploy alongside the existing ClusterPolicy — both can coexist
+2. Deploy alongside the existing ClusterPolicy — both run side by side on Kyverno v1.19 and earlier (v1.20 no longer executes legacy policies, so finish this before that upgrade)
 3. Verify PolicyReport shows identical violations from the new policy
 4. Switch new policy to `[Deny]`
 5. Remove the legacy ClusterPolicy

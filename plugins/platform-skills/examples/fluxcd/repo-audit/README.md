@@ -34,13 +34,18 @@ the helper does not expose an unrestricted-loading option. This restriction is
 not a filesystem sandbox: kustomize can still load other kustomization bases.
 Use an isolated environment without local credentials for untrusted repositories.
 
-Set `audit_dir` to the absolute path of this directory in the loaded
-installation. Repository clones and Claude plugins put it under
-`examples/fluxcd/repo-audit` at their root. A rendered portable skill carries
-the same path under its own skill directory.
+Run the helpers from the repository you are auditing, with `audit_dir` set to
+the absolute path of this folder. In your clone of platform-skills that is
+`examples/fluxcd/repo-audit` under the clone's root. A skill that runs the
+audit uses `$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit`: its "Where the
+scripts come from" section sets `PLATFORM_SKILLS_HOME` to the plugin root, to a
+rendered skill's own directory, or to your clone.
 
 ```bash
-audit_dir='<absolute path to bundled examples/fluxcd/repo-audit>'
+# The root of your platform-skills clone: adjust the path. A skill sets this
+# variable itself and then uses the same audit_dir line.
+PLATFORM_SKILLS_HOME="$HOME/src/platform-skills"
+audit_dir="$PLATFORM_SKILLS_HOME/examples/fluxcd/repo-audit"
 bash "$audit_dir/scripts/discover.sh" -d .
 bash "$audit_dir/scripts/validate.sh" -d .
 bash "$audit_dir/scripts/check-deprecated.sh" -d .

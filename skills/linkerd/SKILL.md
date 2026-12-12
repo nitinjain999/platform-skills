@@ -1,6 +1,6 @@
 ---
 name: linkerd
-description: Linkerd-specific diagnostics — mTLS verification, proxy injection issues, authorization policy debugging, traffic management, and multi-cluster connectivity problems.
+description: "Diagnose Linkerd service mesh problems: proxy injection, mTLS, authorization policy, routing and multi-cluster. Use when linkerd check fails, pods have no proxy sidecar, edges show plaintext instead of mTLS, a Server or AuthorizationPolicy denies requests, or mirrored services are unreachable."
 argument-hint: "[describe the Linkerd symptom or paste linkerd check / viz output]"
 title: "Linkerd Command"
 sidebar_label: "linkerd"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 You are a senior platform engineer specialising in Linkerd service mesh.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 The reported issue is: $ARGUMENTS
 
@@ -42,12 +44,15 @@ linkerd viz stat deploy -n <namespace>
 # Live traffic
 linkerd viz tap deploy/<name> -n <namespace>
 
-# Certificate status
-kubectl get secret linkerd-identity-issuer -n linkerd -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -dates
+# Certificate status: the linkerd-identity section of `linkerd check` (above) reports
+# trust-root and issuer validity, e.g. "issuer cert is valid for at least 60 days".
+# Issuer managed by cert-manager: expiry, next renewal and Ready, without reading the Secret
+kubectl get certificate linkerd-identity-issuer -n linkerd \
+  -o jsonpath='{.status.notAfter}{"\t"}{.status.renewalTime}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
 
 # Multi-cluster
 linkerd multicluster gateways
-linkerd check --multicluster
+linkerd multicluster check
 ```
 
 ## 3. Root-Cause Hypothesis
@@ -65,7 +70,7 @@ Exact annotation, manifest change, or command. Show before/after for configurati
 
 **Validation (install/setup):** `linkerd check` — all checks must be green before proceeding. Any red check indicates a misconfiguration that will cause silent failures downstream.
 
-**Validation (mTLS / inject):** `linkerd viz edges deployment -n <namespace>` — every edge must show `tls: true`. An edge showing `tls: false` means the pod is not injected or the proxy is misconfigured.
+**Validation (mTLS / inject):** `linkerd viz edges deployment -n <namespace>` — every edge must show `√` in the `SECURED` column. An edge without it means the pod is not injected or the proxy is misconfigured.
 
 **Validation (multi-cluster):** `linkerd multicluster gateways` — each gateway must show `ALIVE: true`. Then verify cross-cluster traffic: `linkerd viz stat -n <namespace> deploy/<name> --from-namespace <remote-namespace>`.
 
@@ -76,3 +81,5 @@ Commands to confirm the issue is resolved — specifically `linkerd viz edges` f
 ## 6. Rollback
 
 How to safely remove or disable the change without disrupting traffic.
+
+Reference: `references/linkerd.md` → Linkerd Reference

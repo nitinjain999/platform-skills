@@ -7,7 +7,7 @@ custom_edit_url: null
 
 Covers all `/platform-skills:gateway-api` mode logic: why and when to leave ingress-nginx, choosing an implementation, the ownership model, translating ingress-nginx annotations, cert-manager integration, Flux layering, a parallel-run cutover, validation, rollback and troubleshooting.
 
-**Verified against:** Gateway API v1.6.1 (standard channel), Envoy Gateway v1.9.2, cert-manager v1.21.2, ingress2gateway v1.2.0, Flux v2.9. Version-sensitive claims are marked inline.
+**Verified against:** Gateway API v1.6.1 (standard channel), Envoy Gateway v1.10.1, cert-manager v1.21.2, ingress2gateway v1.2.0, Flux v2.9. Version-sensitive claims are marked inline.
 
 ## Contents
 
@@ -112,11 +112,12 @@ Gateway API CRDs ship in two channels. **Standard** holds GA and beta fields. **
 | How they are applied | Plain manifests (Flux `Kustomization` or `kubectl apply --server-side`), not a Helm release | The CRDs are multi-megabyte; a Helm release stores chart and manifest in a Secret capped at 1 MiB |
 | Deletion policy | Never garbage-collected: Flux `prune: false` + `deletionPolicy: Orphan` | Deleting a CRD deletes every Gateway and HTTPRoute in the cluster |
 
-**Envoy Gateway v1.9.2 specifics:**
+**Envoy Gateway v1.10.1 specifics:**
 
+- Each Envoy Gateway minor is built against one Gateway API release: v1.10 against v1.6.1. Keep the Gateway API CRDs on that minor line (patch releases are fine) until the [compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) lists a newer one for a released Envoy Gateway. Gateway API v1.7.0 is listed only for the unreleased `latest`.
 - The controller chart (`oci://docker.io/envoyproxy/gateway-helm`) bundles **experimental**-channel Gateway API CRDs by default (`crds.enabled: true`).
 - It also installs a ValidatingAdmissionPolicy that rejects experimental CRDs on top of standard ones. On a cluster that already has standard-channel CRDs, for example from another controller or a managed platform, the default install fails.
-- Do not `helm install` the separate CRD chart (`gateway-crds-helm`) either. Its README says to `helm template … | kubectl apply --server-side` instead, because of a Helm limitation with large CRDs in `templates/`: the EnvoyProxy CRD alone is about 1.4 MB, and the rendered set is about 3.7 MB.
+- Do not `helm install` the separate CRD chart (`gateway-crds-helm`) either. Its README says to `helm template … | kubectl apply --server-side` instead, because of a Helm limitation with large CRDs in `templates/`: the EnvoyProxy CRD alone is about 1.5 MB, and the two CRD sets together are about 4.3 MB.
 - Apply plain CRDs instead: the Gateway API standard channel from `kubernetes-sigs/gateway-api` (`config/crd/standard` at the pinned tag), and the Envoy Gateway CRDs from the controller chart's own `charts/crds/crds/generated/` directory, which holds untemplated files. Set `crds.enabled: false` on the controller chart.
 - The controller detects which optional CRDs exist and skips the ones that are missing, so the standard channel is enough.
 
@@ -317,8 +318,10 @@ kubectl get httproute -A -o json | jq -r '.items[] | .metadata.namespace + "/" +
 kubectl get certificate -A
 # Flux layers healthy, in order
 flux get kustomizations
-# Repository examples
-bash examples/gateway-api/gateway-api-validate.sh
+# The platform-skills reference layout (examples/fluxcd/basic-monorepo and the
+# examples/gateway-api pair); takes no path argument. $PLATFORM_SKILLS_HOME is set
+# as in "Where the scripts come from" in skills/gateway-api/SKILL.md.
+bash "$PLATFORM_SKILLS_HOME/examples/gateway-api/gateway-api-validate.sh"
 ```
 
 An empty list after the colon in the route check means every condition is `True`.

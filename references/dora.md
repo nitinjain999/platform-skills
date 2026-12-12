@@ -45,12 +45,16 @@ Add this step to your production deploy workflow, after the deploy succeeds:
 
 ```yaml
 - name: Record deployment metric
+  env:
+    REPO: ${{ github.repository }}
   run: |
-    REPO="${{ github.repository }}"
-    cat <<EOF | curl --data-binary @- http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}
+    # Write the metrics to a file, then push it; the text format needs a
+    # newline after the last line, which the heredoc provides
+    cat > dora-deploy.prom <<EOF
     # TYPE dora_deployment_timestamp gauge
     dora_deployment_timestamp{repo="${REPO}",env="production"} $(date +%s)
     EOF
+    curl --fail --data-binary @dora-deploy.prom "http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}"
 ```
 
 ### Lead time emission
@@ -59,15 +63,17 @@ Lead time requires knowing the first commit timestamp for the batch being deploy
 
 ```yaml
 - name: Record lead time metric
+  env:
+    REPO: ${{ github.repository }}
   run: |
-    REPO="${{ github.repository }}"
     FIRST_COMMIT_TS=$(git log --reverse --format="%ct" origin/main..HEAD | head -1)
     DEPLOY_TS=$(date +%s)
     LEAD_TIME=$((DEPLOY_TS - FIRST_COMMIT_TS))
-    cat <<EOF | curl --data-binary @- http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}
+    cat > dora-lead-time.prom <<EOF
     # TYPE dora_lead_time_seconds gauge
     dora_lead_time_seconds{repo="${REPO}",env="production"} ${LEAD_TIME}
     EOF
+    curl --fail --data-binary @dora-lead-time.prom "http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}"
 ```
 
 Recording rules derive Deployment Frequency and Lead Time from these raw deployment events. MTTR derives from incident webhook events — see Section 5.
@@ -157,12 +163,13 @@ Configure an OpsGenie webhook integration to deliver `alert.created` and `alert.
     CAUSED_BY_DEPLOY: ${{ github.event.client_payload.caused_by_deploy }}
   run: |
     DURATION=$((RESOLVED_AT - TRIGGERED_AT))
-    cat <<EOF | curl --data-binary @- http://pushgateway:9091/metrics/job/dora/instance/incident-${INCIDENT_ID}
+    cat > dora-incident.prom <<EOF
     # TYPE dora_incident_duration_seconds gauge
     dora_incident_duration_seconds{id="${INCIDENT_ID}"} ${DURATION}
     # TYPE dora_incident_caused_by_deploy gauge
     dora_incident_caused_by_deploy{id="${INCIDENT_ID}"} ${CAUSED_BY_DEPLOY}
     EOF
+    curl --fail --data-binary @dora-incident.prom "http://pushgateway:9091/metrics/job/dora/instance/incident-${INCIDENT_ID}"
 ```
 
 **Critical rule**: Without incident data from an alerting platform (PagerDuty, OpsGenie, or equivalent), MTTR cannot be calculated. Do not estimate MTTR from deployment timestamps alone — that measures deploy cadence, not recovery time.

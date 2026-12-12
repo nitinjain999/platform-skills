@@ -4,6 +4,7 @@
 # Run from the repository root: bash tests/release-consistency.sh
 
 set -euo pipefail
+export LC_ALL=C  # sort and uniq must agree on one byte order, whatever the caller's locale
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -50,7 +51,7 @@ if [ -z "$MARKETPLACE_SHA" ] || [ "$MARKETPLACE_SHA" = "null" ]; then
   fail "marketplace.json source.sha is empty — set to the release commit SHA before tagging"
 else
   # Check it looks like a git SHA (40 hex chars)
-  if echo "$MARKETPLACE_SHA" | grep -qE "^[0-9a-f]{40}$"; then
+  if grep -qE "^[0-9a-f]{40}$" <<< "$MARKETPLACE_SHA"; then
     pass "marketplace.json source.sha is a full 40-char SHA: ${MARKETPLACE_SHA:0:8}..."
     # Verify the SHA exists in this repo's history (warns if stale)
     if git cat-file -e "${MARKETPLACE_SHA}^{commit}" 2>/dev/null; then
@@ -185,16 +186,18 @@ done
 echo ""
 echo "=== Adoption assets ==="
 
-if [ -f PROMPTS.md ]; then
-  pass "PROMPTS.md exists"
+# The prompt library is the "Example prompts" section of COMMANDS.md, which
+# README.md links to.
+if grep -q "^## Example prompts$" COMMANDS.md; then
+  pass "COMMANDS.md has an Example prompts section"
 else
-  fail "PROMPTS.md missing"
+  fail "COMMANDS.md is missing its '## Example prompts' section"
 fi
 
-if grep -q "PROMPTS.md" README.md && grep -q "PROMPTS.md" QUICKSTART.md; then
-  pass "README.md and QUICKSTART.md link to PROMPTS.md"
+if grep -q "(COMMANDS.md)" README.md; then
+  pass "README.md links to COMMANDS.md"
 else
-  fail "README.md and QUICKSTART.md should link to PROMPTS.md"
+  fail "README.md should link to COMMANDS.md, where the example prompts live"
 fi
 
 ADOPTION_TEMPLATES=(
@@ -221,8 +224,10 @@ DOMAIN_SKILLS="$(find skills -mindepth 2 -maxdepth 2 -name SKILL.md | grep -v '^
 ACTUAL_CMD_COUNT=$(printf '%s\n' "$DOMAIN_SKILLS" | grep -c .)
 pass "skills/ holds $ACTUAL_CMD_COUNT domain skills"
 
-# All major docs must reflect the actual count
-for doc in GETTING_STARTED.md QUICKSTART.md CHANGELOG.md; do
+# All major docs must reflect the actual count. README.md carries it in the
+# "Current release" line and COMMANDS.md in its generated summary line.
+# tests/editor-version-consistency.sh covers the count in INSTALLATION.md.
+for doc in README.md COMMANDS.md CHANGELOG.md; do
   if grep -q "$ACTUAL_CMD_COUNT command" "$doc" || grep -q "all $ACTUAL_CMD_COUNT" "$doc" || grep -q "$ACTUAL_CMD_COUNT workflow" "$doc"; then
     pass "$doc references $ACTUAL_CMD_COUNT commands"
   else
@@ -244,7 +249,7 @@ else
 fi
 # A skill takes precedence over a same-named command, so a leftover command
 # file would be silently shadowed rather than run.
-if [ -d commands ] && find commands -name '*.md' | grep -q .; then
+if [ -d commands ] && grep -q . < <(find commands -name '*.md'); then
   fail "commands/ still holds .md files; move them to skills/<name>/SKILL.md"
 else
   pass "no legacy commands/ files"
@@ -265,7 +270,8 @@ done <<< "$DOMAIN_SKILLS"
 echo ""
 echo "=== All commands present in canonical docs ==="
 
-REQUIRED_SLASH_DOCS=(SKILL.md skills/platform-skills/SKILL.md COMMANDS.md HOW_IT_WORKS.md)
+# COMMANDS.md carries the command tables scripts/build-commands.sh generates.
+REQUIRED_SLASH_DOCS=(SKILL.md skills/platform-skills/SKILL.md COMMANDS.md)
 
 for cmd_file in $DOMAIN_SKILLS; do
   cmd_name="$(awk '/^name:/{print $2; exit}' "$cmd_file")"
@@ -299,20 +305,44 @@ done < <(grep -oE 'references/[a-z-]+\.md' SKILL.md | sort -u)
 
 # ---------------------------------------------------------------------------
 echo ""
-echo "=== Domain coverage: README.md mentions, SKILL.md reference, examples/ directory ==="
+echo "=== Domain coverage: README.md domain plugins, SKILL.md reference, examples/ directory ==="
+
+# README.md no longer carries a row per reference guide: the per-guide index is
+# SKILL.md (checked below) and the docs site sidebar (tests/website-coverage.sh).
+# What README.md must still do is name the six domain plugins the Claude plugin
+# directory lists and point at the two docs that replaced its long tables.
+while IFS= read -r plugin_name; do
+  if grep -q "\`${plugin_name}\`" README.md; then
+    pass "README.md names the $plugin_name plugin"
+  else
+    fail "README.md does not name the $plugin_name plugin (scripts/directory-plugins.json)"
+  fi
+done < <(jq -r '.plugins[].name' scripts/directory-plugins.json)
+
+for doc in COMMANDS.md INSTALLATION.md; do
+  if grep -q "($doc)" README.md; then
+    pass "README.md links to $doc"
+  else
+    fail "README.md should link to $doc"
+  fi
+done
+
+# The install commands on README.md's first screen are copied from
+# INSTALLATION.md, the one install page. A command changed there must change here.
+while IFS= read -r install_line; do
+  if grep -qxF -- "$install_line" INSTALLATION.md; then
+    pass "README.md install command is in INSTALLATION.md: $install_line"
+  else
+    fail "README.md install command is not in INSTALLATION.md: $install_line"
+  fi
+done < <(grep -E '^(claude plugin |\./install\.sh )' README.md)
 
 # Cross-cutting docs with no per-domain example directory or command — skip coverage checks
 SKIP_DOMAINS="platform-operating-model|platform-mindset|secrets|pr-review|setup-agents-generate|setup-agents-build|setup-agents-add|setup-agents-prompts|setup-agents-schemas|setup-agents-template|setup-agents-review"
 
 for ref in references/*.md; do
   domain="$(basename "$ref" .md)"
-  echo "$domain" | grep -qE "^($SKIP_DOMAINS)$" && continue
-
-  if grep -qi "$domain" README.md; then
-    pass "README.md mentions $domain"
-  else
-    fail "README.md missing any mention of $domain"
-  fi
+  grep -qE "^($SKIP_DOMAINS)$" <<< "$domain" && continue
 
   if grep -qi "$domain" SKILL.md; then
     pass "SKILL.md references $domain"

@@ -11,61 +11,40 @@ Covers OneAgent deployment, Kubernetes Operator, Davis AI, Distributed Tracing, 
 
 ## MCP Server Setup
 
-The official Dynatrace MCP server lets Claude Code query Problems, logs, traces, DQL, and Davis AI directly — enabling AI-driven incident investigation without leaving your editor.
+The Dynatrace MCP server lets Claude Code query Problems, logs, traces, DQL, and Davis AI directly — enabling AI-driven incident investigation without leaving your editor.
 
 ### Connect to Claude Code
 
+**Remote MCP server (recommended, officially supported by Dynatrace).** No local install. Endpoint:
+`https://abc12345.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp`
+
+Every request needs a bearer token. To keep that token out of your shell and your files, let Claude Code run the OAuth Authorization Code flow: register a confidential OAuth client in Dynatrace with that grant type and the redirect URI `http://localhost:8080/callback`, then add the server. Adding it changes your Claude Code MCP configuration, so run the command yourself in your own terminal; the skill does not run it. Dynatrace's own setup steps are in the [Dynatrace MCP documentation](https://docs.dynatrace.com/docs/dynatrace-intelligence/dynatrace-mcp). `YOUR_DT_OAUTH_CLIENT_ID` is a placeholder for the client ID; `--client-secret` asks for the secret at a masked prompt, so it never reaches shell history:
+
 ```bash
-# stdio transport (local, Node.js 22+ required)
-claude mcp add dynatrace -- npx -y @dynatrace-oss/dynatrace-mcp-server
-
-# Set your environment URL
-export DT_ENVIRONMENT="https://abc12345.apps.dynatrace.com"   # Platform URL (not classic)
+claude mcp add --transport http \
+  --client-id YOUR_DT_OAUTH_CLIENT_ID --client-secret --callback-port 8080 \
+  dynatrace https://abc12345.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp
 ```
 
-Or add to `.mcp.json`:
+Then run `/mcp` in Claude Code and sign in through the browser. The remote server does not support dynamic client registration, so the pre-registered client is required. The server also accepts a platform token; see the Dynatrace MCP documentation, never put one on the command line, and never commit one in `.mcp.json`.
 
-```json
-{
-  "mcpServers": {
-    "dynatrace": {
-      "command": "npx",
-      "args": ["-y", "@dynatrace-oss/dynatrace-mcp-server@latest"],
-      "env": {
-        "DT_ENVIRONMENT": "https://abc12345.apps.dynatrace.com"
-      }
-    }
-  }
-}
-```
+**Local server (retired).** `@dynatrace-oss/dynatrace-mcp-server` is retired (its repository is archived and npm marks every version deprecated); the remote MCP server above is the supported path.
 
-**Remote MCP** (no local Node.js needed): available at the [Dynatrace Hub](https://www.dynatrace.com/hub/detail/dynatrace-mcp-server/). Authentication handled via browser OAuth — no token needed.
+> **URL note**: the remote endpoint uses the Platform URL (`abc12345.apps.dynatrace.com`). The classic URL (`abc12345.live.dynatrace.com`) used by the Operator `apiUrl` and REST API will not work here.
 
-> **URL note**: `DT_ENVIRONMENT` must be the Platform URL (`abc12345.apps.dynatrace.com`). The classic URL (`abc12345.live.dynatrace.com`) used by the Operator `apiUrl` and REST API will not work here.
-
-**Cost note**: `execute_dql` scans Grail data and may incur costs. Set `DT_GRAIL_QUERY_BUDGET_GB` (default 1000 GB) to cap session spend. Use short timeframes (1h–24h) during investigation.
+**Cost note**: DQL queries scan Grail data and may incur costs. Use short timeframes (1h–24h) during investigation.
 
 ### Available Capabilities
 
-| Category | Key Tools |
-|----------|-----------|
-| Problems | `list_problems`, full problem details with root cause entity and impact |
-| Logs / Metrics / Traces | `execute_dql` — query any Grail data with DQL |
-| Natural language | `generate_dql_from_natural_language`, `explain_dql_in_natural_language` |
-| Entity discovery | `find_entity_by_name` — look up services, hosts, process groups |
-| Davis AI | `chat_with_davis_copilot`, `list_davis_analyzers`, `execute_davis_analyzer` |
-| Kubernetes | `get_kubernetes_events` |
-| Exceptions | `list_exceptions` with stack traces |
-| Notifications | `send_slack_message`, `send_email`, `send_event` |
-| Documentation | `create_dynatrace_notebook` for post-mortem capture |
+The remote server's current tools, and the permission each one needs, are listed in the [Dynatrace MCP documentation](https://docs.dynatrace.com/docs/dynatrace-intelligence/dynatrace-mcp).
 
 ### Incident Investigation Workflow
 
 Use `/platform-skills:dynatrace investigate` for a guided 4-phase workflow:
 1. **Triage** — list open Problems, get Davis AI root cause entity and impact scope
 2. **Signals** — DQL queries for error logs, exceptions, and failing traces
-3. **Root cause** — Davis Copilot analysis, Davis Analyzer execution, entity health check
-4. **Resolution** — close Problem with note, send Slack update, create Notebook
+3. **Root cause** — the root cause from the Problem details, the server's analyzer tools (anomaly and threshold detection, log patterns), entity health check
+4. **Resolution** — the skill drafts the Problem note, the stakeholder update and the notebook content; a person closes the Problem and sends them. The remote MCP server has no tool that does either
 
 ---
 
@@ -74,20 +53,55 @@ Use `/platform-skills:dynatrace investigate` for a guided 4-phase workflow:
 ### Kubernetes Operator (recommended)
 
 ```bash
-# Install the Dynatrace Operator
-kubectl create namespace dynatrace
-# Pin the release: releases/latest applies whatever operator shipped last
-kubectl apply -f https://github.com/Dynatrace/dynatrace-operator/releases/download/v1.11.0/kubernetes.yaml
+# Install the Dynatrace Operator from its Helm chart, pinned: an unpinned install
+# applies whatever operator shipped last. Helm 4: --rollback-on-failure, not --atomic.
+helm upgrade --install dynatrace-operator oci://public.ecr.aws/dynatrace/dynatrace-operator \
+  --version 1.11.0 \
+  --namespace dynatrace --create-namespace \
+  --atomic
+```
 
-# Create API and data-ingest tokens as a Secret
-kubectl -n dynatrace create secret generic dynakube \
-  --from-literal=apiToken="${DT_API_TOKEN}" \
-  --from-literal=dataIngestToken="${DT_DATA_INGEST_TOKEN}"
+Other install methods are on the [Dynatrace Operator releases page](https://github.com/Dynatrace/dynatrace-operator/releases); pick the same pinned version.
+
+The operator reads its tokens from a Secret that the DynaKube's `spec.tokens` names, with keys `apiToken` and `dataIngestToken`. Keep the token values in your secrets manager and let External Secrets Operator write the Secret, so no token passes through a shell, shell history or Git:
+
+```yaml
+# dynakube-tokens.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: dynakube
+  namespace: dynatrace
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager      # your store; see references/secrets.md
+  target:
+    name: dynakube                 # must match spec.tokens in dynakube.yaml
+    creationPolicy: Owner
+  data:
+    - secretKey: apiToken
+      remoteRef:
+        key: platform/dynatrace    # one secrets-manager entry holding both tokens as JSON
+        property: apiToken
+    - secretKey: dataIngestToken
+      remoteRef:
+        key: platform/dynatrace
+        property: dataIngestToken
+```
+
+```bash
+kubectl apply -f dynakube-tokens.yaml
+# Synced? Expect SecretSynced and a recent refresh time. Check status, never decoded values
+kubectl -n dynatrace get externalsecret dynakube \
+  -o jsonpath='{.status.conditions[?(@.type=="Ready")].reason}{"\t"}{.status.refreshTime}{"\n"}'
 ```
 
 ```yaml
 # dynakube.yaml — full-stack monitoring with automatic injection
-apiVersion: dynatrace.com/v1beta1
+# Operator v1.11.0 serves dynatrace.com/v1beta6 (storage) and v1beta5 (deprecated) only
+apiVersion: dynatrace.com/v1beta6
 kind: DynaKube
 metadata:
   name: dynakube
@@ -206,10 +220,12 @@ metadata:
 
 ### Log Processing Rules (via UI or API)
 
+The API examples in this reference use literal placeholders: `YOUR_DT_API_TOKEN` and `YOUR_DT_INGEST_TOKEN`. Each stands for an access token holding only the scope named in the comment above the call. The real token lives in your secrets manager. In CI, map it from the CI secret store into the job that makes the call; never write it into a script or file that gets committed. For interactive investigation, use the Dynatrace MCP server instead, connected through OAuth as in MCP Server Setup, so no token passes through a shell.
+
 ```bash
-# Create a log processing rule via Settings API
+# Create a log processing rule via Settings API — token scope: settings.write
 curl -X POST "https://{env}.live.dynatrace.com/api/v2/settings/objects" \
-  -H "Authorization: Api-Token ${DT_API_TOKEN}" \
+  -H "Authorization: Api-Token YOUR_DT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "schemaId": "builtin:logmonitoring.log-storage-settings",
@@ -226,9 +242,9 @@ curl -X POST "https://{env}.live.dynatrace.com/api/v2/settings/objects" \
 ## Metrics Ingestion (Custom Metrics)
 
 ```bash
-# Ingest custom metrics via the Metrics Ingestion API (MINT)
+# Ingest custom metrics via the Metrics Ingestion API (MINT) — token scope: metrics.ingest
 curl -X POST "https://{env}.live.dynatrace.com/api/v2/metrics/ingest" \
-  -H "Authorization: Api-Token ${DT_DATA_INGEST_TOKEN}" \
+  -H "Authorization: Api-Token YOUR_DT_INGEST_TOKEN" \
   -H "Content-Type: text/plain" \
   --data-binary "orders.created,env=production,service=orders-service count,delta=42"
 ```
@@ -252,9 +268,9 @@ def push_metric(env: str, token: str, metric: str, value: float, tags: dict):
 ## SLOs
 
 ```bash
-# Create SLO via API
+# Create SLO via API — token scope: slo.write
 curl -X POST "https://{env}.live.dynatrace.com/api/v2/slo" \
-  -H "Authorization: Api-Token ${DT_API_TOKEN}" \
+  -H "Authorization: Api-Token YOUR_DT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Orders Service Availability",
@@ -341,13 +357,13 @@ resource "dynatrace_alerting" "platform" {
 Davis AI automatically detects anomalies and creates Problems. Query the Problems API to integrate with incident workflows:
 
 ```bash
-# Get open problems
+# Get open problems — token scope: problems.read
 curl "https://{env}.live.dynatrace.com/api/v2/problems?problemSelector=status(OPEN)" \
-  -H "Authorization: Api-Token ${DT_API_TOKEN}"
+  -H "Authorization: Api-Token YOUR_DT_API_TOKEN"
 
-# Acknowledge a problem
+# Close a problem with a comment — token scope: problems.write
 curl -X POST "https://{env}.live.dynatrace.com/api/v2/problems/{problemId}/close" \
-  -H "Authorization: Api-Token ${DT_API_TOKEN}" \
+  -H "Authorization: Api-Token YOUR_DT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"message": "Resolved by platform team — see INC-1234"}'
 ```
@@ -373,33 +389,38 @@ curl -X POST "https://{env}.live.dynatrace.com/api/v2/problems/{problemId}/close
 | `apiToken` | `ReadConfig`, `WriteConfig`, `DataExport`, `LogExport`, `ReadSyntheticData`, `WriteAnomalyDetection` |
 | `dataIngestToken` | `metrics.ingest`, `logs.ingest` |
 
-Store both tokens in Kubernetes Secrets or a secrets manager — never in plain Helm values or Terraform state.
+Keep both tokens in a secrets manager and sync them into the cluster with External Secrets Operator (see Deployment), never in plain Helm values, Terraform state or a shell command. API calls outside the operator use separate tokens with only the scope each call needs (`metrics.read`, `problems.read`, `problems.write`, `settings.write`, `slo.write`, `metrics.ingest`).
 
 ---
 
 ## FluxCD Integration
 
-Dynatrace does not ship a native FluxCD extension, but monitors FluxCD controllers via **Prometheus metric ingestion** — either through ActiveGate scraping (Extensions 2.0) or the OpenTelemetry Collector.
+Dynatrace does not ship a native FluxCD extension, but monitors FluxCD controllers via **Prometheus metric ingestion** — either through annotation-based ActiveGate scraping or the OpenTelemetry Collector.
 
 ### Method 1 — ActiveGate Prometheus scraping (recommended)
 
-FluxCD controllers expose Prometheus metrics on port `8080`. Annotate the pods and configure the DynaKube to scrape them:
+FluxCD controllers expose Prometheus metrics on port `8080`. Dynatrace scrapes pods annotated with `metrics.dynatrace.com/scrape: "true"` through an ActiveGate running inside the cluster. There is no separate scraping capability or DynaKube field: the in-cluster ActiveGate from Deployment is enough. These are the fields that matter, as in the official v1.11.0 `cloudNativeFullStack` sample:
 
 ```yaml
-apiVersion: dynatrace.com/v1beta3
+apiVersion: dynatrace.com/v1beta6
 kind: DynaKube
 metadata:
-  name: dynatrace
+  name: dynakube
   namespace: dynatrace
 spec:
-  metricIngest:
-    enabled: true
+  apiUrl: "https://{your-environment-id}.live.dynatrace.com/api"
+  tokens: dynakube
   activeGate:
-    capabilities:
-      - prometheus-scraper
+    capabilities:          # valid values: routing, kubernetes-monitoring, metrics-ingest, dynatrace-api, debugging
+      - routing
+      - kubernetes-monitoring
+      - dynatrace-api
+    replicas: 2
 ```
 
-Then annotate Flux controller pods to trigger scraping:
+In Dynatrace, open the Kubernetes cluster's monitoring settings and turn on **Monitor Kubernetes namespaces, services, workloads, and pods** and **Monitor annotated Prometheus exporters**. Network policies must let the ActiveGate reach the controllers on port `8080`.
+
+Then annotate the Flux controller pod templates. `scrape` and `port` are required; `path` defaults to `/metrics`:
 
 ```yaml
 # Via FluxInstance spec.kustomize.patches
@@ -438,12 +459,34 @@ receivers:
                 - helm-controller.flux-system.svc:8080
                 - notification-controller.flux-system.svc:8080
 
+processors:
+  # Dynatrace OTLP metric ingest accepts only delta temporality for counters and
+  # histograms; the Prometheus receiver produces cumulative ones, which would be dropped
+  cumulativetodelta: {}
+
+extensions:
+  # Sends "Authorization: Api-Token <token>". The token (metrics.ingest scope) is read
+  # from a Kubernetes Secret mounted into the collector pod, never written in this config.
+  bearertokenauth/dynatrace:
+    scheme: "Api-Token"
+    filename: /etc/otelcol/dynatrace/token
+
 exporters:
   otlphttp:
     endpoint: "https://<tenant>.live.dynatrace.com/api/v2/otlp"
-    headers:
-      Authorization: "Api-Token <token-with-metrics.ingest-scope>"
+    auth:
+      authenticator: bearertokenauth/dynatrace
+
+service:
+  extensions: [bearertokenauth/dynatrace]
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      processors: [cumulativetodelta]
+      exporters: [otlphttp]
 ```
+
+`bearertokenauth` and `cumulativetodelta` ship in the collector-contrib distribution. Fill the mounted Secret from your secrets manager with External Secrets Operator, as in Deployment.
 
 ### Key FluxCD metrics in Dynatrace
 

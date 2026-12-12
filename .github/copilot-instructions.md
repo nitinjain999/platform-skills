@@ -1,5 +1,5 @@
 # Platform Engineering Instructions for GitHub Copilot
-# Version: 1.45.10
+# Version: 2.0.0
 # Source: https://github.com/nitinjain999/platform-skills
 # Scope: project-level — applies to every Copilot Chat session in this workspace
 # Install: ./install.sh --copilot --target /path/to/your-project
@@ -201,9 +201,9 @@ For manifests, Helm charts and clusters checked against NSA, MITRE, CIS or SOC2:
 - PR gates on existing repos use `--baseline`, with the base branch scanned from a `git worktree` of the same clone
 - Pin `--controls-version` in CI
 - Exceptions that should stop a gate use `"actions": ["disable"]`; `alertOnly` keeps the control failing
-- Operator installs pin the chart and set `kubescape.image.tag` ≥ v4.0.14 (chart 1.40.4 bundles v4.0.13, whose `all` scans fail)
+- Operator installs pin the chart and move the chart and `kubescape.image.tag` together: the tag is never below the scanner the chart bundles, and scanner v4.0.19 or later needs chart 1.42.0 or later
 
-Never generate: `kubescape/github-action` (bundles CLI v3.0.21), `tj-actions/changed-files`, `--fail-threshold` (removed), `kubectl get applicationprofiles`/`networkneighborhoods` (removed; use `containerprofiles`), `capabilities.remediation: enable`, a generated NetworkPolicy applied directly to production.
+Never generate: `kubescape/github-action` (bundles CLI v3.0.21), `tj-actions/changed-files`, `--fail-threshold` (deprecated and gates nothing; use `--compliance-threshold`), `kubectl get applicationprofiles`/`networkneighborhoods` (removed; use `containerprofiles`), `capabilities.remediation: enable`, a generated NetworkPolicy applied directly to production.
 
 ## Kyverno (policies.kyverno.io/v1)
 
@@ -322,17 +322,19 @@ When reviewing any PR that touches infrastructure, check all six dimensions:
 - `references/fluxcd-kustomization.md` — CEL readyExpr, postBuild, SOPS, SSA annotations
 - `references/fluxcd-security.md` — source auth, OCI supply chain, RBAC, image automation
 - `references/fluxcd-troubleshooting.md` — controller-specific incident diagnosis
-- `references/argocd.md` — app design, ApplicationSets
+- `references/argocd.md` — Application, AppProject and ApplicationSet design, sync policy risks, RBAC, sync debugging, rollback (preview)
 - `references/aws.md` — IAM, EKS, account model
 - `references/aws-cloudfront.md` — CloudFront distributions, OAC, cache/security policies
 - `references/aws-waf.md` — Web ACLs, managed rules, rate limiting, Shield/FMS
 - `references/aws-mcp-profiles.md` — AWS MCP profile management and multi-account auth
 - `references/azure.md` — AKS, workload identity, RBAC
+- `references/gcp.md` — GKE Autopilot versus Standard, release channels, Workload Identity Federation, least-privilege IAM (preview)
 - `references/terraform.md` — module design, state, testing
 - `references/github-actions.md` — workflow security, OIDC
 - `references/composite-actions.md` — composite actions patterns, multi-cloud k8s deploy (EKS/AKS/GKE OIDC), private repo access, reusable-workflow decision guide
 - `references/platform-operating-model.md` — cross-cutting architecture
 - `references/platform-mindset.md` — DevEx, RFC/ADR, incident communication
+- `references/incident-response.md` — severity, roles, UTC timeline, mitigation before root cause, stakeholder updates, blameless postmortem (preview)
 - `references/secrets.md` — External Secrets Operator, Sealed Secrets, provider setup
 - `references/compliance.md` — SOC 2 controls in Terraform
 - `references/helm.md` — chart scaffolding, lint pipeline

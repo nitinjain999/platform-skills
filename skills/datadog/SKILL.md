@@ -1,6 +1,6 @@
 ---
 name: datadog
-description: Set up and troubleshoot Datadog — Agent deployment on Kubernetes, APM instrumentation, Log Management, Monitors, Dashboards, SLOs, Synthetic tests, and live incident investigation using the Datadog MCP server. Covers Terraform-managed Datadog resources.
+description: "Set up and troubleshoot Datadog: Agent on Kubernetes, APM, monitors, dashboards, SLOs and LLM Observability. Use when the Agent sends no data, traces or logs are missing, a monitor shows No Data, or asked to write a datadog_monitor in Terraform, run the pup CLI or investigate a firing monitor."
 argument-hint: "[setup|instrument|monitor|dashboard|slo|investigate|debug] [service or description]"
 title: "Datadog Command"
 sidebar_label: "datadog"
@@ -9,13 +9,15 @@ custom_edit_url: null
 
 Configure, troubleshoot, or investigate incidents in Datadog.
 
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
+
 ## Mode: setup
 
 Deploy and configure the Datadog Agent on Kubernetes.
 
 Steps:
 1. Ask for: Kubernetes distribution (EKS/AKS/GKE), Datadog site (EU: `datadoghq.eu` / US: `datadoghq.com`), features needed (APM, logs, process monitoring)
-2. Generate Helm values with: API key from Secret (never hardcoded), APM enabled, log collection enabled, cluster name set, Cluster Agent enabled with 2 replicas
+2. Generate Helm values with: API key from an existing Secret (`datadog.apiKeyExistingSecret`, key `api-key`) that External Secrets Operator syncs from the secrets manager, never a literal key or a key typed into a shell, APM enabled, log collection enabled, cluster name set, Cluster Agent enabled with 2 replicas
 3. Provide install command: `helm upgrade --install datadog datadog/datadog -f values.yaml -n datadog`
 4. Provide verification commands: `kubectl exec -n datadog ds/datadog -- agent status`
 5. Add Unified Service Tagging labels (`DD_ENV`, `DD_SERVICE`, `DD_VERSION`) to app Deployment
@@ -68,7 +70,7 @@ Steps:
 
 **Live incident investigation using the Datadog MCP server.**
 
-Requires the Datadog MCP server connected to Claude Code. See setup in `references/datadog.md` → MCP Server Setup.
+Requires the Datadog MCP server connected to Claude Code. See setup in `references/datadog.md` → MCP Server Setup. This mode gathers the evidence; severity, roles, stakeholder updates and the postmortem belong to `/platform-skills:incident-response`.
 
 ### Phase 1 — Triage (what is broken right now?)
 
@@ -111,6 +113,7 @@ Show me CPU and memory metrics for the hosts running orders-service.
 
 ### Phase 4 — Resolution and follow-up
 
+Each of these changes Datadog or posts to a channel: show the exact action and wait for a yes before each one.
 - Acknowledge or resolve the triggering monitor via MCP
 - Post an incident update to Slack via the MCP integration
 - Create a notebook capturing the timeline, evidence, and resolution for the post-mortem
@@ -154,7 +157,7 @@ Provide: symptom → root cause hypothesis → evidence command → fix → vali
 
 Perform Datadog operations via the `pup` CLI — log search, metric queries, monitor management, and post-deploy gates.
 
-Requires `pup` installed and `DD_API_KEY`, `DD_APP_KEY`, `DD_SITE` set in shell. See `references/datadog.md` → pup CLI for install and config.
+Requires `pup` installed and signed in with `pup auth login` (browser OAuth; pup stores and refreshes its own tokens, so no key is handled). A CI job with no browser gets `DD_API_KEY` and `DD_APP_KEY` from the CI secret store instead. See `references/datadog.md` → pup CLI for install and sign-in.
 
 Steps:
 1. Classify the request:

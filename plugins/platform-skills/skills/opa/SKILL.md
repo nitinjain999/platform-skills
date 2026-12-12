@@ -1,6 +1,6 @@
 ---
 name: opa
-description: Generate, test, validate, explain, and debug OPA (Open Policy Agent) Rego policies and Conftest configurations. Covers deny/warn/violation rules, unit tests, regal linting, conftest fmt, namespace design, input shape analysis, and GitHub Actions integration. Use when asked to "write a policy", "test a rego file", "validate policies", "explain this rego", or "why is my policy not firing".
+description: "Write, test, lint, explain and debug OPA Rego policies that Conftest runs on Terraform and Kubernetes files. Use when asked to write or explain a Rego policy, add _test.rego tests, fix a conftest or regal failure, or find why a deny rule does not fire. Not for Kyverno: use kyverno for that."
 argument-hint: "[generate|test|validate|explain|debug] [policy description or file path]"
 title: "OPA Command"
 sidebar_label: "opa"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Write, test, validate, explain, and debug OPA Rego policies with Conftest.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 > **AI-agent behavior, not infra policy:** to gate what an AI coding agent (Copilot, Claude Code) can edit or run in a repo, use `/platform-skills:ai-governance` — a different policy engine for a different input shape (tool calls and diffs, not Terraform/Kubernetes manifests).
 
@@ -50,7 +52,7 @@ Steps:
 3. Generate the policy file:
    - Start with a `# METADATA` block: `title`, `description`, `authors`, `entrypoint: true`
    - Declare `package <namespace>` — use `main` only when a single policy set applies; use a named package (`package terraform.iam`, `package k8s.pods`) for multi-domain repos
-   - Add `import rego.v1` — required for modern Rego syntax
+   - Add `import rego.v1` — it makes the policy use Rego v1 syntax on any Conftest version; Conftest v0.60.0 and later already default to v1 (`--rego-version v0` keeps the old syntax)
    - Use `deny` for hard failures, `warn` for advisory violations, `violation` for OPA framework integrations (Gatekeeper, Conftest policy sets)
    - Generate a descriptive `msg` that includes the offending resource name/value and a remediation hint
    - Use `some` for iteration, `in` for membership, `startswith`/`contains` for string matching
@@ -135,7 +137,9 @@ Steps:
    - **Rule name**: does the rule start with `deny`, `warn`, or `violation`? Other names are silently ignored by Conftest
    - **Input shape mismatch**: identified above in step 2
    - **Partial vs complete rule**: is the rule a set comprehension (`deny[msg]`) or a boolean? Conftest expects set comprehensions for message output
-   - **`import rego.v1` missing**: without it, `if`, `in`, `contains` may not work as expected
+   - **`import rego.v1` missing**: on Conftest before v0.60.0, `if`, `in`, `contains` may not work as expected without it; from v0.60.0 the default is Rego v1, so a policy still in v0 syntax (`deny[msg] { ... }`) breaks until it is converted or run with `--rego-version v0`
    - **`some` missing**: iterating without `some` can cause unexpected behaviour in Rego v0 compatibility mode
 4. State the most likely root cause with the exact line to fix
 5. Show the corrected rule and how to verify it fires: `conftest test --policy <dir> <input>`
+
+Reference: `references/opa.md` → OPA / Conftest Reference

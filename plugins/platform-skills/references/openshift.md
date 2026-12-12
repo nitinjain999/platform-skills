@@ -228,8 +228,9 @@ oc logs -n openshift-ingress \
 # Verify the service selector matches the pod labels
 oc get endpoints <service-name> -n <namespace>
 
-# Test connectivity from inside the cluster
-oc run curl-test --image=curlimages/curl --restart=Never --rm -it -- \
+# Test connectivity from inside the cluster (throwaway pod, image pinned by digest)
+oc run curl-test --restart=Never --rm -it \
+  --image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c -- \
   curl -v http://<service-name>.<namespace>.svc.cluster.local:<port>
 
 # Check IngressController status

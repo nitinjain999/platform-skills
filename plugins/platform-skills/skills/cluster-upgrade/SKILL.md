@@ -1,6 +1,6 @@
 ---
 name: cluster-upgrade
-description: Plan, run and roll back a Kubernetes minor-version upgrade, EKS first. Finds removed APIs in Git, rendered Helm charts and the live cluster with pluto and EKS upgrade insights, checks add-on compatibility (VPC CNI, CoreDNS, kube-proxy, Karpenter, Flux, KEDA, admission webhooks) against the target version, finds PodDisruptionBudgets that block node drains, plans the node rotation per pool, and picks the right rollback, including EKS one-step version rollback within 7 days or a blue/green cluster. Use when asked to "upgrade the cluster to 1.x", "what breaks if we upgrade", "find deprecated APIs before the upgrade", "why is the node drain stuck", or "roll back the EKS upgrade". One PR diff with a deprecated API → /platform-skills:pr-review. Karpenter's own upgrade → /platform-skills:karpenter.
+description: "Plan, run and roll back a Kubernetes minor-version upgrade, EKS first. Use when asked to upgrade EKS to 1.x, what breaks if we upgrade, find deprecated APIs, why a node drain is stuck on a PodDisruptionBudget, or roll back an EKS upgrade. Not for OpenShift upgrades: use openshift for that."
 argument-hint: "[plan|scan|addons|drain|rotate|rollback|validate] [cluster or target version]"
 title: "Cluster Upgrade Command"
 sidebar_label: "cluster-upgrade"
@@ -8,6 +8,8 @@ custom_edit_url: null
 ---
 
 Upgrade a cluster one minor version without an outage, and know before starting how each step is undone.
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 Read `references/cluster-upgrade.md` before responding. It holds the scan commands for each place removed APIs hide, the add-on checks, the drain-blocker query, node rotation per pool type, the EKS rollback rules (one minor version, 7 days, in-place upgrades only) and blue/green as the fallback.
 

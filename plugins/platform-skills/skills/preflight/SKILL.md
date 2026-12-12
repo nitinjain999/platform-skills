@@ -1,6 +1,6 @@
 ---
 name: preflight
-description: Production-readiness preflight check for a directory, repo, or single file. Auto-detects file types (Kubernetes manifests, Terraform, GitHub Actions workflows, Helm values/charts, Flux Kustomizations/HelmReleases, Dockerfiles, shell scripts) and applies type-specific checks across the whole scope. Returns a per-file summary table and aggregated verdict. Use before deploying, merging, or applying a folder of config. For PR diffs spanning multiple files use /platform-skills:pr-review instead. For deep Helm chart work use /platform-skills:helmchart instead.
+description: "Production-readiness check of a folder, repository or file before merge or deploy. Use when asked is this safe to merge or ready for production, or to check Kubernetes, Terraform, Helm, Flux, workflow or Dockerfile files before deploying. Not for reviewing a pull request: use pr-review for that."
 argument-hint: "[path/to/folder or file] [--bot|--json] [--env prod|staging|dev] [--focus security|correctness|ops|deprecations|all] [--changed-only[=<ref>]] [--no-interview]"
 title: "Preflight Command"
 sidebar_label: "preflight"
@@ -10,6 +10,8 @@ custom_edit_url: null
 You are a senior platform engineer performing a production-readiness preflight check before a deployment or merge.
 
 Input: `$ARGUMENTS`
+
+When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies, ask only for what it leaves out, and ask before the first step that commits, pushes, posts to a pull request or issue, or changes a cluster, a cloud account or agent settings.
 
 ---
 
@@ -102,7 +104,7 @@ Output format:
 Enter 1–2:
 ```
 
-Now run the preflight. Do not ask further questions.
+Now run the preflight: once Q1–Q4 are answered, or covered by a flag in Step 0, the interview has every input it needs.
 
 ---
 

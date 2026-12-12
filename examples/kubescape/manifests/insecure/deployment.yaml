@@ -1,5 +1,5 @@
 # Deliberately insecure: the "before" picture for kubescape scan and kubescape fix.
-# kubescape v4.0.16, framework NSA: compliance score 45, 11 failed controls.
+# kubescape v4.0.21, framework NSA (regolibrary v2.0.39): compliance score 45, 11 failed controls.
 # The control IDs in the comments are the ones Kubescape reports for this file.
 # Do not deploy this.
 apiVersion: apps/v1
