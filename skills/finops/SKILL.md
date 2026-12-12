@@ -13,7 +13,13 @@ When this skill loads from a plain-language request instead of the typed command
 
 Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost workflow and CLI, OpenCost configuration, and rollback. The working files are in `examples/finops`.
 
-The required tag keys for this organisation are `${user_config.required_tag_keys}`. If that reads as a literal placeholder or is empty, it is not configured: use `owner, cost-center, environment` and say so.
+[//]: # (full-plugin-only)
+
+The required tag keys for this organisation are `${user_config.required_tag_keys}`. If that reads as a literal placeholder or is empty, it is not configured.
+
+[//]: # (/full-plugin-only)
+
+If the required tag keys are not known, ask; if nobody knows, use `owner, cost-center, environment` and say so.
 
 ## Where the scripts come from
 

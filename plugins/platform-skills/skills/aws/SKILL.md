@@ -269,22 +269,26 @@ Steps:
    module "account_request" {
      source = "github.com/aws-ia/terraform-aws-control_tower_account_factory"
      control_tower_parameters = {
-       AccountEmail = "platform+prod-payments@company.com"
+       AccountEmail = "YOUR_ACCOUNT_EMAIL"
        AccountName  = "prod-payments"
        ManagedOrganizationalUnit = "Workloads/Prod"
-       SSOUserEmail = "admin@company.com"
+       SSOUserEmail = "YOUR_SSO_USER_EMAIL"
      }
      account_tags = { env = "prod", team = "payments", cost-center = "eng" }
      account_customizations_name = "prod-baseline"
    }
    ```
+   `YOUR_ACCOUNT_EMAIL` is the new account's root email address, which no other AWS account may use (a plus-address on a team mailbox works). `YOUR_SSO_USER_EMAIL` is the IAM Identity Center user who gets access to the account. Ask for both; do not guess them.
 
 5. **Delegated administrators** — always delegate to a dedicated account, never the management account:
    - GuardDuty: `aws organizations register-delegated-administrator --service-principal guardduty.amazonaws.com`
    - SecurityHub: `--service-principal securityhub.amazonaws.com`
    - FMS: designated separately via FMS console or Terraform
 
-6. **Validate SCP effect before attaching:**
+6. **Validate SCP effect before attaching:** simulate the actions the SCP must block with `aws iam simulate-custom-policy` (AWS CLI v2), passing the policy document from step 3 as the policy input, the action in `--action-names` and `--resource-arns "*"`. An action the SCP denies without a condition, such as `cloudtrail:StopLogging`, must come back as `explicitDeny`.
+
+[//]: # (full-plugin-only)
+
    ```bash
    # Simulate an action under the SCP (requires aws-cli v2)
    aws iam simulate-custom-policy \
@@ -292,6 +296,8 @@ Steps:
      --action-names cloudtrail:StopLogging \
      --resource-arns "*"
    ```
+
+[//]: # (/full-plugin-only)
 
 → **Next:** Run `/platform-skills:aws review` to audit the account configuration, or `/platform-skills:compliance checklist` to validate SOC 2 controls across the org.
 

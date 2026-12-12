@@ -4,7 +4,7 @@
 
 Covers all `/platform-security:kubescape` mode logic: posture scans of manifests, Helm charts, Kustomize and live clusters against NSA-CISA, MITRE ATT&CK, CIS and SOC2; CI gates that fail a pull request only on what it introduces; exceptions; controls configuration; auto-fix; Kubescape's CEL admission policy library; one-off image scans.
 
-**Verified against:** Kubescape CLI v4.0.21 (build `42df4e1`), regolibrary v2.0.39. Every command below that works on files was re-run on that version (manifest, Helm chart and stdin scans, output formats, gates, baseline, exceptions, controls configuration, `fix`, `vap` generation), and every number quoted for them is its output. What needs a cluster, a registry or cosign was measured with CLI v4.0.16, regolibrary v2.0.38, cosign v3.1.3 and Kubernetes 1.36 (docker-desktop) and not repeated: the cluster scans, the `vap` binding messages, the image scan and cosign's output. For v4.0.21 the release's asset names, its checksum and the signing certificate's identity and issuer were checked with `sha256sum` and `openssl`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/kubescape`. In-cluster continuous scanning, runtime detection and generated NetworkPolicies: `references/kubescape-operator.md`.
+**Verified against:** Kubescape CLI v4.0.21 (build `42df4e1`), regolibrary v2.0.39. Every command below that works on files was re-run on that version (manifest, Helm chart and stdin scans, output formats, gates, baseline, exceptions, controls configuration, `fix`, `vap` generation), and every number quoted for them is its output. What needs a cluster, a registry or cosign was measured with CLI v4.0.16, regolibrary v2.0.38, cosign v3.1.3 and Kubernetes 1.36 (docker-desktop) and not repeated: the cluster scans, the `vap` binding messages, the image scan and cosign's output. For v4.0.21 the release's asset names, its checksum and the signing certificate's identity and issuer were checked with `sha256sum` and `openssl`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/kubescape`. In-cluster continuous scanning, runtime detection and generated NetworkPolicies: `references/kubescape-operator.md`.
 
 ## Ownership boundary
 
@@ -78,7 +78,7 @@ When the hint and the signals disagree (an `aws://` cluster without `-eks-`), or
 | Target | Command | Notes |
 |---|---|---|
 | Manifest directory | `kubescape scan framework nsa k8s/` | Recurses; YAML and JSON |
-| Helm chart | `kubescape scan framework nsa charts/web-service --kube-version 1.33` | Kubescape does not build chart dependencies: since v4.0.17 it scans only what is vendored under `charts/`. When declared dependencies are missing it only **warns** (`Helm dependencies are missing from charts/; scanning only vendored content`), scans the chart without those subcharts and exits 0. If dependencies are not vendored, show the `helm repo add` (each `https://` repository) / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so. The CI workflow builds them and stops on errors. `--kube-version` sets `.Capabilities.KubeVersion`; without it Kubescape renders for the newest version the chart's `kubeVersion` allows, or v1.20 when the chart declares none |
+| Helm chart | `kubescape scan framework nsa charts/web-service --kube-version 1.33` | Kubescape does not build chart dependencies: since v4.0.17 it scans only what is vendored under `charts/`. When declared dependencies are missing it only **warns** (`Helm dependencies are missing from charts/; scanning only vendored content`), scans the chart without those subcharts and exits 0. If dependencies are not vendored, show the commands that add each `https://` repository from `Chart.yaml` to Helm and then run `helm dependency build`, and run them only after a yes; otherwise scan without subcharts and say so. The CI workflow builds them and stops on errors. `--kube-version` sets `.Capabilities.KubeVersion`; without it Kubescape renders for the newest version the chart's `kubeVersion` allows, or v1.20 when the chart declares none |
 | Kustomize | `kubescape scan framework nsa overlays/production/` | Directory with `kustomization.yaml` |
 | Git URL | `kubescape scan framework nsa https://github.com/acme/payments-platform` | Clones first |
 | Stdin | `helm template … \| kubescape scan framework nsa -` | |
@@ -87,7 +87,7 @@ When the hint and the signals disagree (an `aws://` cluster without `-eks-`), or
 | Many clusters | `--kube-contexts prod-eu,prod-us --fleet-report fleet.json --output nsa.json` | One report per context (`nsa.prod-eu.json`), plus a combined report with `clusters`, `compliance`, `controlMatrix`, `divergence` |
 | Skip paths | `--exclude-path 'test/**'` or a `.kubescapeignore` at the scan root | gitignore syntax |
 
-Measured on this repository's `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/helm/web-service`: NSA score 90, 3 rendered resources.
+Measured on this repository's `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/helm/web-service`: NSA score 90, 3 rendered resources.
 
 ### What a CLI-only cluster scan cannot see
 
@@ -121,7 +121,7 @@ jq -r '
       | "  \(.sev | ascii_upcase | .[0:4])  \(.id)  \(.name)  (\(.failed) resource(s))" )' report.json
 ```
 
-On `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/kubescape/manifests/insecure`:
+On `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/kubescape/manifests/insecure`:
 
 ```text
 Score: 45%  (frameworks: NSA)
@@ -138,7 +138,7 @@ Other formats: `--format sarif` (code scanning), `junit`, `markdown` (job summar
 
 ## Gates
 
-**A scan without a gate flag exits 0**, whatever it finds: the insecure example scores 45% and still succeeds. Measured exit codes on `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/kubescape/manifests/insecure` (worst finding High, score 45):
+**A scan without a gate flag exits 0**, whatever it finds: the insecure example scores 45% and still succeeds. Measured exit codes on `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/kubescape/manifests/insecure` (worst finding High, score 45):
 
 | Flag | Exit | Rule |
 |---|---|---|
@@ -256,7 +256,7 @@ kubescape fix /tmp/report.json --output-dir /tmp/fixed   # fixed copies; origina
 kubescape fix /tmp/report.json --interactive        # approve resource by resource
 ```
 
-On `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/kubescape/manifests/insecure`, `--dry-run` reports `Would auto-fix 5 of 11 flagged control instances` and lists six changes: `runAsUser = 1000`, `runAsGroup = 1000`, `allowPrivilegeEscalation = false`, `privileged = false`, `readOnlyRootFilesystem = true`, `automountServiceAccountToken = false`. It cannot fix:
+On `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/kubescape/manifests/insecure`, `--dry-run` reports `Would auto-fix 5 of 11 flagged control instances` and lists six changes: `runAsUser = 1000`, `runAsGroup = 1000`, `allowPrivilegeEscalation = false`, `privileged = false`, `readOnlyRootFilesystem = true`, `automountServiceAccountToken = false`. It cannot fix:
 
 - C-0012 (credentials in config), C-0030 (no NetworkPolicy), C-0041 (hostNetwork): "no auto-fix available for this control".
 - C-0055 (seccomp/capabilities), C-0270/C-0271 (limits): "skipped: auto-fix requires a user-supplied value (--skip-user-values is set)". `--skip-user-values` defaults to true; leave it, and set those values yourself.
@@ -378,7 +378,7 @@ Air-gapped runners: `kubescape download artifacts --output .kubescape/artifacts`
 ### Helm chart scan shows few or no resources
 - **Evidence:** `Helm dependencies are missing from charts/; scanning only vendored content` warning in the scan log; subchart workloads missing from the report.
 - **Cause:** the chart declares dependencies that are not vendored under `charts/`. Kubescape does not build them (since v4.0.17) and scans the parent chart only. v4.0.16 and older tried the build and warned `Failed to build chart dependencies` when it failed.
-- **Fix:** after the user's yes, build dependencies before scanning and fail on errors: `helm repo add` each `https://` repository from `Chart.yaml` (a fresh Helm config with a `Chart.lock` otherwise fails with `no repository definition`), then `helm dependency build <chart>`; set `--kube-version` when templates branch on it.
+- **Fix:** after the user's yes, build dependencies before scanning and fail on errors: add each `https://` repository from `Chart.yaml` to Helm (a fresh Helm config with a `Chart.lock` otherwise fails with `no repository definition`), then `helm dependency build <chart>`; set `--kube-version` when templates branch on it.
 
 ### CIS cluster scan skips about 40% of controls
 - **Evidence:** `skipped` with `missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo` (or `ControlPlaneInfo`, `CNIInfo`, `KubeProxyInfo`).
@@ -417,4 +417,4 @@ Air-gapped runners: `kubescape download artifacts --output .kubescape/artifacts`
 - `references/kyverno.md` — admission policy when Kyverno runs
 - `references/supply-chain.md` — signing and SBOMs
 - `references/compliance.md` — SOC 2 in Terraform
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/references/github-actions.md` — workflow hardening
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/references/github-actions.md` — workflow hardening

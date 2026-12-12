@@ -5,6 +5,26 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3] - 2026-12-12
+
+The directory refused all six plugins in 2.0.2. DevEx was refused for its icon. GitOps and Cloud Ops were refused for text that sets up package sources or credentials. CI/CD, Kubernetes and Security got "Needs a person's approval" with no file named. The directory edition now leaves out what those findings point to, and its build fails if any of it comes back. The full plugin, and the Copilot, Cursor and Codex installs, keep every step.
+
+### Changed
+
+- **The directory plugins ship no icon.** The directory refused `platform-devex` 2.0.2 only for `.claude-plugin/icon.png`, an image it could not check. The listing keeps the icon it imported when the submission was made. `tests/directory-plugins.sh` now fails on any image in a directory plugin. The full plugin keeps its icon. `claude plugin validate --profile directory` now warns `ICON_MISSING` for each directory plugin, as expected: the directory imports the listing icon once, when a submission is first saved.
+- **The directory edition leaves out package-source and credential setup.** These are the patterns that every refused 2.0.2 plugin had and the accepted DevEx text did not. They now sit in `full-plugin-only` blocks, with a plain-words line in the directory edition that says what to do:
+  - `helm repo add`, installs of a chart from a repository, chart repository addresses and `--set …registry=` (chaos, Karpenter, KEDA, Falco, Flux Operator, Helm chart dependencies, Trivy Operator);
+  - registry sign-in: Flux pull Secrets, `docker login`, `dockerconfigjson`;
+  - Renovate `hostRules` and `registryUrls`;
+  - commands that write cluster credentials: `get-credentials`, `update-kubeconfig`, the GKE auth plugin, `gcloud auth` and `az login`;
+  - `${user_config.…}` in a skill's text (FinOps, Kubescape and the Kubescape operator now ask or detect when the value is not known; in the full plugin, FinOps asks before falling back to its default tag keys);
+  - `file://` arguments.
+- **Email addresses are placeholders.** Sample addresses at real domains, such as Account Factory requests, GCP service accounts and a CI commit identity, are now `YOUR_<NAME>` placeholders in both editions.
+- **The directory edition drafts, the user posts.** "Needs a person's approval" covers a plugin that sends data from the user's account. In the directory edition, the PR triage, PR review and preflight skills draft their replies, reviews and reports for the user to post. The composite-actions skill tells the user to open the pull request. The Trivy and Checkov scans write SARIF locally, and the user's CI uploads it if they want. The full plugin still posts, after a yes.
+  The `triage` description now says it drafts replies and that the full plugin posts them.
+- **The directory README says what the plugin runs, sends and fetches.** The [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist) asks for this before the security scan. The README now says that nothing is posted for you, that a push goes only to your own repository after a yes, and that Trivy, Helm, Flux and Argo CD fetch their own data. It also says the plugin asks for no settings: with no skill reading a plugin option in this edition, the directory manifests no longer declare `userConfig`.
+- **The directory build checks for all of this.** `scripts/build-directory-plugins.sh` fails, naming the file and the text, if a directory plugin still has any of these patterns outside a `full-plugin-only` block. It reads a command continued with a trailing backslash as one line, so a chart or a `--method POST` on the next line is caught too. Webhook alerts and `git push` are not on the list: `platform-gitops` has both and cleared that finding in 2.0.2.
+
 ## [2.0.2] - 2026-12-12
 
 The six directory plugins get proper names and working links in their listings. They no longer tell anyone to add an MCP server the plugin does not declare, and they no longer post or sign in anywhere on Claude's own initiative. The project now has a privacy policy.

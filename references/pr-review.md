@@ -514,14 +514,14 @@ When a PR has open review threads from Copilot, GitHub Actions bots, Dependabot,
 2. **Read the current file state** — not the diff, the actual file after all commits
 3. **Classify the comment:**
    - **Valid** — the issue exists in the current file state → fix it
-   - **Stale** — the issue was fixed in a later commit → reply and resolve
-   - **Invalid** — the comment is technically incorrect → reply with specific reason and resolve
-4. **Ask before posting** — show the user each reply text and the threads to resolve; post and resolve only after they say yes
+   - **Stale** — the issue was fixed in a later commit → draft a reply that names the fix; the thread can then be resolved
+   - **Invalid** — the comment is technically incorrect → draft a reply with the specific reason; the thread can then be resolved
+4. **Show each reply first** — show the user each reply text and the thread it answers, for them to accept or change
 
-### Resolving threads via CLI
+### Listing and resolving threads
 
 ```bash
-# List all unresolved threads
+# List all unresolved threads (read-only)
 gh api graphql -f query='
 {
   repository(owner: "<owner>", name: "<repo>") {
@@ -535,7 +535,15 @@ gh api graphql -f query='
     }
   }
 }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, path}'
+```
 
+The user posts each reply they accept, and resolves its thread, on the pull request page or with the GitHub CLI in their own terminal.
+
+[//]: # (full-plugin-only)
+
+If the user asks for the replies to be posted from here instead, run these only for the replies and threads they approved, and only after they say yes:
+
+```bash
 # Only after the user approves the reply text: reply (PR number in path; in_reply_to makes it a reply)
 gh api repos/<owner>/<repo>/pulls/<PR>/comments \
   -X POST \
@@ -550,6 +558,8 @@ mutation {
   }
 }'
 ```
+
+[//]: # (/full-plugin-only)
 
 ### Reply templates
 

@@ -2,7 +2,7 @@
 
 > Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
 
-Covers all `/platform-security:trivy` mode logic: bootstrap (install check), per-mode execution, severity gating, output formats, `.trivyignore` / `trivy.yaml` config, private-registry auth, and the Trivy Operator via Flux HelmRelease.
+Covers all `/platform-security:trivy` mode logic: bootstrap (install check), per-mode execution, severity gating, output formats, `.trivyignore` / `trivy.yaml` config, private registries, and the Trivy Operator via Flux HelmRelease.
 
 ---
 
@@ -116,25 +116,17 @@ jobs:
           ignore-unfixed: false
           vuln-type: os,library
           severity: HIGH,CRITICAL
-
-      - name: Upload SARIF to GitHub Security tab
-        if: always()
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
-        with:
-          sarif_file: trivy-results.sarif
 ```
 
-### Private registry auth
+The scan step writes `trivy-results.sarif` in the job's workspace. To show the findings in the repository's Security tab, the workflow then uploads that file to code scanning with GitHub's SARIF upload action, under `if: always()` so a failed gate still publishes its findings. That upload is what `security-events: write` is for: without it, drop the permission.
+
+### Private registries
 
 Trivy reads registry logins on its own, so no command here handles a password or token. Never paste a registry password or token into the chat.
 
-```bash
-# Any registry, on your own machine: log in once. docker login prompts for the password
-# (it stays out of shell history) and, with a credential helper, keeps it in the OS keychain.
-# Trivy reads Docker's stored logins; `trivy registry login` writes to the same store.
-docker login registry.example.com --username YOUR_REGISTRY_USER
-trivy image registry.example.com/image:tag
+Any registry, on your own machine: sign in to the registry once in your own terminal with Docker's sign-in command. It prompts for the password, so the password stays out of shell history, and with a Docker credential helper it is kept in the OS keychain. Trivy reads Docker's stored logins (Trivy's own registry sign-in writes to the same store), so the scan needs no extra flag: `trivy image registry.example.com/image:tag`.
 
+```bash
 # ECR: Trivy uses the AWS SDK credential chain and takes the region from the registry host.
 # IRSA or an instance profile in CI needs nothing more; on your own machine use an SSO profile
 aws sso login --profile <profile>
@@ -150,7 +142,7 @@ In GitHub Actions, map the token through `env:` and let Trivy read it. For `ghcr
   run: trivy image ghcr.io/org/image:tag
 ```
 
-For another registry in CI, log in with that registry's login action first; Trivy reads the login it stores. `TRIVY_USERNAME` / `TRIVY_PASSWORD` also work, but Trivy then offers them to every registry the scan touches, so its docs recommend a registry login instead.
+For another registry in CI, log in with that registry's login action first; Trivy reads the login it stores. `TRIVY_USERNAME` / `TRIVY_PASSWORD` also work, but Trivy then offers them to every registry the scan touches, so its docs recommend a stored login instead.
 
 ---
 
@@ -275,13 +267,9 @@ trivy sbom \
       --output trivy-sbom.sarif \
       --exit-code 1 \
       sbom.spdx.json
-
-- name: Upload SBOM scan results
-  if: always()
-  uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
-  with:
-    sarif_file: trivy-sbom.sarif
 ```
+
+The step writes `trivy-sbom.sarif`. The workflow can upload it to code scanning with GitHub's SARIF upload action, under `if: always()`, from a job that has `security-events: write`.
 
 ---
 
@@ -312,16 +300,9 @@ Trivy Operator runs as a Kubernetes controller and continuously scans all worklo
 
 #### Flux HelmRelease
 
+The HelmRelease reads the `trivy-operator` chart from a Flux `HelmRepository` source named `aquasecurity` in `flux-system`. Point that source at the Aqua Security chart repository that the Trivy Operator installation guide names, with `interval: 24h`.
+
 ```yaml
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: aquasecurity
-  namespace: flux-system
-spec:
-  interval: 24h
-  url: https://aquasecurity.github.io/helm-charts/
----
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -617,7 +598,7 @@ Sources: [databases](https://github.com/aquasecurity/trivy/blob/main/docs/guide/
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `FATAL image pull failed` | Registry auth missing | Log in to the registry in your own terminal (`docker login <registry>` or `trivy registry login`); in CI map the token through `env:` (`GITHUB_TOKEN` for `ghcr.io`) |
+| `FATAL image pull failed` | Not signed in to the registry | Sign in to the registry in your own terminal (see Private registries); in CI map the token through `env:` (`GITHUB_TOKEN` for `ghcr.io`) |
 | `FATAL failed to analyze` | Corrupted layer cache | `trivy clean --scan-cache` then re-run (`trivy image` no longer has `--clear-cache`) |
 | `FATAL failed to download vulnerability DB` | Network or proxy blocks `mirror.gcr.io` and `ghcr.io`, or the registry rate limits the runner | Point `--db-repository` at a mirror, or scan with `--skip-db-update` and a database downloaded earlier (see Vulnerability database above). `--offline-scan` does not skip the download |
 | `DENIED: denied` on a `ghcr.io/token` URL that names `aquasecurity/trivy-db` | A stored GHCR login or token on the machine has expired, so even the public database pull is refused | The user runs `docker logout ghcr.io` in their own terminal, then scans again |
@@ -634,4 +615,4 @@ Sources: [databases](https://github.com/aquasecurity/trivy/blob/main/docs/guide/
 - `references/kyverno.md` — Kyverno admission policies, `kyverno apply` for manifest posture
 - `references/checkov.md` — Checkov IaC scanning (Terraform, GHA, Helm)
 - `references/runtime-security.md` — Falco for syscall-level threat detection at runtime
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.2/examples/supply-chain/trivy-image-scan.sh` — production-ready image scan CI script
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/supply-chain/trivy-image-scan.sh` — production-ready image scan CI script

@@ -24,18 +24,9 @@ Both installs take their Helm values from `$PLATFORM_SKILLS_HOME/examples/chaos`
 
 ### Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.2 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.3 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
-```bash
-helm repo add litmuschaos https://litmuschaos.github.io/litmus-helm/
-helm repo update
-
-helm upgrade --install chaos litmuschaos/litmus \
-  --namespace litmus \
-  --create-namespace \
-  --version 3.9.0 \
-  -f "$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml"
-```
+Install Litmus Chaos with the Helm chart from the [Litmus installation guide](https://docs.litmuschaos.io/docs/getting-started/installation): chart `litmus` pinned to version 3.9.0, release `chaos`, namespace `litmus` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml`.
 
 Verify:
 ```bash
@@ -47,19 +38,9 @@ kubectl get pods -n litmus
 
 ## Installing Chaos Mesh v2
 
-```bash
-helm repo add chaos-mesh https://charts.chaos-mesh.org
-helm repo update
+Install Chaos Mesh with the Helm chart from its [installation guide](https://chaos-mesh.org/docs/production-installation-using-helm/): chart `chaos-mesh` pinned to version 2.8.9, release `chaos-mesh`, namespace `chaos-mesh` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml` (`$PLATFORM_SKILLS_HOME/` as set in "Where the example files come from" above).
 
-# ($PLATFORM_SKILLS_HOME/ as set in "Where the example files come from" above)
-helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
-  --namespace chaos-mesh \
-  --create-namespace \
-  --version 2.8.9 \
-  -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
-```
-
-From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
+From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 Verify:
 ```bash

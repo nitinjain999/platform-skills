@@ -91,8 +91,14 @@ A few quick settings (press Enter to accept the recommended value):
 ```
 
 Detected-only prompts (ask silently, only if needed):
-- Private registry: if the image ref contains a private host, never ask for a password or token. Ask the user to log in in their own terminal (`docker login <registry>` or `trivy registry login`); Trivy reads the stored login. In CI, map the token through `env:` (see `references/trivy.md` → Private registry auth).
+- Private registry: if the image ref contains a private host, never ask for a password or token. Ask the user to sign in to the registry in their own terminal; Trivy reads the stored login. In CI, map the token through `env:` (see `references/trivy.md` → Private registries).
 - Large image warning: if `docker inspect` shows > 2 GB, warn before pulling.
+
+[//]: # (full-plugin-only)
+
+The sign-in commands to offer for a private registry: `docker login <registry>` or `trivy registry login`.
+
+[//]: # (/full-plugin-only)
 
 Do not pepper with questions. Only prompt where getting it wrong causes real harm.
 
@@ -234,7 +240,7 @@ Before asking any question, classify from the user's free-text request:
 | `image` mode, image ref not provided | "Which image? (e.g. ghcr.io/org/image:tag or digest)" |
 | `sbom` mode, file path not provided | "Path to the SBOM file? (e.g. sbom.spdx.json)" |
 | `k8s` mode, goal (b) vs (c) not clear | "CI one-shot scan or deploy the Trivy Operator for continuous monitoring?" |
-| Private registry detected | "Are you logged in to this registry? If not, run `docker login <registry>` in your own terminal; don't paste a password or token here." |
+| Private registry detected | "Are you signed in to this registry? If not, sign in from your own terminal; don't paste a password or token here." |
 | `.trivyignore` has entries without expiry | "These suppressions have no expiry date — add one? (y/N)" |
 | A VEX statement is requested | "Why is the product not affected? Your answer becomes the justification in the file." |
 

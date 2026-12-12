@@ -33,6 +33,10 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 - Otherwise, if this skill's own directory holds an `examples/` folder (an Agent Skills install rendered by `scripts/render-skills.sh`), use this skill's directory.
 - Otherwise (a plugin-directory edition, which ships no scripts), ask the user for the path of their local clone of https://github.com/nitinjain999/platform-skills, checked out at the tag for this plugin's version, and use that. If they have no clone, stop and ask them to make one. Never download a script yourself.
 
+Install Litmus Chaos with the Helm chart from the [Litmus installation guide](https://docs.litmuschaos.io/docs/getting-started/installation): chart `litmus` pinned to version 3.9.0, release `chaos`, namespace `litmus` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml`.
+
+[//]: # (full-plugin-only)
+
 ```bash
 helm repo add litmuschaos https://litmuschaos.github.io/litmus-helm/
 helm repo update
@@ -44,6 +48,8 @@ helm upgrade --install chaos litmuschaos/litmus \
   -f "$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml"
 ```
 
+[//]: # (/full-plugin-only)
+
 Verify:
 ```bash
 kubectl get pods -n litmus
@@ -53,6 +59,10 @@ kubectl get pods -n litmus
 ---
 
 ## Installing Chaos Mesh v2
+
+Install Chaos Mesh with the Helm chart from its [installation guide](https://chaos-mesh.org/docs/production-installation-using-helm/): chart `chaos-mesh` pinned to version 2.8.9, release `chaos-mesh`, namespace `chaos-mesh` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml` (`$PLATFORM_SKILLS_HOME/` as set in "Where the scripts come from" above).
+
+[//]: # (full-plugin-only)
 
 ```bash
 helm repo add chaos-mesh https://charts.chaos-mesh.org
@@ -66,7 +76,9 @@ helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
   -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
 ```
 
-From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
+[//]: # (/full-plugin-only)
+
+From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 Verify:
 ```bash

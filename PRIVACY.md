@@ -10,7 +10,7 @@ Nothing. The plugins are instructions that your AI agent reads: skills, referenc
 
 ## What runs on your machine
 
-- **The six directory plugins** hold Markdown only. They ship no scripts and no hooks.
+- **The six directory plugins** hold Markdown only. They ship no scripts and no hooks. They don't post to GitHub or upload scan results on your behalf: the PR triage, PR review and preflight skills draft replies, reviews and reports for you to post, and the Trivy and Checkov scans write their results to a local file.
 - **`platform-skills`** also ships examples and a few scripts. A script runs only as a step of a skill, on your machine, and none of them sends anything to this project. Some reach your own services when a step needs it, after you say yes:
   - the PR triage helper reads review comments and posts your replies to your pull request through `gh`;
   - with `--upload-sarif`, the Trivy image scan and the Checkov plan scan upload their results to your repository's code scanning through `gh`.

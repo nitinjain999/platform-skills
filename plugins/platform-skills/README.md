@@ -83,7 +83,7 @@ Configure service authentication in the selected CLI or tool before using its wo
 - `/platform-skills:supply-chain`: Secure container builds in CI: Cosign keyless signing, Syft SBOMs, CVE gates and SLSA provenance.
 - `/platform-skills:terraform`: Review Terraform code or a plan for validation failures, blast radius, IAM risk and state impact.
 - `/platform-skills:token-optimizer`: Route broad repository discovery to a cheaper worker model through each client's native subagents and a read hook.
-- `/platform-skills:triage`: Triage review comments on a pull request: classify each, fix the valid ones, reply and resolve.
+- `/platform-skills:triage`: Triage PR review comments: classify each, fix the valid ones, draft replies (the full plugin posts them).
 - `/platform-skills:trivy`: Scan container images, filesystems, git repositories and SBOMs for CVEs, secrets and license violations with Trivy.
 - `/platform-skills:zizmor`: Audit GitHub Actions workflows for security findings with zizmor, then fix, triage or gate them in CI.
 

@@ -121,11 +121,13 @@ promote:
       run: |
         sed -i "s|image:.*|image: ghcr.io/org/app:${NEW_TAG}|" \
           deploy/overlays/${{ inputs.environment }}/kustomization.yaml
-        git config user.email "ci@org.com"
+        git config user.email "YOUR_CI_COMMIT_EMAIL"
         git config user.name "CI"
         git commit -am "chore: promote app to ${NEW_TAG} in ${{ inputs.environment }}"
         git push
 ```
+
+`YOUR_CI_COMMIT_EMAIL` is the email address the promotion commit is made under, such as the bot account's GitHub no-reply address.
 
 **Handoffs:**
 - Extracting repeated steps → `/platform-skills:composite-actions`
@@ -196,10 +198,10 @@ steps:
     with:
       project_id: payments-prod
       workload_identity_provider: projects/123456789012/locations/global/workloadIdentityPools/github/providers/payments-api
-      service_account: gha-deployer@payments-prod.iam.gserviceaccount.com
+      service_account: YOUR_DEPLOYER_SA_EMAIL
 ```
 
-`workload_identity_provider` is the full provider name: project number, pool and provider. `service_account` is the account the workflow acts as. Checkout must run before `auth`. Scope the trust on the Google side: the provider's attribute condition is the only gate into the pool, and without one any GitHub repository can present a token. The pool, provider and service account binding commands are in `/platform-skills:gcp identity`.
+`workload_identity_provider` is the full provider name: project number, pool and provider. `service_account` is the account the workflow acts as: `YOUR_DEPLOYER_SA_EMAIL` stands for that Google service account's email address. Checkout must run before `auth`. Scope the trust on the Google side: the provider's attribute condition is the only gate into the pool, and without one any GitHub repository can present a token. The pool, provider and service account binding commands are in `/platform-skills:gcp identity`.
 
 ### SHA pinning checklist
 

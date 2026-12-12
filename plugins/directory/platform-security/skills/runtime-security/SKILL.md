@@ -43,7 +43,7 @@ Then proceed into the relevant mode below.
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.2 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.3 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode: install
 
@@ -55,26 +55,15 @@ Prerequisites:
 - Node OS: Amazon Linux 2/2023 (EKS) or Container-Optimized OS (GKE) — both support eBPF
 
 Steps:
-1. Add the Falco Helm repository:
-   ```bash
-   helm repo add falcosecurity https://falcosecurity.github.io/charts
-   helm repo update
-   ```
-2. Show the current context (`kubectl config current-context`) and ask before installing. Install Falco with eBPF driver (never kernel module on managed K8s):
-   ```bash
-   helm install falco falcosecurity/falco \
-     --namespace falco \
-     --create-namespace \
-     --version 8.0.5 \
-     -f "$PLATFORM_SKILLS_HOME/examples/runtime-security/falco-values.yaml"
-   ```
+1. Show the current context (`kubectl config current-context`) and ask before installing. Install Falco with the eBPF driver (never the kernel module on managed K8s): use the `falco` Helm chart from Falco's installation guide, pinned to chart version 8.0.5, as release `falco` in the `falco` namespace (create it), with the values in `$PLATFORM_SKILLS_HOME/examples/runtime-security/falco-values.yaml`.
    Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
-3. Verify DaemonSet is running on all nodes:
+
+2. Verify DaemonSet is running on all nodes:
    ```bash
    kubectl rollout status daemonset/falco -n falco
    kubectl get pods -n falco -o wide
    ```
-4. Confirm Falco is receiving events:
+3. Confirm Falco is receiving events:
    ```bash
    kubectl logs -n falco -l app.kubernetes.io/name=falco --tail=20
    ```
@@ -133,17 +122,8 @@ Steps:
 Configure Falcosidekick to route Falco alerts to Slack, webhooks, or other outputs.
 
 Steps:
-1. Ask before upgrading the release, then install Falcosidekick alongside Falco:
-   ```bash
-   helm upgrade --install falco falcosecurity/falco \
-     --namespace falco \
-     --create-namespace \
-     --version 8.0.5 \
-     --set falcosidekick.enabled=true \
-     --set falcosidekick.webui.enabled=true \
-     -f "$PLATFORM_SKILLS_HOME/examples/runtime-security/falco-values.yaml" \
-     -f "$PLATFORM_SKILLS_HOME/examples/runtime-security/falcosidekick-values.yaml"
-   ```
+1. Ask before upgrading the release, then install Falcosidekick alongside Falco: upgrade the `falco` release with the same chart and version (8.0.5) as in install mode, set `falcosidekick.enabled=true` and `falcosidekick.webui.enabled=true`, and pass both `$PLATFORM_SKILLS_HOME/examples/runtime-security/falco-values.yaml` and `$PLATFORM_SKILLS_HOME/examples/runtime-security/falcosidekick-values.yaml`.
+
 2. Configure Slack output in Falcosidekick values:
    ```yaml
    falcosidekick:

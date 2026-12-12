@@ -67,8 +67,10 @@ metadata:
     environment: production
     managed-by: platform
   annotations:
-    contact: platform@org.com
+    contact: YOUR_TEAM_CONTACT_EMAIL
 ```
+
+`YOUR_TEAM_CONTACT_EMAIL` is the owning team's contact address: ask for it with the team name, and leave the placeholder in if nobody knows it.
 
 ### Resource quota
 

@@ -52,14 +52,17 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 
 ## Mode: install
 
-Install Litmus Chaos or Chaos Mesh via Helm. Both commands change the cluster: show the command and the current context (`kubectl config current-context`), and run it only after the user says yes.
+Install Litmus Chaos or Chaos Mesh via Helm. Both installs change the cluster: show the command and the current context (`kubectl config current-context`), and run it only after the user says yes.
 
 Steps:
 1. Choose the tool:
    - **Litmus Chaos**: CNCF incubating, ChaosCenter UI, broad experiment library → recommended default
    - **Chaos Mesh**: CNCF incubating, fine-grained NetworkChaos, IOChaos → choose for network partitions or I/O faults
 
-2. Install Litmus Chaos:
+2. Install Litmus Chaos with the Helm chart from the [Litmus installation guide](https://docs.litmuschaos.io/docs/getting-started/installation): chart `litmus` pinned to version 3.9.0, release `chaos`, namespace `litmus` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml`.
+
+[//]: # (full-plugin-only)
+
    ```bash
    helm repo add litmuschaos https://litmuschaos.github.io/litmus-helm/
    helm repo update
@@ -70,7 +73,12 @@ Steps:
      -f "$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml"
    ```
 
-3. Install Chaos Mesh:
+[//]: # (/full-plugin-only)
+
+3. Install Chaos Mesh with the Helm chart from its [installation guide](https://chaos-mesh.org/docs/production-installation-using-helm/): chart `chaos-mesh` pinned to version 2.8.9, release `chaos-mesh`, namespace `chaos-mesh` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml`.
+
+[//]: # (full-plugin-only)
+
    ```bash
    helm repo add chaos-mesh https://charts.chaos-mesh.org
    helm repo update
@@ -80,7 +88,10 @@ Steps:
      --version 2.8.9 \
      -f "$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml"
    ```
-   From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, add `--set images.registry=ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
+
+[//]: # (/full-plugin-only)
+
+   From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
 
 4. Verify:
    ```bash
@@ -285,8 +296,8 @@ Steps:
 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
-| After the Litmus install there is no `chaosengine` resource | Chart `litmus` 3.9.0 renders ChaosCenter only, with no CRD. The CRDs and the operator are in the `litmus-core` chart | `kubectl get crd chaosengines.litmuschaos.io` | Install `litmuschaos/litmus-core` at a pinned version, after a yes |
-| The engine cannot find `pod-delete` | ChaosExperiment is namespaced, and the experiment definitions ship in the `kubernetes-chaos` chart | `kubectl get chaosexperiments -n my-namespace` | Install `litmuschaos/kubernetes-chaos` in the engine's namespace, after a yes |
+| After the Litmus install there is no `chaosengine` resource | Chart `litmus` 3.9.0 renders ChaosCenter only, with no CRD. The CRDs and the operator are in the `litmus-core` chart | `kubectl get crd chaosengines.litmuschaos.io` | Install the `litmus-core` chart, from the same repository as `litmus`, at a pinned version, after a yes |
+| The engine cannot find `pod-delete` | ChaosExperiment is namespaced, and the experiment definitions ship in the `kubernetes-chaos` chart | `kubectl get chaosexperiments -n my-namespace` | Install the `kubernetes-chaos` chart, from the same repository, in the engine's namespace, after a yes |
 | Chaos Mesh injects nothing on K3s or CRI-O | The chart defaults to `chaosDaemon.runtime: docker` and `/var/run/docker.sock`; the example values file sets containerd | `helm get values chaos-mesh -n chaos-mesh` | K3s: `containerd`, `/run/k3s/containerd/containerd.sock`. CRI-O: `crio`, `/var/run/crio/crio.sock` |
 | No fault although the selector matches | With `controllerManager.enableFilterNamespace=true`, namespaces without the annotation are protected | `kubectl get ns my-namespace -o jsonpath='{.metadata.annotations}'` | `kubectl annotate ns my-namespace chaos-mesh.org/inject=enabled`, after a yes |
 | A Schedule fires at the wrong hour | Cron is evaluated in the controller's time zone, and the chart's `timezone` defaults to `UTC` | `helm get values chaos-mesh -n chaos-mesh --all` | Write the cron in UTC, or set `timezone` |

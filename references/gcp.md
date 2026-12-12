@@ -28,7 +28,7 @@ GKE cluster decisions, keyless identity and least-privilege IAM on Google Cloud.
 
 Clusters, node pools, identity pools and IAM bindings belong in Terraform (`/platform-skills:terraform`); workloads, RBAC and network policy belong in Git (`/platform-skills:gitops`, `/platform-skills:kubernetes`). The `gcloud` commands here show what each setting does and serve for diagnosis.
 
-- `YOUR_PROJECT_ID`, `YOUR_PROJECT_NUMBER` and `YOUR_GITHUB_ORG` are placeholders. Everything else is an example value (`payments-prod`, `europe-west4`, namespace `payments`).
+- `YOUR_PROJECT_ID`, `YOUR_PROJECT_NUMBER` and `YOUR_GITHUB_ORG` are placeholders, and so are the service-account email addresses `YOUR_NODE_SA_EMAIL` (the node service account), `YOUR_DEPLOYER_SA_EMAIL` (`gha-deployer`, the one GitHub Actions acts as) and `YOUR_PAYMENTS_API_SA_EMAIL` (the payments workload's); `gcloud iam service-accounts list --project=YOUR_PROJECT_ID` prints each email. Everything else is an example value (`payments-prod`, `europe-west4`, namespace `payments`).
 - Commands are marked **read-only** or **mutating**. A mutating command carries its blast radius and rollback, and is run only after the project's owner confirms it.
 - No command here creates, downloads or prints a credential. Federation replaces service account keys throughout.
 - Install the gcloud CLI from [Google's install page](https://cloud.google.com/sdk/docs/install) and the kubectl authentication plugin from [Install required plugins](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl#install_plugin).
@@ -140,7 +140,7 @@ gcloud container node-pools create general \
   --machine-type=e2-standard-4 \
   --enable-autoscaling --min-nodes=1 --max-nodes=5 \
   --workload-metadata=GKE_METADATA \
-  --service-account=gke-nodes@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+  --service-account=YOUR_NODE_SA_EMAIL \
   --max-surge-upgrade=1 --max-unavailable-upgrade=0
 ```
 
@@ -193,7 +193,11 @@ gcloud container clusters update payments-prod --location=europe-west4 \
 
 ## kubectl credentials
 
-kubectl authenticates to GKE through the `gke-gcloud-auth-plugin` binary, a client-go credential plugin that supplies short-lived tokens from the gcloud CLI's credentials (the active account in `gcloud auth list`, or Application Default Credentials if configured). Nobody copies a key or token by hand.
+kubectl authenticates to GKE through Google's kubectl authentication plugin, a client-go credential plugin that supplies short-lived tokens from the gcloud CLI's credentials (its active account, or Application Default Credentials if configured). Nobody copies a key or token by hand.
+
+Check the active account (`gcloud config get-value account`) and that the plugin is installed and on PATH. Then point kubectl at the cluster the way your team does: on GKE the gcloud CLI writes one kubeconfig entry and switches the current context to it. Confirm with `kubectl config current-context` and `kubectl get namespaces`.
+
+[//]: # (full-plugin-only)
 
 ```bash
 # Read-only checks
@@ -209,11 +213,13 @@ kubectl config current-context
 kubectl get namespaces
 ```
 
+[//]: # (/full-plugin-only)
+
 Without an extra flag the entry uses the canonical endpoint: the external IP if enabled, else the internal IP, else the DNS address. `--dns-endpoint` selects the DNS-based endpoint (IAM-governed access); `--internal-ip` is for clients inside the VPC or a connected network.
 
 The caller needs `container.clusters.get`; the least-privileged role with it is `roles/container.clusterViewer`. What the caller may do inside the cluster is decided by Kubernetes RBAC, or by IAM roles such as `roles/container.developer` when no RBAC rule matches.
 
-**Blast radius:** local only, but the current kubectl context changes, so the next kubectl command goes to this cluster. Say so before running it on a machine that also holds other contexts. **Rollback:** run `get-credentials` for the previous cluster.
+**Blast radius:** local only, but the current kubectl context changes, so the next kubectl command goes to this cluster. Say so before writing the entry on a machine that also holds other contexts. **Rollback:** `kubectl config use-context` with the previous context name; the other entries stay in the kubeconfig.
 
 ## Workload Identity Federation for GKE
 
@@ -294,12 +300,12 @@ Only for Google Cloud APIs where the federated principal has limitations. Both h
 ```bash
 # Mutating
 gcloud iam service-accounts add-iam-policy-binding \
-  payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+  YOUR_PAYMENTS_API_SA_EMAIL \
   --role roles/iam.workloadIdentityUser \
   --member "serviceAccount:YOUR_PROJECT_ID.svc.id.goog[payments/payments-api]"
 
 kubectl annotate serviceaccount payments-api --namespace payments \
-  iam.gke.io/gcp-service-account=payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com
+  iam.gke.io/gcp-service-account=YOUR_PAYMENTS_API_SA_EMAIL
 ```
 
 ## Workload Identity Federation for GitHub Actions
@@ -346,12 +352,12 @@ gcloud storage buckets add-iam-policy-binding gs://payments-release-artifacts \
 gcloud iam service-accounts create gha-deployer \
   --project=YOUR_PROJECT_ID --display-name="GitHub Actions deployer"
 gcloud iam service-accounts add-iam-policy-binding \
-  gha-deployer@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+  YOUR_DEPLOYER_SA_EMAIL \
   --project=YOUR_PROJECT_ID --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/YOUR_PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/YOUR_GITHUB_ORG/payments-api"
 gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
   --role=roles/container.clusterViewer \
-  --member="serviceAccount:gha-deployer@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+  --member="serviceAccount:YOUR_DEPLOYER_SA_EMAIL" \
   --condition=None
 ```
 
@@ -383,7 +389,7 @@ metadata:
   namespace: payments
 subjects:
   - kind: User
-    name: gha-deployer@YOUR_PROJECT_ID.iam.gserviceaccount.com
+    name: YOUR_DEPLOYER_SA_EMAIL
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -418,8 +424,15 @@ jobs:
         with:
           project_id: YOUR_PROJECT_ID
           workload_identity_provider: projects/YOUR_PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/payments-api
-          service_account: gha-deployer@YOUR_PROJECT_ID.iam.gserviceaccount.com
+          service_account: YOUR_DEPLOYER_SA_EMAIL
+```
 
+The job's remaining steps write the cluster's kubeconfig with Google's GKE credentials action (pinned to a full commit SHA like the steps above, with `cluster_name: payments-prod` and `location: europe-west4`) and then apply the manifest with `kubectl --namespace payments apply -f k8s/deployment.yaml`.
+
+[//]: # (full-plugin-only)
+
+```yaml
+      # ...the deploy job's steps, continued after auth
       - uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395  # v3.0.0
         with:
           cluster_name: payments-prod
@@ -429,8 +442,10 @@ jobs:
         run: kubectl --namespace payments apply -f k8s/deployment.yaml
 ```
 
+[//]: # (/full-plugin-only)
+
 - `project_id`, `workload_identity_provider` and `service_account` are identifiers, not secrets. Without `service_account` the action uses direct federation.
-- `get-gke-credentials` needs at least `roles/container.clusterViewer` and exports `KUBECONFIG`. Its `use_dns_based_endpoint` and `use_internal_ip` inputs serve clusters without an external endpoint.
+- The GKE credentials step needs at least `roles/container.clusterViewer` and exports `KUBECONFIG`. Its `use_dns_based_endpoint` and `use_internal_ip` inputs serve clusters without an external endpoint.
 - **Blast radius:** every push to `main` changes the production Deployment once the environment's reviewers approve; the job can touch Deployments in `payments` only. **Rollback:** revert the commit; the workflow applies the previous manifest.
 
 ## Least-privilege IAM
@@ -440,19 +455,19 @@ jobs:
 #    Basic roles include thousands of permissions across all Google Cloud services.
 gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
   --role=roles/editor \
-  --member="serviceAccount:payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+  --member="serviceAccount:YOUR_PAYMENTS_API_SA_EMAIL"
 
 # ✅ Least privilege: one predefined role, on the one bucket the workload reads
 gcloud storage buckets add-iam-policy-binding gs://payments-invoices-prod \
   --role=roles/storage.objectViewer \
-  --member="serviceAccount:payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+  --member="serviceAccount:YOUR_PAYMENTS_API_SA_EMAIL"
 ```
 
 Three questions narrow any binding: which role (the most limited predefined role that covers the task; Google's guidance is not to grant the basic roles `roles/owner`, `roles/editor` and `roles/viewer` in production unless there is no alternative), on which resource (the bucket, repository or service account rather than the project), and to which principal (one workload or one repository, not a whole pool).
 
 | Role | Grants | Grant on |
 |---|---|---|
-| `roles/container.clusterViewer` | Get and list clusters; enough for `get-credentials` | Project |
+| `roles/container.clusterViewer` | Get and list clusters; enough to write a kubeconfig entry for kubectl | Project |
 | `roles/container.viewer` | Read-only access to resources within clusters | Project |
 | `roles/container.developer` | Access to Kubernetes API objects inside clusters | Project |
 | `roles/container.clusterAdmin` | Management of clusters | Project |
@@ -483,7 +498,7 @@ gcloud recommender recommendations list \
 # Mutating: remove the broad binding after the narrow one is in place and verified
 gcloud projects remove-iam-policy-binding YOUR_PROJECT_ID \
   --role=roles/editor \
-  --member="serviceAccount:payments-api@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+  --member="serviceAccount:YOUR_PAYMENTS_API_SA_EMAIL"
 ```
 
 Order: add the narrow binding, wait for propagation (about two minutes, sometimes seven or more), verify the workload, then remove the broad binding.
@@ -549,12 +564,24 @@ kubectl describe networkpolicy --namespace payments
 ### Problem 2: kubectl cannot authenticate after a gcloud CLI or kubectl change
 
 **Symptoms:**
-- `Unable to connect to the server: getting credentials: exec: executable gke-gcloud-auth-plugin not found`
-- `exec: fork/exec /usr/lib/google-cloud-sdk/bin/gke-gcloud-auth-plugin: no such file or directory`
+- kubectl cannot run the GKE auth plugin: `Unable to connect to the server: getting credentials: exec: executable … not found`, or `exec: fork/exec …: no such file or directory` with the plugin's path
 - `no Auth Provider found for name "gcp"`
 - `WARNING: the gcp auth plugin is deprecated in v1.22+, unavailable in v1.25+; use gcloud instead.`
 
-**Evidence to collect:**
+[//]: # (full-plugin-only)
+
+The two plugin messages in full:
+
+```text
+Unable to connect to the server: getting credentials: exec: executable gke-gcloud-auth-plugin not found
+exec: fork/exec /usr/lib/google-cloud-sdk/bin/gke-gcloud-auth-plugin: no such file or directory
+```
+
+[//]: # (/full-plugin-only)
+
+**Evidence to collect:** whether the plugin runs (call it with `--version`), the kubectl client version (`kubectl version --client`), the gcloud CLI's active account (`gcloud config get-value account`) and the current context (`kubectl config current-context`).
+
+[//]: # (full-plugin-only)
 
 ```bash
 gke-gcloud-auth-plugin --version
@@ -563,6 +590,8 @@ gcloud auth list
 kubectl config current-context
 ```
 
+[//]: # (/full-plugin-only)
+
 **Common causes:**
 
 | Evidence | Cause |
@@ -570,18 +599,18 @@ kubectl config current-context
 | The plugin command is not found | The plugin was never installed, or the gcloud CLI was reinstalled through another channel (component manager, apt, yum) and the plugin was not |
 | `no Auth Provider found for name "gcp"` | kubectl is built on client-go 1.26 or later, which no longer has the built-in provider the kubeconfig entry names |
 | The deprecation warning | The client is older than 1.26 and still uses the built-in provider |
-| No active account in `gcloud auth list` | The gcloud CLI is not signed in, so the plugin has no credentials to present |
+| The gcloud CLI shows no active account | The gcloud CLI is not signed in, so the plugin has no credentials to present |
 
 **Fix:**
 1. Install the plugin through the same channel as the gcloud CLI, following [Install required plugins](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl#install_plugin), and bring the gcloud CLI up to date.
-2. Regenerate the kubeconfig entry: `gcloud container clusters get-credentials payments-prod --location=europe-west4 --project=YOUR_PROJECT_ID`.
+2. Regenerate the kubeconfig entry for `payments-prod` with the gcloud CLI, as under "kubectl credentials" above.
 3. For a client older than 1.26, set `USE_GKE_GCLOUD_AUTH_PLUGIN=True` in the shell profile, then repeat step 2.
 
 **Validation:** `kubectl get namespaces` returns the list.
 
-**Prevention:** build CI and workstation images with the gcloud CLI and the plugin from the same source. In GitHub Actions, `google-github-actions/get-gke-credentials` by default writes a kubeconfig that does not depend on the plugin.
+**Prevention:** build CI and workstation images with the gcloud CLI and the plugin from the same source. In GitHub Actions, Google's GKE credentials action by default writes a kubeconfig that does not depend on the plugin.
 
-**Rollback:** the fix changes one kubeconfig entry and the current context; `get-credentials` for another cluster switches back.
+**Rollback:** the fix changes one kubeconfig entry and the current context; `kubectl config use-context` with the previous context name switches back.
 
 ### Problem 3: an Autopilot cluster rejects or rewrites a workload's resource requests
 
@@ -635,7 +664,7 @@ Compare the `resources` block of a running Pod with the manifest in Git.
 | IP access is disabled on the cluster | Only the DNS-based endpoint exists; the entry was generated without `--dns-endpoint` |
 
 **Fix, in order of preference:**
-1. If the cluster has the DNS-based endpoint: `gcloud container clusters get-credentials payments-prod --location=europe-west4 --dns-endpoint`. The caller needs `container.clusters.connect`.
+1. If the cluster has the DNS-based endpoint: regenerate the entry with `--dns-endpoint` (see "kubectl credentials"). The caller needs `container.clusters.connect`.
 2. If the client is inside the VPC: regenerate the entry with `--internal-ip`.
 3. Otherwise add the client's range to the authorized networks:
 

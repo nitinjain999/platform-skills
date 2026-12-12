@@ -108,7 +108,7 @@ kubectl describe ocirepository <name> -n flux-system
 | Source | Symptom | Cause | Fix |
 |---|---|---|---|
 | `GitRepository` | `FetchFailed` | Wrong credentials, expired token, wrong SSH key | Check `secretRef`; verify `identity`/`known_hosts` keys; SSH scp-style URLs (`git@host:repo`) are NOT supported — use `ssh://git@host/repo` |
-| `OCIRepository` | `FetchFailed` | Cloud registry auth misconfigured | Check `spec.provider` for ECR/GCR/ACR; verify workload identity annotation on controller SA |
+| `OCIRepository` | `FetchFailed` | The source can't sign in to the cloud registry | Check `spec.provider` for ECR/GCR/ACR; verify workload identity annotation on controller SA |
 | `OCIRepository` | Cosign verify failure | Signature missing or OIDC issuer/subject mismatch | Check `spec.verify.matchOIDCIdentity`; verify signature was pushed by CI |
 | `HelmChart` | Not ready | Referenced `HelmRepository` not ready | Fix the source first — HelmChart inherits source failures |
 | `HelmRepository` (OCI type) | No status conditions | OCI HelmRepositories show no status | Migrate to `OCIRepository` with `spec.chartRef` |
@@ -485,7 +485,7 @@ Produce a markdown report:
 - Missing `prune: true` on Kustomizations
 - HelmRelease using legacy remediation strategy
 - Missing `reconcile.fluxcd.io/watch` label on `valuesFrom` ConfigMaps
-- Static registry credentials where Workload Identity is available
+- A static registry token in a pull Secret where Workload Identity is available
 
 **Info** (improvement opportunities)
 - Migrate from `flux bootstrap` to Flux Operator

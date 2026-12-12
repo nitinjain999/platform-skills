@@ -163,13 +163,17 @@ Use when managing Flux via `FluxInstance`. As in the CLI path, show each command
 
 ### Step 1 — Upgrade Flux Operator
 
-Pin an exact chart version, 0.43.0 or later; the [operator install guide](https://fluxoperator.dev/docs/guides/install/) lists the current release. If a Flux `HelmRelease` or `ResourceSet` manages the operator, as that guide recommends, bump the version in Git instead.
+Upgrade the `flux-operator` Helm release in `flux-system` to an exact chart version, 0.43.0 or later; the [operator install guide](https://fluxoperator.dev/docs/guides/install/) lists the current release. If a Flux `HelmRelease` or `ResourceSet` manages the operator, as that guide recommends, bump the version in Git instead.
+
+[//]: # (full-plugin-only)
 
 ```bash
 helm upgrade flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
   --namespace flux-system \
   --version 0.65.0
 ```
+
+[//]: # (/full-plugin-only)
 
 ### Step 2 — Migrate Git manifests
 

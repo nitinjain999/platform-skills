@@ -5,7 +5,7 @@
 Covers Karpenter **v1.x** (`karpenter.sh/v1` API) on Amazon EKS. Resources: `NodePool`, `EC2NodeClass`, `NodeClaim`. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0.
 
 > **Version baseline**
-> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
+> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
 
 ---
 
@@ -131,25 +131,9 @@ aws events put-targets --rule KarpenterSpotInterruption \
 
 ### Helm install (OCI chart — the only supported method)
 
+Install Karpenter with the OCI Helm chart from its [getting-started guide](https://karpenter.sh/docs/getting-started/getting-started-with-karpenter/), pinned to an exact version such as 1.12.1, as release `karpenter` in the `karpenter` namespace. Set `settings.clusterName` to the cluster name, `settings.interruptionQueue` to the queue created above, the controller role ARN as the service account annotation `eks.amazonaws.com/role-arn`, and controller CPU and memory requests equal to the limits (1 CPU and 1Gi to start), and wait for the release to become ready. The v0.x Helm repository is no longer updated, so never install from it.
+
 The chart is public: Helm pulls it without credentials.
-
-```bash
-helm upgrade --install karpenter \
-  oci://public.ecr.aws/karpenter/karpenter \
-  --version "1.12.1" \
-  --namespace karpenter \
-  --create-namespace \
-  --set "settings.clusterName=<cluster-name>" \
-  --set "settings.interruptionQueue=karpenter-<cluster-name>" \
-  --set "serviceAccount.annotations.eks\.amazonaws\.com/role-arn=<controller-role-arn>" \
-  --set controller.resources.requests.cpu=1 \
-  --set controller.resources.requests.memory=1Gi \
-  --set controller.resources.limits.cpu=1 \
-  --set controller.resources.limits.memory=1Gi \
-  --wait
-```
-
-> **OCI chart only** — `https://charts.karpenter.sh` was the v0.x Helm repo and is no longer updated. Always use `oci://public.ecr.aws/karpenter/karpenter`.
 
 ### Verify
 
@@ -1272,39 +1256,9 @@ spec:
 
 ### Argo CD ordering
 
-Karpenter CRDs must exist before NodePool/EC2NodeClass are applied. Use `syncWave` annotations to enforce ordering:
+Karpenter CRDs must exist before NodePool/EC2NodeClass are applied. Use `syncWave` annotations to enforce ordering. The Application for the Karpenter Helm chart gets `argocd.argoproj.io/sync-wave: "-1"`, so it installs the CRDs first: its source is the Karpenter OCI chart at a pinned `targetRevision`, with `settings.clusterName` and `settings.interruptionQueue` in its Helm values, and it syncs with `CreateNamespace=true` and `ServerSideApply=true` (required for the Karpenter CRDs). The Application for the NodePool and EC2NodeClass manifests gets wave `"0"`, so it syncs after them:
 
 ```yaml
-# Application: karpenter Helm chart (wave -1 — installs CRDs first)
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: karpenter
-  namespace: argocd
-  annotations:
-    argocd.argoproj.io/sync-wave: "-1"
-spec:
-  source:
-    repoURL: public.ecr.aws/karpenter
-    chart: karpenter
-    targetRevision: "1.12.1"
-    helm:
-      values: |
-        settings:
-          clusterName: my-cluster
-          interruptionQueue: karpenter-my-cluster
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: karpenter
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true   # Required for Karpenter CRD installation
-
----
 # Application: karpenter-config (NodePool + EC2NodeClass, wave 0 — after CRDs)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -1512,12 +1466,7 @@ kubectl get crd nodepools.karpenter.sh \
 
 **Fix:** upgrade the CRD chart first, then the controller, both at the target version. Checked against 1.15.4, where `karpenter-crd` ships five CRDs: `nodepools.karpenter.sh`, `nodeclaims.karpenter.sh`, `nodeoverlays.karpenter.sh`, `ec2nodeclasses.karpenter.k8s.aws` and `capacitybuffers.autoscaling.x-k8s.io`.
 
-```bash
-helm upgrade --install karpenter-crd oci://public.ecr.aws/karpenter/karpenter-crd \
-  --version <target-version> \
-  --namespace karpenter \
-  --create-namespace
-```
+Install or upgrade the `karpenter-crd` chart from the [upgrade guide](https://karpenter.sh/docs/upgrading/upgrade-guide/#crd-upgrades) as its own release, `karpenter-crd`, in the Karpenter namespace (`--create-namespace`), at the target version.
 
 **First adoption:** if the CRDs were installed by the controller chart or with `kubectl`, Helm refuses the install with `invalid ownership metadata`. Label and annotate the CRDs the error names so the `karpenter-crd` release can own them, then rerun the install. These commands change cluster objects, so show them and let the user run them. Use the namespace of the Karpenter release if it is not `karpenter`:
 
@@ -1559,19 +1508,7 @@ kubectl describe validatingwebhookconfiguration \
   validation.webhook.karpenter.sh | grep -A 5 "Timeout"
 ```
 
-**Fix:** increase the webhook timeout and controller resource limits:
-
-```bash
-helm upgrade karpenter oci://public.ecr.aws/karpenter/karpenter \
-  --version "1.12.1" \
-  --namespace karpenter \
-  --reuse-values \
-  --set "webhook.timeoutSeconds=30" \
-  --set "controller.resources.requests.cpu=2" \
-  --set "controller.resources.requests.memory=2Gi" \
-  --set "controller.resources.limits.cpu=4" \
-  --set "controller.resources.limits.memory=4Gi"
-```
+**Fix:** increase the webhook timeout and controller resource limits. Upgrade the `karpenter` release in the `karpenter` namespace at its installed chart version with `--reuse-values`, and set `webhook.timeoutSeconds=30`, `controller.resources.requests.cpu=2`, `controller.resources.requests.memory=2Gi`, `controller.resources.limits.cpu=4` and `controller.resources.limits.memory=4Gi`.
 
 Default webhook timeout is 10 seconds — increase to 30s for clusters with >300 nodes. Controller resource defaults (1 CPU / 1Gi) are tuned for small clusters; increase proportionally with fleet size.
 

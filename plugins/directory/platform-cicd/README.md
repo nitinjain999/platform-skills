@@ -19,11 +19,13 @@ The plugin is skills and the reference guides they read. It ships no hooks, no M
 - **Tools are installed by you.** Where a workflow needs a tool, the skill checks for it and links to that tool's own install instructions.
 - **Some steps name a command of the full plugin.** A command whose prefix is `platform-skills`, not this plugin's name, belongs to a skill only the full plugin carries. Without the full plugin, skip that step. Those skills are:
   `ai-governance`, `aws-profile`, `datadog`, `dynatrace`, `kingfisher`, `mcp`, `platform-skills`, `self-improve`, `setup-agents`, `token-optimizer`.
-- **Pull request comments are posted only when you run the workflow**, with `gh`, as the account you are signed in with.
+- **Nothing is posted for you.** Skills that review or triage a pull request, or check one before merge, draft the review, the replies or the report and show them to you. You post them yourself. Scans write their results to files in your project; your own CI can upload them.
+- **Pushes go to your own repository only.** Where a workflow ends in a commit, a tag or a revert, it shows the `git push` and runs it only after you say yes.
+- **Some tools fetch their own data.** Trivy downloads its vulnerability database when it scans, and Helm, Flux and Argo CD pull the charts and sources your files name. Nothing reaches this project.
 
 ## Configuration
 
-This plugin asks only for the settings its own skills read, and some of the six ask for none. Each is optional and none is secret: the GitOps engine (`flux`, `argocd` or `none`), the primary cloud, or the tag keys every resource must carry. A skill uses one to choose a default for examples and printed commands. Do not put a secret in a setting.
+This plugin asks for no settings. Where a skill needs your GitOps engine, your primary cloud or the tag keys every resource must carry, it detects them from your repository or cluster, or asks you.
 
 ## Commands
 
@@ -33,7 +35,7 @@ Each skill keeps only `name` and `description` in its frontmatter here, so no ar
 - `/platform-cicd:github-actions`: Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions.
 - `/platform-cicd:gitlab-ci`: Preview: write, review, secure and debug GitLab CI/CD pipelines in .gitlab-ci.yml.
 - `/platform-cicd:preflight`: Production-readiness check of a folder, repository or file before merge or deploy.
-- `/platform-cicd:triage`: Triage review comments on a pull request: classify each, fix the valid ones, reply and resolve.
+- `/platform-cicd:triage`: Triage PR review comments: classify each, fix the valid ones, draft replies (the full plugin posts them).
 - `/platform-cicd:zizmor`: Audit GitHub Actions workflows for security findings with zizmor, then fix, triage or gate them in CI.
 
 ## The other plugins

@@ -1,7 +1,7 @@
 {
   "name": "platform-cicd",
   "displayName": "Platform CI/CD",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "CI/CD workflows for platform engineers: GitHub Actions design, security and debugging, composite actions, zizmor workflow auditing, GitLab CI/CD pipelines (preview), PR comment triage and pre-merge preflight checks. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",

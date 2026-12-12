@@ -355,15 +355,11 @@ resource "azurerm_kubernetes_cluster_node_pool" "workload" {
 
 ### Post-provision bootstrap sequence
 
-These commands rewrite the local kubeconfig, push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
+These steps rewrite the local kubeconfig, push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
+
+First point kubectl at the new cluster the way your team does (on AKS the Azure CLI writes the kubeconfig entry from the resource group and cluster name) and confirm with `kubectl config current-context`.
 
 ```bash
-# Get credentials
-az aks get-credentials \
-  --resource-group <rg> \
-  --name <cluster> \
-  --overwrite-existing
-
 # Verify nodes are ready
 kubectl get nodes
 
@@ -527,4 +523,4 @@ For Terraform module generation: `/platform-gitops:terraform`
 For in-cluster secrets (Azure Key Vault via ESO): `/platform-security:secrets`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.2/examples/azure/` — AKS cluster, workload identity, resource group baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/azure/` — AKS cluster, workload identity, resource group baseline

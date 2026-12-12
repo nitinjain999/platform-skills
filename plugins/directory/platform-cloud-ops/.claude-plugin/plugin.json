@@ -1,7 +1,7 @@
 {
   "name": "platform-cloud-ops",
   "displayName": "Platform Cloud and Operations",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), FinOps (Infracost, cost tags, OpenCost), observability, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",
@@ -29,13 +29,5 @@
     "incident-response",
     "postmortem",
     "platform-engineering"
-  ],
-  "userConfig": {
-    "required_tag_keys": {
-      "type": "string",
-      "title": "Required tag keys",
-      "description": "Comma-separated tag and label keys every resource must carry, for example owner,cost-center,environment. Used by finops and review checks.",
-      "default": "owner,cost-center,environment"
-    }
-  }
+  ]
 }
