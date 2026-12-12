@@ -1245,8 +1245,10 @@ Document idempotency behaviour for each action. An action is idempotent when run
 - name: Check if image tag exists
   id: check
   shell: bash
+  env:
+    IMAGE_REF: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
   run: |
-    if docker manifest inspect "${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" > /dev/null 2>&1; then
+    if docker manifest inspect "$IMAGE_REF" > /dev/null 2>&1; then
       echo "exists=true" >> "$GITHUB_OUTPUT"
       echo "::notice::Image already exists — skipping build"
     else
@@ -1576,46 +1578,6 @@ updates:
 ## Passing state to post-steps — $GITHUB_STATE
 
 Composite actions do **not** support `post:` steps natively (that is a JavaScript/Docker action feature). For cleanup that must run after the main steps (e.g. deleting a temp file), use `if: always()` at the end of your step list.
-
-If you wrap a composite action in a JavaScript action that calls it, `$GITHUB_STATE` lets the main run pass state to the `post:` phase:
-
-```bash
-# In main step — save state
-echo "KUBECONFIG_PATH=/tmp/kube-abc123" >> "$GITHUB_STATE"
-
-# In post: step — read state
-echo "Cleaning up ${STATE_KUBECONFIG_PATH}"
-rm -f "${STATE_KUBECONFIG_PATH}"
-```
-
-**For pure composite actions:** use `if: always()` cleanup steps and store the path in `$GITHUB_ENV` so later steps can reference it. The kubeconfig here comes from OIDC credentials set by an earlier `configure-aws-credentials` step, so it holds an exec entry that calls `aws eks get-token` rather than a stored credential, and no secret is decoded on the runner:
-
-```yaml
-steps:
-  - name: Write kubeconfig
-    id: write-kube
-    shell: bash
-    run: |
-      TMPFILE=$(mktemp /tmp/kubeconfig-XXXXXX)
-      aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$CLUSTER_REGION" \
-        --kubeconfig "$TMPFILE"
-      chmod 600 "$TMPFILE"
-      echo "path=$TMPFILE" >> "$GITHUB_OUTPUT"
-      echo "KUBECONFIG=$TMPFILE" >> "$GITHUB_ENV"
-      echo "KUBECONFIG_TMPFILE=$TMPFILE" >> "$GITHUB_ENV"
-    env:
-      CLUSTER_NAME: ${{ inputs.cluster_name }}
-      CLUSTER_REGION: ${{ inputs.aws_region }}
-
-  # ... main steps ...
-
-  - name: Cleanup kubeconfig
-    if: always()      # runs even if earlier steps fail
-    shell: bash
-    run: |
-      rm -f "$KUBECONFIG_TMPFILE"
-      echo "::notice::Temporary kubeconfig deleted"
-```
 
 ---
 

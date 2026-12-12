@@ -427,6 +427,10 @@ Pods using mounted volumes reload automatically within the kubelet sync period (
 
 ### Step 5 — Validate the application is using the new credential
 
+Test it functionally from inside the application's pod: its health endpoint, or the backend's own readiness check. Never print the value.
+
+[//]: # (full-plugin-only)
+
 ```bash
 # Application-specific validation — confirm connectivity to the backend
 # Do NOT print secret values; test the connection functionally instead
@@ -436,6 +440,8 @@ kubectl exec -n app-team deploy/<name> -- \
 kubectl exec -n app-team deploy/<name> -- \
   pg_isready -h YOUR_DB_HOST -p 5432 2>/dev/null || echo "adjust command for your backend"
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 

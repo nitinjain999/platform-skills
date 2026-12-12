@@ -1589,50 +1589,7 @@ resource "aws_dynamodb_table" "terraform_state_lock" {
 }
 ```
 
-**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):**
-```yaml
-# .github/workflows/terraform-plan.yml
-name: terraform-plan
-
-on:
-  pull_request:
-    paths: ["terraform/**"]
-
-permissions:
-  contents: read
-  pull-requests: write   # Post plan as PR comment
-  id-token: write        # OIDC for AWS
-
-jobs:
-  plan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
-
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
-        with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/github-actions-plan
-          aws-region: eu-central-1
-
-      - name: Terraform plan
-        id: plan
-        run: |
-          terraform init
-          terraform plan -out=plan.tfplan -no-color 2>&1 | tee plan.txt
-
-      - name: Post plan as PR comment
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7
-        with:
-          script: |
-            const plan = require('fs').readFileSync('plan.txt', 'utf8')
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `## Terraform Plan\n\`\`\`\n${plan.slice(0, 60000)}\n\`\`\``
-            })
-```
+**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):** the plan job assumes a read-only role through OIDC, runs the plan and posts it on the pull request; apply runs only after merge.
 
 **Checkov rules:**
 ```

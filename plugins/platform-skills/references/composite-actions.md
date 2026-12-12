@@ -1248,8 +1248,10 @@ Document idempotency behaviour for each action. An action is idempotent when run
 - name: Check if image tag exists
   id: check
   shell: bash
+  env:
+    IMAGE_REF: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
   run: |
-    if docker manifest inspect "${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" > /dev/null 2>&1; then
+    if docker manifest inspect "$IMAGE_REF" > /dev/null 2>&1; then
       echo "exists=true" >> "$GITHUB_OUTPUT"
       echo "::notice::Image already exists — skipping build"
     else
@@ -1580,6 +1582,8 @@ updates:
 
 Composite actions do **not** support `post:` steps natively (that is a JavaScript/Docker action feature). For cleanup that must run after the main steps (e.g. deleting a temp file), use `if: always()` at the end of your step list.
 
+[//]: # (full-plugin-only)
+
 If you wrap a composite action in a JavaScript action that calls it, `$GITHUB_STATE` lets the main run pass state to the `post:` phase:
 
 ```bash
@@ -1619,6 +1623,8 @@ steps:
       rm -f "$KUBECONFIG_TMPFILE"
       echo "::notice::Temporary kubeconfig deleted"
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 

@@ -300,13 +300,7 @@ The gitless model pushes manifests as OCI artifacts to a container registry. Flu
 
 ### Push manifests as OCI artifact (CI side)
 
-```bash
-# --source is the Git repository URL; --revision is <branch>@sha1:<commit SHA>
-flux push artifact oci://ghcr.io/my-org/fleet-manifests:latest \
-  --path=./clusters/production \
-  --source="YOUR_GIT_REPO_URL" \
-  --revision="main@sha1:YOUR_COMMIT_SHA"
-```
+CI pushes the rendered manifests to the registry as an OCI artifact and records the Git source URL and the revision (`<branch>@sha1:<commit SHA>`) on it. The flags are in the [Flux CLI reference](https://fluxcd.io/flux/cmd/flux_push_artifact/).
 
 ### OCIRepository source
 
@@ -542,15 +536,7 @@ spec:
 
 `OCIRepository` takes the same `spec.provider`, with the identity on source-controller. For gitless automation, the `ECRArtifactTag`, `ACRArtifactTag` and `GARArtifactTag` input provider types authenticate without a Secret. Identity setup per cloud: [Flux integrations](https://fluxcd.io/flux/integrations/).
 
-**Other private registries (GHCR, Docker Hub):** point `secretRef` at a `kubernetes.io/dockerconfigjson` Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git. To create it by hand on a test cluster (the token ends up in your shell history):
-
-```bash
-kubectl create secret docker-registry registry-credentials \
-  --namespace=flux-system \
-  --docker-server=ghcr.io \
-  --docker-username=YOUR_GHCR_USERNAME \
-  --docker-password=YOUR_GHCR_READ_TOKEN
-```
+**Other private registries (GHCR, Docker Hub):** point `secretRef` at a `kubernetes.io/dockerconfigjson` Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git.
 
 **Registry-specific notes:**
 

@@ -131,11 +131,9 @@ aws events put-targets --rule KarpenterSpotInterruption \
 
 ### Helm install (OCI chart — the only supported method)
 
-```bash
-# The chart is public: pull it without credentials. Logging out first, as the Karpenter
-# docs do, makes Helm pull anonymously even if an old public.ecr.aws login is stored
-helm registry logout public.ecr.aws
+The chart is public: Helm pulls it without credentials.
 
+```bash
 helm upgrade --install karpenter \
   oci://public.ecr.aws/karpenter/karpenter \
   --version "1.12.1" \
@@ -597,26 +595,7 @@ Graviton instances (m7g, c7g, r7g families) are typically 20% cheaper than equiv
   values: [amd64, arm64]
 ```
 
-Verify images are multi-arch before enabling:
-
-```bash
-# DockerHub / public registry
-docker manifest inspect <image>:<tag> | grep -i '"architecture"'
-# Expected output: "architecture": "amd64" and "architecture": "arm64"
-
-# ECR (private registry) — requires AWS credentials
-aws ecr describe-image-scan-findings --repository-name <repo> --image-id imageTag=<tag> \
-  --region eu-north-1 --query 'imageScanFindings' 2>/dev/null || \
-aws ecr batch-get-image \
-  --repository-name <repo> \
-  --image-ids imageTag=<tag> \
-  --query 'images[*].imageManifest' --output text | \
-  python3 -c "import sys,json; m=json.load(sys.stdin); [print(e.get('platform',{}).get('architecture','?')) for e in m.get('manifests',[])]"
-
-# Fastest check — pull the manifest and look for multi-arch index
-crane manifest <image>:<tag> | jq '[.manifests[]?.platform.architecture]'
-# crane: install it from its official installation guide (https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md#installation), then check with `crane version`
-```
+Verify images are multi-arch before enabling: each image's manifest must list both `amd64` and `arm64`.
 
 **The failure mode:** if `arm64` is in the NodePool requirements but an image is `amd64`-only, the pod is scheduled onto a Graviton node and immediately fails with:
 

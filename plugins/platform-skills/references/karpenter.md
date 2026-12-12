@@ -134,11 +134,19 @@ aws events put-targets --rule KarpenterSpotInterruption \
 
 ### Helm install (OCI chart — the only supported method)
 
-```bash
-# The chart is public: pull it without credentials. Logging out first, as the Karpenter
-# docs do, makes Helm pull anonymously even if an old public.ecr.aws login is stored
-helm registry logout public.ecr.aws
+The chart is public: Helm pulls it without credentials.
 
+[//]: # (full-plugin-only)
+
+```bash
+# Logging out first, as the Karpenter docs do, makes Helm pull anonymously
+# even if an old public.ecr.aws login is stored
+helm registry logout public.ecr.aws
+```
+
+[//]: # (/full-plugin-only)
+
+```bash
 helm upgrade --install karpenter \
   oci://public.ecr.aws/karpenter/karpenter \
   --version "1.12.1" \
@@ -600,7 +608,9 @@ Graviton instances (m7g, c7g, r7g families) are typically 20% cheaper than equiv
   values: [amd64, arm64]
 ```
 
-Verify images are multi-arch before enabling:
+Verify images are multi-arch before enabling: each image's manifest must list both `amd64` and `arm64`.
+
+[//]: # (full-plugin-only)
 
 ```bash
 # DockerHub / public registry
@@ -620,6 +630,8 @@ aws ecr batch-get-image \
 crane manifest <image>:<tag> | jq '[.manifests[]?.platform.architecture]'
 # crane: install it from its official installation guide (https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md#installation), then check with `crane version`
 ```
+
+[//]: # (/full-plugin-only)
 
 **The failure mode:** if `arm64` is in the NodePool requirements but an image is `amd64`-only, the pod is scheduled onto a Graviton node and immediately fails with:
 

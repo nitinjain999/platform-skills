@@ -1592,7 +1592,10 @@ resource "aws_dynamodb_table" "terraform_state_lock" {
 }
 ```
 
-**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):**
+**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):** the plan job assumes a read-only role through OIDC, runs the plan and posts it on the pull request; apply runs only after merge.
+
+[//]: # (full-plugin-only)
+
 ```yaml
 # .github/workflows/terraform-plan.yml
 name: terraform-plan
@@ -1636,6 +1639,8 @@ jobs:
               body: `## Terraform Plan\n\`\`\`\n${plan.slice(0, 60000)}\n\`\`\``
             })
 ```
+
+[//]: # (/full-plugin-only)
 
 **Checkov rules:**
 ```

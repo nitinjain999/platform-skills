@@ -151,7 +151,7 @@ Build it from `kubectl get workloadconfigurationscansummaries -A`, `vulnerabilit
 5. If runtime capabilities are on, ask before restarting workloads once, so profiles reach `complete`.
 6. Print the status card, the blast radius (privileged DaemonSet per node, fail-open admission webhook, kubevuln memory) and the rollback (`flux suspend`, `git revert`).
 
-Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (`helm show values kubescape/kubescape-operator --version <new version> | yq '.kubescape.image.tag'`). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
+Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (the new chart's default `kubescape.image.tag`, from that chart version's values). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
 
 ## Mode: vulns
 
@@ -235,7 +235,7 @@ From the chart 1.42.0 README and values; the guide's Troubleshooting covers the 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | After a plain `helm upgrade`, new `SecurityException` fields are rejected or dropped | Helm installs the CRDs in the chart's `crds/` once and never upgrades them | `kubectl get crd securityexceptions.kubescape.io -o yaml` lacks the field | Show `kubectl apply --server-side --force-conflicts -f crds/` from the pulled chart; run it only after a yes. Flux: keep `upgrade.crds: CreateReplace` |
-| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `helm get values kubescape -n kubescape` | Remove it from the list. An empty list in a scan request does not clear it |
+| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `excludeControls` in the HelmRelease values in Git | Remove it from the list. An empty list in a scan request does not clear it |
 | `excludeNamespaces` seems ignored | `includeNamespaces` takes precedence over it | Both are set in the values | Keep one of the two |
 
 ## Cross-references
