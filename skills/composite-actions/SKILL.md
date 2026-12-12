@@ -300,10 +300,10 @@ After the push, show the branch, the PR title and the body. The user opens the p
 
 [//]: # (full-plugin-only)
 
-With the command below, open it from here instead, on the same yes as the push. Save the body above to a file first:
+To open it from here instead, ask first, separately from the push: show the title and body and ask whether to open the pull request now. The yes to the push does not cover it. On a no, stop and leave the branch for the user. On a yes, save the body above to a file and run:
 
 ```bash
-# Open PR (after question 3)
+# Open PR (only after its own yes)
 gh pr create \
   --repo owner/repo \
   --title "feat(actions): add <action-name> composite action" \

@@ -1310,7 +1310,7 @@ spec:
 
 ### Argo CD ordering
 
-Karpenter CRDs must exist before NodePool/EC2NodeClass are applied. Use `syncWave` annotations to enforce ordering. The Application for the Karpenter Helm chart gets `argocd.argoproj.io/sync-wave: "-1"`, so it installs the CRDs first: its source is the Karpenter OCI chart at a pinned `targetRevision`, with `settings.clusterName` and `settings.interruptionQueue` in its Helm values, and it syncs with `CreateNamespace=true` and `ServerSideApply=true` (required for the Karpenter CRDs). The Application for the NodePool and EC2NodeClass manifests gets wave `"0"`, so it syncs after them:
+Karpenter CRDs must exist before NodePool/EC2NodeClass are applied. Sync waves order the two Applications only when both are children of one app-of-apps parent, and only once the Application health check is restored in `argocd-cm`: without it, Argo CD starts wave 0 without waiting for wave -1 to be healthy (see the app-of-apps notes in `references/argocd.md`). With both in place, `argocd.argoproj.io/sync-wave` annotations enforce the order. The Application for the Karpenter Helm chart gets `argocd.argoproj.io/sync-wave: "-1"`, so it installs the CRDs first: its source is the Karpenter OCI chart at a pinned `targetRevision`, with `settings.clusterName` and `settings.interruptionQueue` in its Helm values, and it syncs with `CreateNamespace=true` and `ServerSideApply=true` (required for the Karpenter CRDs). The Application for the NodePool and EC2NodeClass manifests gets wave `"0"`, so it syncs after them:
 
 [//]: # (full-plugin-only)
 
