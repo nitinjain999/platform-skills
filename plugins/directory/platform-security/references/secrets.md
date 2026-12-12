@@ -1,5 +1,7 @@
 # Secrets Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 ## Contents
 
 - Scope
@@ -195,7 +197,7 @@ kubectl describe secretstore -n app-team my-secret-store
 |---|---|---|
 | `SecretSyncError: unauthorized` / `AccessDenied` | Identity or credential missing the required permission | Check the provider's access policy; verify the identity annotation on the ServiceAccount |
 | `SecretSyncError: not found` | Secret path wrong or deleted in provider | Verify `remoteRef.key` matches the exact name or path in the backend |
-| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync: `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) --overwrite -n app-team` |
+| Secret exists but data is stale | `refreshInterval` too long | Reduce interval or force sync (ask before running): `kubectl annotate externalsecret database-credentials force-sync=$(date +%s) --overwrite -n app-team` |
 | `SecretStore` shows `NotReady` | Provider unreachable or authentication misconfigured | Check network connectivity to the provider endpoint; re-validate identity setup |
 | Secret created but pod can't read it | Pod references wrong Secret name or key | Verify `envFrom`/`secretKeyRef` in the pod spec matches `target.name` and `secretKey` in the `ExternalSecret` |
 
@@ -212,6 +214,7 @@ Sealed Secrets works with any GitOps tool (Flux, Argo CD) and any infrastructure
 ### Seal a secret
 
 ```bash
+# Run in your own terminal: the real value must not pass through the conversation.
 # Fetch the cluster public key — run once per cluster or when the key rotates
 kubeseal --fetch-cert \
   --controller-name=sealed-secrets \
@@ -236,6 +239,7 @@ git commit -m "chore: seal database-credentials for app-team"
 ### Rotation
 
 ```bash
+# Run in your own terminal: the real value must not pass through the conversation.
 # Re-seal with the new value and overwrite the existing file
 kubectl create secret generic database-credentials \
   --namespace=app-team \
@@ -273,7 +277,7 @@ kubectl logs -n sealed-secrets deploy/sealed-secrets-controller | tail -50
 
 ### Key backup — critical
 
-The controller's master keys decrypt all sealed secrets for the cluster. They are the Secrets labelled `sealedsecrets.bitnami.com/sealed-secrets-key` in the controller's namespace. Without a backup, sealed secrets cannot be decrypted after cluster recreation. Back them up from the cluster straight to backup storage, so the private keys never land on a workstation. With Velero:
+The controller's master keys decrypt all sealed secrets for the cluster. They are the Secrets labelled `sealedsecrets.bitnami.com/sealed-secrets-key` in the controller's namespace. Without a backup, sealed secrets cannot be decrypted after cluster recreation. Back them up from the cluster straight to backup storage, so the private keys never land on a workstation. With Velero (ask before running):
 
 ```bash
 # A schedule, not a one-off: the controller adds a new sealing key every 30 days,
@@ -287,7 +291,7 @@ velero schedule create sealed-secrets-keys \
 
 Whoever can read this backup can decrypt every SealedSecret in Git: keep the backup bucket encrypted and readable only by the backup and break-glass roles. Velero setup is in `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/references/backup-dr.md`. Without a cluster backup tool, use the manual export in the [Sealed Secrets backup FAQ](https://github.com/bitnami-labs/sealed-secrets#how-can-i-do-a-backup-of-my-sealedsecrets). That file holds the private keys, so it goes straight into a vault or an encrypted store, never into Git or a shared drive.
 
-**Restore** the key Secrets before the controller starts, or restart the controller afterwards so it loads them:
+**Restore** the key Secrets before the controller starts, or restart the controller afterwards so it loads them. Ask before running:
 
 ```bash
 velero backup get     # backups from the schedule are named sealed-secrets-keys-<timestamp>

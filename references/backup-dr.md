@@ -152,7 +152,7 @@ Run it on a schedule (weekly is a good start) and after any change to storage cl
 
 [//]: # (full-plugin-only)
 
-In the full plugin, one script runs the same steps and deletes the drill namespace on every exit:
+In the full plugin, one script runs the same steps and deletes the drill namespace on every exit. It changes the cluster in the current kubectl context: it creates the drill namespace, restores into it (volume snapshots may create new disks), deletes the namespace at the end and leaves the Velero Restore object. Show the command and the output of `kubectl config current-context`, and run it only after the user says yes:
 
 ```bash
 bash "$PLATFORM_SKILLS_HOME/examples/backup-dr/restore-drill.sh" --namespace my-app

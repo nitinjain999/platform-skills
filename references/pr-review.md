@@ -462,7 +462,7 @@ crane digest nginx:1.25.3
 - [ ] Maintenance window scheduled
 - [ ] Stakeholders notified
 
-**For stateful Terraform changes:**
+**For stateful Terraform changes:** the user runs this in their own terminal, from a directory outside the repository: state holds secrets in plain text.
 ```bash
 # Always take a state backup before applying destructive changes
 terraform state pull > terraform.tfstate.backup.$(date +%Y%m%d%H%M%S)
@@ -472,6 +472,8 @@ terraform state list
 ```
 
 ### GitOps rollback patterns
+
+Print these for the user to run in their own terminal, or run one only after the user says yes to that command.
 
 ```bash
 # Flux — force rollback to previous image

@@ -1,5 +1,7 @@
 # GitLab CI/CD Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Preview in 2.0.0: a first draft, checked against the GitLab documentation for 19.7 on 2026-12-12 but not yet exercised against a live GitLab project. Report problems as issues.
 
 Pipeline design, review, hardening and troubleshooting for `.gitlab-ci.yml`. The interactive workflow is `/platform-cicd:gitlab-ci`.

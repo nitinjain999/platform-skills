@@ -1,5 +1,7 @@
 # Runtime Security Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers Falco — eBPF-based syscall monitoring for Kubernetes workloads. Falco is a CNCF project, open-source, and free to run. Complements supply chain security (pre-deployment controls) with in-cluster threat detection (post-deployment controls).
 
 ---
@@ -236,7 +238,7 @@ kubectl logs -n falco -l app.kubernetes.io/name=falco | grep WARNING
 
 ## Falcosidekick: Alert Routing
 
-Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco:
+Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco. This installs a privileged DaemonSet: show the command and run it only after the user says yes, or print it for their terminal.
 
 ```bash
 helm upgrade --install falco falcosecurity/falco \

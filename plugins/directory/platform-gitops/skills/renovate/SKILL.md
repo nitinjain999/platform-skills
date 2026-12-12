@@ -615,7 +615,8 @@ After writing, print:
 ```
 ✅ .pre-commit-config.yaml written (or updated).
 
-To activate the hook:
+Run these in your own terminal if you want the hook; the agent does not run them.
+  # Run in your own terminal.
   pre-commit install            # needs pre-commit: https://pre-commit.com/#install
   pre-commit run renovate-config-validator --all-files
 
@@ -819,7 +820,8 @@ Files written:
   .pre-commit-config.yaml
   .github/workflows/validate-renovate.yml
 
-Activate the pre-commit hook:
+Run these in your own terminal if you want the hook; the agent does not run them.
+  # Run in your own terminal.
   pre-commit install            # needs pre-commit: https://pre-commit.com/#install
 
 Commit everything:

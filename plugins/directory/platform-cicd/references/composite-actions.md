@@ -1,5 +1,7 @@
 # Composite GitHub Actions Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 ## Composite actions vs reusable workflows
 
 This is the most common architectural question teams face. Both reduce duplication — but they operate at different levels.
@@ -1361,9 +1363,10 @@ jobs:
 
 ### Local testing with `act`
 
-Install act from its [official installation guide](https://nektosact.com/installation/index.html), then:
+Install act from its [official installation guide](https://nektosact.com/installation/index.html), then run these in your own terminal: they pull a third-party image and can read a secret from your shell, so the skill never runs act.
 
 ```bash
+# Run in your own terminal; the skill never runs act.
 act --version
 
 # Run with a full Ubuntu image
@@ -1698,6 +1701,7 @@ Ephemeral (single-use) runners are the recommended security posture for composit
 **Enforce ephemeral runners via org policy (GitHub Enterprise):**
 
 ```yaml
+# Org admin, in your own terminal. The skill prints this and does not run it.
 # Runner group: require ephemeral
 gh api \
   --method PATCH \

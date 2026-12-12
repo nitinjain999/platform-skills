@@ -1,5 +1,7 @@
 # Kubescape Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers all `/platform-security:kubescape` mode logic: posture scans of manifests, Helm charts, Kustomize and live clusters against NSA-CISA, MITRE ATT&CK, CIS and SOC2; CI gates that fail a pull request only on what it introduces; exceptions; controls configuration; auto-fix; Kubescape's CEL admission policy library; one-off image scans.
 
 **Verified against:** Kubescape CLI v4.0.21 (build `42df4e1`), regolibrary v2.0.39. Every command below that works on files was re-run on that version (manifest, Helm chart and stdin scans, output formats, gates, baseline, exceptions, controls configuration, `fix`, `vap` generation), and every number quoted for them is its output. What needs a cluster, a registry or cosign was measured with CLI v4.0.16, regolibrary v2.0.38, cosign v3.1.3 and Kubernetes 1.36 (docker-desktop) and not repeated: the cluster scans, the `vap` binding messages, the image scan and cosign's output. For v4.0.21 the release's asset names, its checksum and the signing certificate's identity and issuer were checked with `sha256sum` and `openssl`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/kubescape`. In-cluster continuous scanning, runtime detection and generated NetworkPolicies: `references/kubescape-operator.md`.

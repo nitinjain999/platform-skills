@@ -38,7 +38,7 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 
 [//]: # (full-plugin-only)
 
-In the full plugin, `drill` can give the user one command instead: `bash "$PLATFORM_SKILLS_HOME/examples/backup-dr/restore-drill.sh" --namespace <namespace>`. It runs the same steps and deletes the drill namespace on every exit.
+In the full plugin, `drill` can give the user one command instead: `bash "$PLATFORM_SKILLS_HOME/examples/backup-dr/restore-drill.sh" --namespace <namespace>`. It runs the same steps and deletes the drill namespace on every exit. It changes the cluster in the current kubectl context: it creates the drill namespace, restores into it (volume snapshots may create new disks), deletes the namespace at the end and leaves the Velero Restore object. Show the command and the output of `kubectl config current-context`, and run it only after the user says yes.
 
 [//]: # (/full-plugin-only)
 

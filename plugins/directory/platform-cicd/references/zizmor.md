@@ -1,5 +1,7 @@
 # Zizmor Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers all `/platform-cicd:zizmor` mode logic: bootstrap, input collection, operating modes, personas, the full audit catalogue, `zizmor.yml` configuration, inline suppression, exit-code gating, auto-fix, CI integration, and pre-commit.
 
 Zizmor is a static analysis tool for GitHub Actions. It reads workflow, composite action, Dependabot, and pre-commit definitions and reports security findings — template injection, credential persistence, unpinned `uses:`, over-broad permissions, impostor commits.

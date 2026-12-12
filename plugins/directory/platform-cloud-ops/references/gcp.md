@@ -1,5 +1,7 @@
 # Google Cloud Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Preview in 2.0.0: a first draft, checked against Google Cloud documentation on 2026-12-12 but not yet exercised against a live project. Report problems as issues.
 
 GKE cluster decisions, keyless identity and least-privilege IAM on Google Cloud. The interactive workflow is `/platform-cloud-ops:gcp`.

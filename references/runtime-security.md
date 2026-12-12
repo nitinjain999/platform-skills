@@ -241,7 +241,7 @@ kubectl logs -n falco -l app.kubernetes.io/name=falco | grep WARNING
 
 ## Falcosidekick: Alert Routing
 
-Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco:
+Falcosidekick fans out Falco alerts to 50+ outputs. Enable alongside Falco. This installs a privileged DaemonSet: show the command and run it only after the user says yes, or print it for their terminal.
 
 ```bash
 helm upgrade --install falco falcosecurity/falco \

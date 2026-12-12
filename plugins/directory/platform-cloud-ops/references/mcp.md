@@ -1,5 +1,7 @@
 # MCP (Model Context Protocol) Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 ## AWS Multi-Account Profiles
 
 For managing AWS MCP servers across multiple accounts (SSO, Granted, assumed-role chains, credential_process, team sharing):

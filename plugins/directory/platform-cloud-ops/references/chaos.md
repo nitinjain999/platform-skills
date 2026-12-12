@@ -1,5 +1,7 @@
 # Chaos Engineering Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers Chaos Engineering on Kubernetes using Litmus Chaos v3 and Chaos Mesh v2 (both CNCF incubating projects). Both tools use Kubernetes CRDs for experiment definition and are GitOps-compatible.
 
 ---

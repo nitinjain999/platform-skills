@@ -1,5 +1,7 @@
 # Dockerfile Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Preview in 2.0.0: a first draft, checked against Docker's documentation on 2026-12-12 but not yet exercised against a live build. Report problems as issues.
 
 How to write, review, harden, slim and debug a Dockerfile and its image build, for the developer who owns the Dockerfile. The interactive workflow is `/platform-devex:dockerfile`.

@@ -1,5 +1,7 @@
 # Kubescape Operator Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers all `/platform-security:kubescape-operator` mode logic: installing the Kubescape operator with Flux, choosing capabilities, continuous posture results, relevancy-filtered vulnerabilities, eBPF runtime threat detection, NetworkPolicies generated from observed traffic, in-cluster exceptions, Prometheus metrics, upgrades, rollback and troubleshooting.
 
 **Verified against:** chart `kubescape-operator` 1.42.0 (operator v0.2.209, storage v0.0.382, node-agent v0.3.310, kubevuln v0.3.578, prometheus-exporter v0.2.27, bundled scanner v4.0.20) with the scanner pinned to v4.0.21. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/kubescape-operator`.

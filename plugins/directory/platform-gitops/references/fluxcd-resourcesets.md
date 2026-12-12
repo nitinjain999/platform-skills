@@ -1,5 +1,7 @@
 # FluxCD ResourceSet Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 `ResourceSet` (`fluxcd.controlplane.io/v1`) generates Kubernetes resources from input value matrices using templates. It powers multi-tenant orchestration, fleet management, and self-service platform patterns that would otherwise require N copies of the same manifest.
 
 ---

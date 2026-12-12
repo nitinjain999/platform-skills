@@ -1,5 +1,7 @@
 # Kingfisher Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers all `/platform-cicd:kingfisher` mode logic: bootstrap, scan usage, rule namespaces, direct validation and revocation, baseline management, `kingfisher.yaml` configuration, CI diff-scanning, platform-specific targets, alerting, pre-commit, and exit-code gating.
 
 Kingfisher is a Rust secret scanner from MongoDB. It detects candidate secrets with a SIMD-accelerated regex engine (Vectorscan) and language-aware parsing, then **live-validates** each candidate against the issuing provider's API to tell "a string that looks like a key" apart from "a credential that still authenticates." Optionally it maps the **blast radius** of a validated credential — identity, permissions, reachable resources — and can **revoke** it directly.
@@ -60,10 +62,11 @@ The guide covers Homebrew, mise, PyPI, Linux packages, Cargo, release binaries, 
 ### Docker
 
 ```bash
+# Run in your own terminal or CI.
 # ghcr.io/mongodb/kingfisher:2.13.0, pinned by digest
 docker run --rm -v "$(pwd)":/src \
   ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9 \
-  scan /src --redact
+  scan /src --no-validate --redact
 ```
 
 **Pin the digest.** `:latest` moves under you — a scan that passed yesterday can behave differently today because the rule catalogue or validator set changed — and a version tag can be moved to different content too. The digest above is the one behind the released `2.13.0` tag; [CI integration](#ci-integration) uses the same one and shows how to read the digest of a newer release. It is the same reason zizmor's `unpinned-images` audit flags `:latest` container references.
@@ -546,6 +549,7 @@ repos:
 The full `args` list is required because `pre-commit` replaces the hook's default arguments. The configured hook runs `kingfisher scan . --staged --quiet --no-update-check --redact`: it snapshots the staged index into a temporary commit, diffs against `HEAD` (or an empty tree pre-first-commit), and scans only the staged delta. `--quiet` controls status/progress output; `--redact` masks finding values. Exit codes surface straight to `pre-commit`, so a `205` (live credential staged) fails the commit with no extra plumbing. Trigger it in CI without installing to `.git/hooks`:
 
 ```bash
+# In your own terminal or CI.
 pre-commit run kingfisher --all-files
 ```
 

@@ -239,12 +239,12 @@ Steps:
        message: "Deployment is flagged by a Falco critical alert and cannot be re-admitted. Remove the flag after remediation."
    ```
 4. > **Important:** Kyverno blocks new pod admissions only — it does not terminate existing running pods that violate the policy. After applying the policy, find the flagged pods; print the deletes for the user, or run each one only after a yes:
-> ```bash
-> # Find pods matching the label that triggered the alert
-> kubectl get pods -n <namespace> -l <label-key>=<label-value>
-> # Terminate with grace period to allow in-flight requests to drain
-> kubectl delete pod <name> -n <namespace> --grace-period=30
-> ```
+   > ```bash
+   > # Find pods matching the label that triggered the alert
+   > kubectl get pods -n <namespace> -l <label-key>=<label-value>
+   > # Terminate with grace period to allow in-flight requests to drain
+   > kubectl delete pod <name> -n <namespace> --grace-period=30
+   > ```
 
 5. Remediation workflow: fix the workload → remove the label → re-admit
 

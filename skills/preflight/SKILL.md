@@ -28,7 +28,7 @@ Scan `$ARGUMENTS` for flags before determining scope. Strip them from the string
 | `--bot` | Sets output format to Bot | Q4 |
 | `--json` | Sets output format to JSON (see Step 8) | Q4 |
 | `--changed-only[=<ref>]` | Restricts folder-mode discovery to files changed vs `<ref>` | N/A — modifies Step 3 discovery, not an interview answer |
-| `--no-interview` | Skips all remaining interview questions; unanswered ones take documented defaults. It does not skip the confirmation before a PR comment is posted (Step 8) | Q1, Q2, Q3, Q4 |
+| `--no-interview` | Skips all remaining interview questions; unanswered ones take documented defaults. It does not skip the confirmation before a PR comment is posted (Step 8); a `kubectl` dry run and a Helm dependency build are skipped | Q1, Q2, Q3, Q4 |
 
 **Rule:** any question already answered by a flag is skipped in Step 2. If every question ends up answered — via flags, or because `--no-interview` supplies defaults for the rest — skip the interview entirely and proceed straight to Step 3. Q2 ("what is this change doing?") has no flag; under `--no-interview` it is simply omitted, and blast-radius/intent-matching findings that depend on it are marked `Not verified` with a note that intent capture was skipped, rather than guessed at.
 
@@ -194,7 +194,7 @@ Every finding below carries a `Confidence` value — exactly one of three:
 | Detected type | Tool attempted | Command shape | Runs automatically? |
 |---|---|---|---|
 | Terraform | `terraform` | `terraform fmt -check` and `terraform validate` — only if `.terraform/` is already initialized; never run `init` as a side effect | Yes, if installed and initialized |
-| Kubernetes manifests | `kubectl`, `kubeconform` | `kubectl apply --dry-run=client -f <file>` or `--dry-run=server`, only when the user names the cluster context to check against (a client dry run still calls that API server for discovery), and never under `--no-interview`. Otherwise `kubeconform -strict -summary <file>` if installed, or mark the finding `Static review` | `kubectl`: only when the user names a context. `kubeconform`: yes, if installed |
+| Kubernetes manifests | `kubectl`, `kubeconform` | `kubectl apply --dry-run=client -f <file>` or `--dry-run=server`, only when the user names the cluster context to check against (a client dry run still calls that API server for discovery), and never under `--no-interview`. Otherwise `kubeconform -strict -summary -ignore-missing-schemas <file>` if installed, or mark the finding `Static review` | `kubectl`: only when the user names a context. `kubeconform`: yes, if installed |
 | Kubernetes manifests, Helm chart, Kustomize (posture) | `kubescape` | `kubescape scan framework nsa <path> --format json --output /tmp/preflight-kubescape.json` (charts: if dependencies are not vendored, show the `helm repo add` / `helm dependency build` commands and run them only after a yes; otherwise scan without subcharts and say so). Fold each failed control into the findings as `C-XXXX <name>` with Kubescape's severity and the resource; never pass a gate flag — preflight reports, it does not gate | Yes, if installed; dependency build only after a yes |
 | Flux Kustomization/HelmRelease | `flux` | `flux --version` gate only — live reconciliation checks stay `Static review` and belong to `/platform-skills:gitops` | No — version gate only |
 | Terraform (deeper policy) | `checkov` | Not run automatically — stays a Step 7 handoff to `/platform-skills:checkov` | No |

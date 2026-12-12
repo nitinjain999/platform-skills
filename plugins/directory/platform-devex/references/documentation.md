@@ -1,5 +1,7 @@
 # Code Documentation Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers inline docstrings, JSDoc, OpenAPI/Swagger specs, documentation sites, and developer guides.
 
 ---

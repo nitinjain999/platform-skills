@@ -1,5 +1,7 @@
 # Gateway API Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers all `/platform-kubernetes:gateway-api` mode logic: why and when to leave ingress-nginx, choosing an implementation, the ownership model, translating ingress-nginx annotations, cert-manager integration, Flux layering, a parallel-run cutover, validation, rollback and troubleshooting.
 
 **Verified against:** Gateway API v1.6.1 (standard channel), Envoy Gateway v1.10.1, cert-manager v1.21.3, ingress2gateway v1.2.0, Flux v2.9. Version-sensitive claims are marked inline.

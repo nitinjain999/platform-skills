@@ -1,5 +1,7 @@
 # FluxCD Kustomization Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 The Flux `Kustomization` CRD (`kustomize.toolkit.fluxcd.io/v1`) is managed by kustomize-controller. It is Flux's primary mechanism for deploying manifests to a cluster.
 
 > This is distinct from Kustomize's `kustomization.yaml` config file — they share the name but are different resources.

@@ -535,6 +535,8 @@ kubectl get policyreport -A -o json \
 
 ### Promote to Deny
 
+Run only after the user confirms.
+
 ```bash
 kubectl patch validatingpolicy require-team-labels \
   --type merge \

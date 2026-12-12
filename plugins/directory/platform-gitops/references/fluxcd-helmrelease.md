@@ -1,5 +1,7 @@
 # FluxCD HelmRelease Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 `HelmRelease` (`helm.toolkit.fluxcd.io/v2`) is managed by helm-controller. It installs, upgrades, tests, and garbage-collects Helm releases with drift detection and structured remediation.
 
 ---

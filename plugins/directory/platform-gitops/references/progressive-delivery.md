@@ -1,5 +1,7 @@
 # Progressive Delivery Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers all `/platform-gitops:progressive-delivery` mode logic: canary releases with Flagger on Flux, traffic shifting through Gateway API (Envoy Gateway for north-south, Linkerd for east-west), metric-based promotion and automatic rollback, and how it interacts with GitOps.
 
 **Verified against:** Flagger 1.45.0 (chart `oci://ghcr.io/fluxcd/charts/flagger`, Canary `flagger.app/v1beta1`), Flux 2.9. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/progressive-delivery`.

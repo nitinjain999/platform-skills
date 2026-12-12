@@ -1,5 +1,7 @@
 # Incident Response
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Preview in 2.0.0: a first draft, not yet exercised in a live incident. Report problems as issues.
 
 How to run a production incident from the first alert to a reviewed postmortem: declare, set a severity, name roles, keep a timeline, mitigate before diagnosing, keep stakeholders informed, close on evidence, and learn from it without blame. This guide backs the `/platform-cloud-ops:incident-response` command.

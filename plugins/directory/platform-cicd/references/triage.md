@@ -1,5 +1,7 @@
 # Triage Reference
 
+> Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
+
 Covers the judgment, evidence rules, and data model behind `/platform-cicd:triage`: how to establish identity before touching anything, how to build a defensible fix plan from evidence instead of a search hit, and when a thread is actually eligible to close.
 
 `skills/triage/SKILL.md` holds the workflow: modes, invocation forms, the commands for each phase, the classification table, the hard gates, and the report format. This file is where the reasoning behind each phase lives. The phase letters (A to H) are the same in both files.
