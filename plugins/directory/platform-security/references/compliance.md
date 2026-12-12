@@ -2,7 +2,7 @@
 
 > Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
 
-Guidance for platform engineers implementing compliance controls in Terraform. This version covers SOC 2 Trust Services Criteria (TSC) — the control mapping, Terraform patterns, Checkov enforcement rules, and evidence collection commands needed for an audit.
+A platform engineer's guide to implementing compliance controls in Terraform. This version covers SOC 2 Trust Services Criteria (TSC) — the control mapping, Terraform patterns, Checkov enforcement rules, and evidence collection commands needed for an audit.
 
 ---
 
@@ -141,9 +141,10 @@ CKV_AWS_1    — Ensure IAM policy does not have Action *
 # List all policies with wildcard actions attached to roles
 aws iam list-policies --scope Local --query 'Policies[].Arn' --output text | \
   tr '\t' '\n' | while read arn; do
+    version=$(aws iam get-policy --policy-arn "$arn" --query 'Policy.DefaultVersionId' --output text)
     policy=$(aws iam get-policy-version \
       --policy-arn "$arn" \
-      --version-id $(aws iam get-policy --policy-arn "$arn" --query 'Policy.DefaultVersionId' --output text) \
+      --version-id "$version" \
       --query 'PolicyVersion.Document' --output json)
     echo "$policy" | jq -r --arg arn "$arn" \
       'if (.Statement[].Action == "*") then "\($arn): WILDCARD ACTION" else empty end'
@@ -380,8 +381,9 @@ aws iam list-users --query 'Users[].UserName' --output text | \
   done
 
 # IAM Access Analyzer: active findings (unintended external access)
+analyzer_arn=$(aws accessanalyzer list-analyzers --query 'analyzers[0].arn' --output text)
 aws accessanalyzer list-findings \
-  --analyzer-arn $(aws accessanalyzer list-analyzers --query 'analyzers[0].arn' --output text) \
+  --analyzer-arn "$analyzer_arn" \
   --filter '{"status": {"eq": ["ACTIVE"]}}' \
   --query 'findings[*].{Resource:resource,Type:resourceType,Principal:principal}' \
   --output table
@@ -688,9 +690,9 @@ aws s3api list-buckets --query 'Buckets[].Name' --output text | \
 
 # KMS keys without rotation
 aws kms list-keys --query 'Keys[].KeyId' --output text | \
-  tr '\t' '\n' | while read key; do
-    rotation=$(aws kms get-key-rotation-status --key-id "$key" --query 'KeyRotationEnabled' --output text 2>/dev/null)
-    [ "$rotation" = "False" ] && echo "NO ROTATION: $key"
+  tr '\t' '\n' | while read -r kms_key_id; do
+    rotation=$(aws kms get-key-rotation-status --key-id "$kms_key_id" --query 'KeyRotationEnabled' --output text 2>/dev/null)
+    [ "$rotation" = "False" ] && echo "NO ROTATION: $kms_key_id"
   done
 ```
 
@@ -1185,11 +1187,12 @@ CKV_AWS_193  — Ensure GuardDuty has S3 logs enabled
 **Evidence:**
 ```bash
 # GuardDuty status across all regions
-for region in $(aws ec2 describe-regions --query 'Regions[].RegionName' --output text); do
-  status=$(aws guardduty list-detectors --region "$region" \
-    --query 'DetectorIds' --output text 2>/dev/null)
-  [ -z "$status" ] && echo "GUARDDUTY DISABLED: $region" || echo "OK: $region ($status)"
-done
+aws ec2 describe-regions --query 'Regions[].RegionName' --output text | \
+  tr '\t' '\n' | while read -r region; do
+    status=$(aws guardduty list-detectors --region "$region" \
+      --query 'DetectorIds' --output text 2>/dev/null)
+    [ -z "$status" ] && echo "GUARDDUTY DISABLED: $region" || echo "OK: $region ($status)"
+  done
 
 # CloudWatch alarms in ALARM state (active security events)
 aws cloudwatch describe-alarms \
@@ -1586,50 +1589,7 @@ resource "aws_dynamodb_table" "terraform_state_lock" {
 }
 ```
 
-**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):**
-```yaml
-# .github/workflows/terraform-plan.yml
-name: terraform-plan
-
-on:
-  pull_request:
-    paths: ["terraform/**"]
-
-permissions:
-  contents: read
-  pull-requests: write   # Post plan as PR comment
-  id-token: write        # OIDC for AWS
-
-jobs:
-  plan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
-
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
-        with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/github-actions-plan
-          aws-region: eu-central-1
-
-      - name: Terraform plan
-        id: plan
-        run: |
-          terraform init
-          terraform plan -out=plan.tfplan -no-color 2>&1 | tee plan.txt
-
-      - name: Post plan as PR comment
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7
-        with:
-          script: |
-            const plan = require('fs').readFileSync('plan.txt', 'utf8')
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `## Terraform Plan\n\`\`\`\n${plan.slice(0, 60000)}\n\`\`\``
-            })
-```
+**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):** the plan job assumes a read-only role through OIDC, runs the plan and posts it on the pull request; apply runs only after merge.
 
 **Checkov rules:**
 ```
@@ -1808,19 +1768,19 @@ checkov -d terraform/ --output sarif > checkov-results.sarif
 
 ## Complete Working Examples
 
-All Terraform examples live in [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/). Each subdirectory is a standalone Terraform module with a `terraform {}` block, inline comments mapping to SOC 2 criteria, and validation commands in the header.
+All Terraform examples live in [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/). Each subdirectory is a standalone Terraform module with a `terraform {}` block, inline comments mapping to SOC 2 criteria, and validation commands in the header.
 
 | Directory | Criteria covered | What it provisions |
 |-----------|-----------------|-------------------|
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/iam/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/iam/) | CC6.1, CC6.2 | IRSA role, GitHub Actions OIDC trust, SCPs (MFA, privilege escalation, access key deny) |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/logging/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/logging/) | CC7.2 | CloudTrail (multi-region, KMS, object lock), AWS Config recorder + 15 managed rules, VPC flow logs |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/network/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/network/) | CC6.6 | WAF ACL (rate limit + managed rules), ALB association, WAF logging, security groups |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/encryption-data-services/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/encryption-data-services/) | CC6.7 | KMS per service, DynamoDB, ECR, ElastiCache, OpenSearch, Kinesis, EFS, Redshift |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/vulnerability/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/vulnerability/) | CC6.8 | ECR registry scanning (ENHANCED + CONTINUOUS_SCAN), Inspector v2, SSM patch baseline + maintenance window |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/detection/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/detection/) | CC7.1 | GuardDuty (S3/EKS/malware), 14 CIS CloudWatch metric alarms, Security Hub (AWS Foundational + CIS) |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/incident-response/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/incident-response/) | CC7.3 | KMS-encrypted SNS topic, email + PagerDuty subscriptions, SQS dead-letter queue |
-| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/backup/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/compliance/backup/) | A1.2, A1.3 | Backup vault (KMS + COMPLIANCE vault lock), daily/monthly plan, cross-region copy |
-| [`checkov-config.yaml`](https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/compliance/checkov-config.yaml) | All | Checkov rule IDs grouped by SOC 2 criterion, skip guidance for false positives |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/iam/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/iam/) | CC6.1, CC6.2 | IRSA role, GitHub Actions OIDC trust, SCPs (MFA, privilege escalation, access key deny) |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/logging/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/logging/) | CC7.2 | CloudTrail (multi-region, KMS, object lock), AWS Config recorder + 15 managed rules, VPC flow logs |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/network/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/network/) | CC6.6 | WAF ACL (rate limit + managed rules), ALB association, WAF logging, security groups |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/encryption-data-services/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/encryption-data-services/) | CC6.7 | KMS per service, DynamoDB, ECR, ElastiCache, OpenSearch, Kinesis, EFS, Redshift |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/vulnerability/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/vulnerability/) | CC6.8 | ECR registry scanning (ENHANCED + CONTINUOUS_SCAN), Inspector v2, SSM patch baseline + maintenance window |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/detection/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/detection/) | CC7.1 | GuardDuty (S3/EKS/malware), 14 CIS CloudWatch metric alarms, Security Hub (AWS Foundational + CIS) |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/incident-response/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/incident-response/) | CC7.3 | KMS-encrypted SNS topic, email + PagerDuty subscriptions, SQS dead-letter queue |
+| [`https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/backup/`](https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/compliance/backup/) | A1.2, A1.3 | Backup vault (KMS + COMPLIANCE vault lock), daily/monthly plan, cross-region copy |
+| [`checkov-config.yaml`](https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/compliance/checkov-config.yaml) | All | Checkov rule IDs grouped by SOC 2 criterion, skip guidance for false positives |
 
 **Usage:** Each module can be applied independently. Cross-module dependencies (for example, `security_alert_topic_arn` from `incident-response/` consumed by other modules) are passed as variables.
 

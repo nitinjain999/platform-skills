@@ -151,7 +151,7 @@ Build it from `kubectl get workloadconfigurationscansummaries -A`, `vulnerabilit
 5. If runtime capabilities are on, ask before restarting workloads once, so profiles reach `complete`.
 6. Print the status card, the blast radius (privileged DaemonSet per node, fail-open admission webhook, kubevuln memory) and the rollback (`flux suspend`, `git revert`).
 
-Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (`helm show values … | yq '.kubescape.image.tag'`). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
+Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (the new chart's default `kubescape.image.tag`, from that chart version's values). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
 
 ## Mode: vulns
 
@@ -171,7 +171,7 @@ Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the 
 
 ## Mode: netpol
 
-1. `kubectl -n <ns> get generatednetworkpolicies`; pick the workload (`<kind>-<name>`).
+1. `kubectl get generatednetworkpolicies -n YOUR_NAMESPACE`; pick the workload (`<kind>-<name>`).
 2. Extract `.spec`. Use `policyRef` (`dns`, `server`) to identify each destination, then write in-cluster peers as `podSelector`/`namespaceSelector` and external ones as a reviewed `ipBlock` CIDR — NetworkPolicy has no hostname peers (FQDN rules need a CNI-specific policy such as Cilium `toFQDNs`). The policy selects only this workload, so it isolates only these pods. Add a namespace-wide default-deny later, once every workload in the namespace has a reviewed allow policy and its traffic is validated; earlier, it cuts traffic for pods that have none yet.
 3. Ask how long the workload has run; under one full traffic cycle (daily jobs, weekly reports) → wait.
 4. Commit for the GitOps reconciler; one namespace at a time; rollback = revert. Never `kubectl apply` the generated object to production.
@@ -205,7 +205,7 @@ Classify, then follow the matching troubleshooting entry in the reference:
 | HelmRelease gone / InstallFailed | `kubectl -n kubescape get hr kubescape -o jsonpath='{.status.conditions}'` | node-agent not Ready → Flux uninstall remediation |
 | APIService unavailable | `kubectl get apiservice v1beta1.spdx.softwarecomposition.kubescape.io` | storage starting or out of memory |
 | Profiles stay `partial` | `kubectl get containerprofiles -n <ns>` annotations | pods older than node-agent → restart |
-| No metrics | port-forward the exporter, `curl /metrics` | ServiceMonitor selection, or scans failing |
+| No metrics | `kubectl -n kubescape port-forward svc/prometheus-exporter 18080:8080`, then open `localhost:18080/metrics` | ServiceMonitor selection, or scans failing |
 
 Use the systematic order: evidence first, one hypothesis, smallest test, then the fix with verification and rollback.
 
@@ -235,7 +235,7 @@ From the chart 1.42.0 README and values; the guide's Troubleshooting covers the 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | After a plain `helm upgrade`, new `SecurityException` fields are rejected or dropped | Helm installs the CRDs in the chart's `crds/` once and never upgrades them | `kubectl get crd securityexceptions.kubescape.io -o yaml` lacks the field | Show `kubectl apply --server-side --force-conflicts -f crds/` from the pulled chart; run it only after a yes. Flux: keep `upgrade.crds: CreateReplace` |
-| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `helm get values kubescape -n kubescape` | Remove it from the list. An empty list in a scan request does not clear it |
+| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `excludeControls` in the HelmRelease values in Git | Remove it from the list. An empty list in a scan request does not clear it |
 | `excludeNamespaces` seems ignored | `includeNamespaces` takes precedence over it | Both are set in the values | Keep one of the two |
 
 ## Cross-references

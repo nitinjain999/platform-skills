@@ -20,6 +20,12 @@
 #   2. an annotation is directly followed by a `key: value` line
 #   3. no download URL hard-codes a release version (`releases/download/v1.2.3`);
 #      build it from an annotated variable instead
+#   4. every `name:tag@sha256:<64 hex>` line in the Markdown docs (skills/,
+#      references/, docs/, examples/, README.md, INSTALLATION.md, the Copilot
+#      and Cursor instruction files) is matched by the docker custom manager in
+#      renovate.json, so a pin written in a context its regex does not expect
+#      cannot go stale unseen. docs/plans, docs/specs, docs/superpowers and
+#      CHANGELOG.md record history and are in ignorePaths, so they are skipped.
 #
 # Scope: .github/workflows/*.{yml,yaml,md} (gh-aw sources included, generated
 # *.lock.yml excluded), examples/**/*.{yml,yaml}, assets/*.yml. The fixture paths
@@ -82,9 +88,34 @@ findings="$(printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 awk '
   END { dangling() }
 ')" || { echo "❌ the coverage scan itself failed"; exit 1; }
 
+# Check 4: tag-and-digest image pins in the Markdown docs. The regex is read
+# from renovate.json, so this tests the manager Renovate actually runs.
+md_files="$(printf '%s\n' "$all" | grep -E '^(skills|references|docs|examples)/.+\.md$|^(README|INSTALLATION)\.md$|^\.github/copilot-instructions\.md$|^\.cursorrules$|^\.cursor/rules/[^/]+\.mdc$' | grep -vE '^docs/(plans|specs|superpowers)/|(^|/)CHANGELOG\.md$' | sort -u || true)"
+digest_re="$(jq -r '[.customManagers[]? | select(.datasourceTemplate == "docker") | .matchStrings[0]] | first // empty' renovate.json 2>/dev/null || true)"
+if [ -z "$digest_re" ]; then
+  findings="${findings:+$findings$'\n'}renovate.json: no docker custom manager for the Markdown image digests"
+elif [ -n "$md_files" ]; then
+  # shellcheck disable=SC2016  # the perl program is single-quoted on purpose
+  misses="$(printf '%s\n' "$md_files" | tr '\n' '\0' | RE="$digest_re" xargs -0 perl -ne '
+    BEGIN { $re = qr/$ENV{RE}/ }
+    # Each pin must sit inside a match of the manager regex: one matched pin
+    # on a line must not hide an unmatched one next to it.
+    my @spans;
+    while (/$re/g) { push @spans, [$-[0], $+[0]] }
+    while (/:[A-Za-z0-9_][A-Za-z0-9_.-]*\@sha256:[0-9a-f]{64}/g) {
+      my ($s, $e) = ($-[0], $+[0]);
+      next if grep { $_->[0] <= $s && $e <= $_->[1] } @spans;
+      print "$ARGV:$.: image digest pin is not matched by the Markdown docker manager: $_";
+      last;
+    }
+    close ARGV if eof
+  ')" || { echo "❌ the Markdown digest scan itself failed"; exit 1; }
+  [ -n "$misses" ] && findings="${findings:+$findings$'\n'}$misses"
+fi
+
 if [ -n "$findings" ]; then
   printf '%s\n' "$findings" | sed 's/^/❌ /'
-  echo "Add '# renovate: datasource=<datasource> depName=<name>' on the line above the pin (see renovate.json customManagers)."
+  echo "Add '# renovate: datasource=<datasource> depName=<name>' on the line above the pin; write a Markdown image pin as name:tag@sha256:<digest> after a space, quote, backtick or '=' (see renovate.json customManagers)."
   exit 1
 fi
 

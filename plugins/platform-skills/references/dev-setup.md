@@ -113,15 +113,15 @@ The tool names are the ones the mise registry lists in 2026.12.6: `node`, `go`, 
 | `mise install` | developer runs | Installs every requested version that is not installed yet |
 | `mise use --pin node@24` | developer runs | Installs if needed and writes the resolved exact version into `mise.toml` |
 
-**Shell activation (developer adds one line, once).** mise must be on the PATH before the line runs.
+**Shell activation (developer adds one line, once).** mise must be on the PATH before the line runs. The line loads the output of `mise activate <shell>` into the shell at startup; copy the exact line for the shell from the examples in [`mise activate`](https://mise.jdx.dev/cli/activate.html).
 
-| Shell | Startup file | Line |
+| Shell | Startup file | The line loads the output of |
 |---|---|---|
-| Bash | `~/.bashrc` | `eval "$(mise activate bash)"` |
-| Zsh | `~/.zshrc` | `eval "$(mise activate zsh)"` |
-| Fish | `~/.config/fish/config.fish` | `mise activate fish \| source` |
+| Bash | `~/.bashrc` | `mise activate bash` |
+| Zsh | `~/.zshrc` | `mise activate zsh` |
+| Fish | `~/.config/fish/config.fish` | `mise activate fish` |
 
-Activation updates the PATH as the shell changes directories. Editors, IDEs and other programs that do not start from that shell need shims instead: `eval "$(mise activate bash --shims)"` in a login profile puts `~/.local/share/mise/shims` on the PATH. Shims cover the tools but do not set `[env]` variables in the shell, and `which` prints the shim. Scripts and CI can call `mise exec -- <command>` with no activation at all.
+Activation updates the PATH as the shell changes directories. Editors, IDEs and other programs that do not start from that shell need shims instead: the same line built on `mise activate bash --shims`, in a login profile, puts `~/.local/share/mise/shims` on the PATH. Shims cover the tools but do not set `[env]` variables in the shell, and `which` prints the shim. Scripts and CI can call `mise exec -- <command>` with no activation at all.
 
 **Blast radius** of committing `mise.toml`: every teammate with mise active gets these versions in this directory on their next `mise install`. **Verify:** `mise ls --current`. **Rollback:** delete the file.
 

@@ -505,7 +505,7 @@ When no cron window is active, KEDA scales back to `minReplicaCount`. If other t
   │                             │────── cron inactive: back to minReplicaCount: 1 ────
 ```
 
-See [https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/keda/scaledobject-cron.yaml](https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/keda/scaledobject-cron.yaml) for a full working example with weekday/weekend windows, a Prometheus safety-net trigger, and a PodDisruptionBudget.
+See [https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/keda/scaledobject-cron.yaml](https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/keda/scaledobject-cron.yaml) for a full working example with weekday/weekend windows, a Prometheus safety-net trigger, and a PodDisruptionBudget.
 
 ### Azure Service Bus
 

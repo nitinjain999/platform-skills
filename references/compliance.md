@@ -5,7 +5,7 @@ custom_edit_url: null
 
 # Compliance Reference
 
-Guidance for platform engineers implementing compliance controls in Terraform. This version covers SOC 2 Trust Services Criteria (TSC) — the control mapping, Terraform patterns, Checkov enforcement rules, and evidence collection commands needed for an audit.
+A platform engineer's guide to implementing compliance controls in Terraform. This version covers SOC 2 Trust Services Criteria (TSC) — the control mapping, Terraform patterns, Checkov enforcement rules, and evidence collection commands needed for an audit.
 
 ---
 
@@ -144,9 +144,10 @@ CKV_AWS_1    — Ensure IAM policy does not have Action *
 # List all policies with wildcard actions attached to roles
 aws iam list-policies --scope Local --query 'Policies[].Arn' --output text | \
   tr '\t' '\n' | while read arn; do
+    version=$(aws iam get-policy --policy-arn "$arn" --query 'Policy.DefaultVersionId' --output text)
     policy=$(aws iam get-policy-version \
       --policy-arn "$arn" \
-      --version-id $(aws iam get-policy --policy-arn "$arn" --query 'Policy.DefaultVersionId' --output text) \
+      --version-id "$version" \
       --query 'PolicyVersion.Document' --output json)
     echo "$policy" | jq -r --arg arn "$arn" \
       'if (.Statement[].Action == "*") then "\($arn): WILDCARD ACTION" else empty end'
@@ -383,8 +384,9 @@ aws iam list-users --query 'Users[].UserName' --output text | \
   done
 
 # IAM Access Analyzer: active findings (unintended external access)
+analyzer_arn=$(aws accessanalyzer list-analyzers --query 'analyzers[0].arn' --output text)
 aws accessanalyzer list-findings \
-  --analyzer-arn $(aws accessanalyzer list-analyzers --query 'analyzers[0].arn' --output text) \
+  --analyzer-arn "$analyzer_arn" \
   --filter '{"status": {"eq": ["ACTIVE"]}}' \
   --query 'findings[*].{Resource:resource,Type:resourceType,Principal:principal}' \
   --output table
@@ -691,9 +693,9 @@ aws s3api list-buckets --query 'Buckets[].Name' --output text | \
 
 # KMS keys without rotation
 aws kms list-keys --query 'Keys[].KeyId' --output text | \
-  tr '\t' '\n' | while read key; do
-    rotation=$(aws kms get-key-rotation-status --key-id "$key" --query 'KeyRotationEnabled' --output text 2>/dev/null)
-    [ "$rotation" = "False" ] && echo "NO ROTATION: $key"
+  tr '\t' '\n' | while read -r kms_key_id; do
+    rotation=$(aws kms get-key-rotation-status --key-id "$kms_key_id" --query 'KeyRotationEnabled' --output text 2>/dev/null)
+    [ "$rotation" = "False" ] && echo "NO ROTATION: $kms_key_id"
   done
 ```
 
@@ -1188,11 +1190,12 @@ CKV_AWS_193  — Ensure GuardDuty has S3 logs enabled
 **Evidence:**
 ```bash
 # GuardDuty status across all regions
-for region in $(aws ec2 describe-regions --query 'Regions[].RegionName' --output text); do
-  status=$(aws guardduty list-detectors --region "$region" \
-    --query 'DetectorIds' --output text 2>/dev/null)
-  [ -z "$status" ] && echo "GUARDDUTY DISABLED: $region" || echo "OK: $region ($status)"
-done
+aws ec2 describe-regions --query 'Regions[].RegionName' --output text | \
+  tr '\t' '\n' | while read -r region; do
+    status=$(aws guardduty list-detectors --region "$region" \
+      --query 'DetectorIds' --output text 2>/dev/null)
+    [ -z "$status" ] && echo "GUARDDUTY DISABLED: $region" || echo "OK: $region ($status)"
+  done
 
 # CloudWatch alarms in ALARM state (active security events)
 aws cloudwatch describe-alarms \
@@ -1589,7 +1592,10 @@ resource "aws_dynamodb_table" "terraform_state_lock" {
 }
 ```
 
-**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):**
+**GitHub Actions: plan on PR, apply only on merge (enforces two-person review):** the plan job assumes a read-only role through OIDC, runs the plan and posts it on the pull request; apply runs only after merge.
+
+[//]: # (full-plugin-only)
+
 ```yaml
 # .github/workflows/terraform-plan.yml
 name: terraform-plan
@@ -1633,6 +1639,8 @@ jobs:
               body: `## Terraform Plan\n\`\`\`\n${plan.slice(0, 60000)}\n\`\`\``
             })
 ```
+
+[//]: # (/full-plugin-only)
 
 **Checkov rules:**
 ```

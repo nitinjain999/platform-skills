@@ -194,7 +194,7 @@ deploy-staging:
       aud: https://gitlab.com
 ```
 
-`aud` is required. The job then hands the token variable to the provider's exchange command (for AWS, `aws sts assume-role-with-web-identity` with `--web-identity-token`). Copy the job script from GitLab's page for the provider (AWS, Azure, Google Cloud: see Further reading). It is not repeated here.
+`aud` is required. The job then hands the token variable to the provider's token exchange (for AWS, the STS `AssumeRoleWithWebIdentity` API, which takes it as the web identity token). Copy the job script from GitLab's page for the provider (AWS, Azure, Google Cloud: see Further reading). It is not repeated here.
 
 | Claim | Value |
 |---|---|
@@ -240,7 +240,7 @@ The `namespace_id` and `project_id` condition keys exist only for the `gitlab.co
 | **Protect variable** | Available only to pipelines on protected branches or protected tags | A merge request pipeline gets it only when source and target branches are both protected, in the same project, and the user can push or merge to the target |
 | Visibility **Masked** (default in the UI) | The value is replaced with `[MASKED]` in job logs | Value must be one line, no spaces, 8 characters or longer. A value printed in altered form is not masked |
 | Visibility **Masked and hidden** | Also cannot be revealed in the settings page again | Only when creating the variable (GitLab 17.6; instance variables 19.0) |
-| File type | The job gets a path to a file holding the value | Keeps the value out of `env` output |
+| File type | The job gets a path to a file holding the value | Keeps the value out of a listing of the job's environment |
 
 GitLab states that masking is not a guaranteed way to stop malicious users reading a value. Where to keep secrets and how to rotate them: `/platform-security:secrets`. A value that reached a log or a commit: `/platform-cicd:kingfisher`.
 

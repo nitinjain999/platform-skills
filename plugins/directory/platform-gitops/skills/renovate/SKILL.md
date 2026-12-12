@@ -671,7 +671,7 @@ jobs:
       # is pinned by digest, so the validator that runs is the one reviewed.
       - name: Run renovate-config-validator
         run: |
-          docker run --rm -v "$PWD:/usr/src/app" -w /usr/src/app \
+          docker run --rm -v .:/usr/src/app -w /usr/src/app \
             ghcr.io/renovatebot/renovate:45.30.3@sha256:5dacf9cbea381b9861468c9f23198b7067ceef6d15e74c1667f7120b7ec5751f \
             renovate-config-validator renovate.json
           echo "✅ Config validation passed"

@@ -434,7 +434,7 @@ spec:
         - example-org:payments-developers
 ```
 
-- A source or destination is permitted when at least one allow rule matches and no deny rule (prefixed `!`) rejects it.
+- A source or destination is permitted when at least one allow rule matches and no deny rule (prefixed with an exclamation mark) rejects it.
 - `clusterResourceWhitelist` entries can carry a `name` glob, for example `Namespace` with `name: payments-*`.
 - The `default` project cannot be deleted. The documentation gives a manifest that empties it (`sourceRepos: []`, `destinations: []`, every namespaced kind denied). Blast radius: every Application still in `default` is denied until it is moved, so list them first with `argocd app list -p default` and confirm with the user before applying it.
 - The project shipped in `examples/argocd/projects/platform-project.yaml` is a platform team's project: one repository and the in-cluster API server, with every namespace and every cluster-scoped kind allowed because it installs add-ons. Do not copy it for a workload team; narrow it as above.

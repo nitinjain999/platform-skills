@@ -1,6 +1,6 @@
 {
   "name": "platform-devex",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Developer-experience workflows for platform teams: a start command that reads your repository and proposes the handbook commands to run first, developer environment setup (preview), Dockerfile review and image builds (preview), animated and technical documentation, and product RFCs. Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",

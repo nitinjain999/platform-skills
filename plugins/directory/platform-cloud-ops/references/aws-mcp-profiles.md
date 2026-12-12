@@ -94,7 +94,7 @@ The skill installs no server and starts none. A config entry names a server prog
 
 ## 4. Profile Type Detection
 
-The profile type decides the auth flow in section 5. Ask the user for it. The aws-profile command in the full platform-skills plugin (from the project's marketplace) detects it from an allowlist of non-secret profile settings (`https://github.com/nitinjain999/platform-skills/blob/v2.0.0/skills/aws-profile/SKILL.md` → Credential boundary). Never open the AWS config or credentials files, or retrieve an access key, to determine the type.
+The profile type decides the auth flow in section 5. Ask the user for it. The aws-profile command in the full platform-skills plugin (from the project's marketplace) detects it from an allowlist of non-secret profile settings (`https://github.com/nitinjain999/platform-skills/blob/v2.0.1/skills/aws-profile/SKILL.md` → Credential boundary). Never open the AWS config or credentials files, or retrieve an access key, to determine the type.
 
 | Type | Detection signal | Example |
 |------|-----------------|---------|
@@ -161,7 +161,7 @@ If step 1 fails, fix the source profile before debugging the target.
 ### Static profile (warn and migrate)
 ```
 ⚠ Static access keys are long-lived and do not expire cleanly.
-  Rotate to SSO: configure IAM Identity Center and update ~/.aws/config.
+  Rotate to SSO: configure IAM Identity Center and update the profile in your AWS config file.
   A configured session duration does not expire a long-lived access key.
 ```
 
@@ -199,7 +199,7 @@ The identity check is documented in [GetCallerIdentity](https://docs.aws.amazon.
 
 `credential_process` is the structural fix for stale credentials. Instead of the SDK reading credentials from a static file, it delegates to an external binary — invoked when credentials are needed or have expired, then cached in-memory until the next refresh boundary.
 
-**Configure in `~/.aws/config`:**
+**Configure in your AWS config file** (the shared `config` file, not `credentials`; the [AWS SDKs and Tools guide](https://docs.aws.amazon.com/sdkref/latest/guide/file-location.html) gives its location). The user edits it; the agent does not open it:
 
 **Option A — SSO via Granted (recommended if you use Granted):**
 ```ini
@@ -257,7 +257,7 @@ These are separate patterns — not interchangeable.
 
 ## 10. Team Sharing Pattern
 
-Never commit `mcp.json` with real profile names to git — profile names leak account structure. Use a template: commit `.vscode/mcp.json.template` with `${AWS_PROFILE}` and `${AWS_REGION}` placeholders in each server's `env` block, and keep the filled `.vscode/mcp.json` out of git.
+Never commit `mcp.json` with real profile names to git — profile names leak account structure. Use a template: commit `.vscode/mcp.json.template` with `YOUR_AWS_PROFILE` and `YOUR_AWS_REGION` placeholders in each server's `env` block, and keep the filled `.vscode/mcp.json` out of git.
 
 **`.gitignore`** entries:
 ```
@@ -354,4 +354,4 @@ Curated minimal server sets — use these as the starting point, not the full ca
 | `deploy` | aws-api + serverless | ~3,750 | Serverless CI/CD debugging |
 | `cost` | billing-cost-management | ~1,000 | Cost investigation |
 
-See `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/mcp/aws-multiprofile/starter-kits/` for ready-to-use JSON files.
+See `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/mcp/aws-multiprofile/starter-kits/` for ready-to-use JSON files.

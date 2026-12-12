@@ -248,6 +248,6 @@ The step needs the Flux CLI on the runner; see the [install docs](https://fluxcd
 | Symptom | Cause | Fix |
 |---|---|---|
 | `no matches for kind "HelmRelease" in version "helm.toolkit.fluxcd.io/v2beta2"` | YAML not migrated | Run `flux migrate -f .` |
-| Resources stuck after `flux migrate` | Stale API discovery cache in `~/.kube/cache` | Ask the user to run `rm -rf ~/.kube/cache/discovery` in their own terminal; kubectl rebuilds it on the next call |
+| Resources stuck after `flux migrate` | Stale API discovery cache in kubectl's local cache directory | Run `kubectl api-resources`: without `--cached` it ignores the discovery cache and rewrites it from the API server |
 | `flux check` shows outdated components | Components not upgraded | Regenerate `gotk-components.yaml` (CLI Step 3) or update FluxInstance version |
 | `flux migrate` shows no changes but errors persist | In-cluster resources not migrated | Run `flux migrate` (without `-f .`) to update etcd, after the user says yes: it changes the cluster |

@@ -9,7 +9,7 @@ When this skill loads from a plain-language request instead of the typed command
 
 If a step in this skill proves wrong or out of date (a removed flag, a renamed field, a broken link, a case it does not cover), say so, carry on with the corrected step, and offer once to report it. Draft an issue for `nitinjain999/platform-skills` titled `[<this skill>] <what is wrong>` with the step as written, what happened, what worked instead and the plugin version if known, and leave out every name, path, account ID, hostname and secret from the user's project. Show the draft and say that the issue is public and is posted from the user's own GitHub account. Create it with `gh issue create --repo nitinjain999/platform-skills` only after the user says yes; otherwise give them the draft and https://github.com/nitinjain999/platform-skills/issues/new/choose to file it themselves.
 
-Read `references/kubescape-operator.md` before responding. It holds the preflight, the capability matrix and install profiles, the scanner image override, result commands, runtime and NetworkPolicy details, exceptions, metrics and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/kubescape-operator`.
+Read `references/kubescape-operator.md` before responding. It holds the preflight, the capability matrix and install profiles, the scanner image override, result commands, runtime and NetworkPolicy details, exceptions, metrics and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/kubescape-operator`.
 
 The GitOps engine for this organisation is `${user_config.gitops_engine}`. If that reads as a literal placeholder or is empty, it is not configured: detect Flux (`kubectl get crd helmreleases.helm.toolkit.fluxcd.io`) or Argo CD (`kubectl get crd applications.argoproj.io`), or ask.
 
@@ -46,7 +46,7 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, or
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.1 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 Four modes need it, each for files under `$PLATFORM_SKILLS_HOME/examples/kubescape-operator`: `install` copies `flux/`, `runtime` the opt-in `ci-runners/`, `exceptions` the template `security-exception.yaml`, and `metrics` the alert rules in `prometheusrule.yaml`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
 
@@ -143,7 +143,7 @@ Build it from `kubectl get workloadconfigurationscansummaries -A`, `vulnerabilit
 5. If runtime capabilities are on, ask before restarting workloads once, so profiles reach `complete`.
 6. Print the status card, the blast radius (privileged DaemonSet per node, fail-open admission webhook, kubevuln memory) and the rollback (`flux suspend`, `git revert`).
 
-Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (`helm show values … | yq '.kubescape.image.tag'`). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
+Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the scanner's release notes; keep the override at or above the new bundled tag (the new chart's default `kubescape.image.tag`, from that chart version's values). Moving to chart 1.42.0, tell the user what changes: ingress NetworkPolicies and API authentication turn on by default, on-demand scans need CLI v4.0.19 or later, and the default rule binding no longer covers R1000 and R1015 (reference, Runtime detection). Rollback reverts the chart and the tag together.
 
 ## Mode: vulns
 
@@ -163,7 +163,7 @@ Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the 
 
 ## Mode: netpol
 
-1. `kubectl -n <ns> get generatednetworkpolicies`; pick the workload (`<kind>-<name>`).
+1. `kubectl get generatednetworkpolicies -n YOUR_NAMESPACE`; pick the workload (`<kind>-<name>`).
 2. Extract `.spec`. Use `policyRef` (`dns`, `server`) to identify each destination, then write in-cluster peers as `podSelector`/`namespaceSelector` and external ones as a reviewed `ipBlock` CIDR — NetworkPolicy has no hostname peers (FQDN rules need a CNI-specific policy such as Cilium `toFQDNs`). The policy selects only this workload, so it isolates only these pods. Add a namespace-wide default-deny later, once every workload in the namespace has a reviewed allow policy and its traffic is validated; earlier, it cuts traffic for pods that have none yet.
 3. Ask how long the workload has run; under one full traffic cycle (daily jobs, weekly reports) → wait.
 4. Commit for the GitOps reconciler; one namespace at a time; rollback = revert. Never `kubectl apply` the generated object to production.
@@ -197,7 +197,7 @@ Classify, then follow the matching troubleshooting entry in the reference:
 | HelmRelease gone / InstallFailed | `kubectl -n kubescape get hr kubescape -o jsonpath='{.status.conditions}'` | node-agent not Ready → Flux uninstall remediation |
 | APIService unavailable | `kubectl get apiservice v1beta1.spdx.softwarecomposition.kubescape.io` | storage starting or out of memory |
 | Profiles stay `partial` | `kubectl get containerprofiles -n <ns>` annotations | pods older than node-agent → restart |
-| No metrics | port-forward the exporter, `curl /metrics` | ServiceMonitor selection, or scans failing |
+| No metrics | `kubectl -n kubescape port-forward svc/prometheus-exporter 18080:8080`, then open `localhost:18080/metrics` | ServiceMonitor selection, or scans failing |
 
 Use the systematic order: evidence first, one hypothesis, smallest test, then the fix with verification and rollback.
 
@@ -227,7 +227,7 @@ From the chart 1.42.0 README and values; the guide's Troubleshooting covers the 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | After a plain `helm upgrade`, new `SecurityException` fields are rejected or dropped | Helm installs the CRDs in the chart's `crds/` once and never upgrades them | `kubectl get crd securityexceptions.kubescape.io -o yaml` lacks the field | Show `kubectl apply --server-side --force-conflicts -f crds/` from the pulled chart; run it only after a yes. Flux: keep `upgrade.crds: CreateReplace` |
-| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `helm get values kubescape -n kubescape` | Remove it from the list. An empty list in a scan request does not clear it |
+| A control is missing from every operator scan | `excludeControls` in the values drops it before scoring. It narrows the scope; it does not pass the check | `excludeControls` in the HelmRelease values in Git | Remove it from the list. An empty list in a scan request does not clear it |
 | `excludeNamespaces` seems ignored | `includeNamespaces` takes precedence over it | Both are set in the values | Keep one of the two |
 
 ## Cross-references

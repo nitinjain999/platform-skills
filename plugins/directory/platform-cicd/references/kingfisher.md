@@ -63,8 +63,9 @@ The guide covers Homebrew, mise, PyPI, Linux packages, Cargo, release binaries, 
 
 ```bash
 # Run in your own terminal or CI.
-# ghcr.io/mongodb/kingfisher:2.13.0, pinned by digest
-docker run --rm -v "$(pwd)":/src \
+# ghcr.io/mongodb/kingfisher:2.13.0, pinned by digest.
+# YOUR_REPO_DIR is the absolute path of the repository to scan.
+docker run --rm -v YOUR_REPO_DIR:/src \
   ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9 \
   scan /src --no-validate --redact
 ```
@@ -608,6 +609,7 @@ jobs:
           # ghcr.io/mongodb/kingfisher:2.13.0, pinned by digest: a tag can be
           # moved to different content, a digest cannot.
           KINGFISHER_IMAGE: ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9
+          REPO_DIR: ${{ github.workspace }}   # the checked-out repository
           # Named env vars, resolved in shell — `${{ a || b }}` does not
           # evaluate `||` between two context lookups, it silently picks
           # empty string whenever `a` is unset.
@@ -625,7 +627,7 @@ jobs:
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
             BASE_SHA="HEAD~1"
           fi
-          docker run --rm -v "$PWD":/src "$KINGFISHER_IMAGE" scan /src \
+          docker run --rm -v "$REPO_DIR":/src "$KINGFISHER_IMAGE" scan /src \
             --since-commit "$BASE_SHA" \
             --branch "HEAD" \
             --redact
@@ -647,8 +649,9 @@ jobs:
       - name: Scan and emit SARIF
         env:
           KINGFISHER_IMAGE: ghcr.io/mongodb/kingfisher@sha256:5c33018a13cf98176e1b00d35b8207940f7421a7d3313fbf1c533989d4bdadf9  # 2.13.0
+          REPO_DIR: ${{ github.workspace }}   # the checked-out repository
         run: |
-          docker run --rm -v "$PWD":/src "$KINGFISHER_IMAGE" \
+          docker run --rm -v "$REPO_DIR":/src "$KINGFISHER_IMAGE" \
             scan /src --format sarif --output /src/kingfisher.sarif --redact || true
           # kingfisher's exit code still reflects findings; `|| true` here because
           # this step's job is producing the SARIF, not gating — do the gating

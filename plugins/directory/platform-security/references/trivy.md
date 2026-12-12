@@ -634,4 +634,4 @@ Sources: [databases](https://github.com/aquasecurity/trivy/blob/main/docs/guide/
 - `references/kyverno.md` — Kyverno admission policies, `kyverno apply` for manifest posture
 - `references/checkov.md` — Checkov IaC scanning (Terraform, GHA, Helm)
 - `references/runtime-security.md` — Falco for syscall-level threat detection at runtime
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/examples/supply-chain/trivy-image-scan.sh` — production-ready image scan CI script
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/examples/supply-chain/trivy-image-scan.sh` — production-ready image scan CI script

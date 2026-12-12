@@ -1,6 +1,6 @@
 {
   "name": "platform-cloud-ops",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cloud and operations workflows for platform engineers: AWS (CloudFront, WAF, Lambda@Edge, IAM, IRSA), Azure (Workload Identity, AKS, tagging, RBAC), Google Cloud (GKE, Workload Identity Federation, IAM; preview), MCP servers, FinOps (Infracost, cost tags, OpenCost), observability, Datadog, Dynatrace, DORA metrics, chaos engineering and incident response (preview). Every answer includes blast radius, validation steps and a rollback plan.",
   "author": {
     "name": "Nitin Jain",

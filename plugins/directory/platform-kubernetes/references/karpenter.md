@@ -5,7 +5,7 @@
 Covers Karpenter **v1.x** (`karpenter.sh/v1` API) on Amazon EKS. Resources: `NodePool`, `EC2NodeClass`, `NodeClaim`. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0.
 
 > **Version baseline**
-> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
+> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
 
 ---
 
@@ -131,11 +131,9 @@ aws events put-targets --rule KarpenterSpotInterruption \
 
 ### Helm install (OCI chart — the only supported method)
 
-```bash
-# The chart is public: pull it without credentials. Logging out first, as the Karpenter
-# docs do, makes Helm pull anonymously even if an old public.ecr.aws login is stored
-helm registry logout public.ecr.aws
+The chart is public: Helm pulls it without credentials.
 
+```bash
 helm upgrade --install karpenter \
   oci://public.ecr.aws/karpenter/karpenter \
   --version "1.12.1" \
@@ -597,26 +595,7 @@ Graviton instances (m7g, c7g, r7g families) are typically 20% cheaper than equiv
   values: [amd64, arm64]
 ```
 
-Verify images are multi-arch before enabling:
-
-```bash
-# DockerHub / public registry
-docker manifest inspect <image>:<tag> | grep -i '"architecture"'
-# Expected output: "architecture": "amd64" and "architecture": "arm64"
-
-# ECR (private registry) — requires AWS credentials
-aws ecr describe-image-scan-findings --repository-name <repo> --image-id imageTag=<tag> \
-  --region eu-north-1 --query 'imageScanFindings' 2>/dev/null || \
-aws ecr batch-get-image \
-  --repository-name <repo> \
-  --image-ids imageTag=<tag> \
-  --query 'images[*].imageManifest' --output text | \
-  python3 -c "import sys,json; m=json.load(sys.stdin); [print(e.get('platform',{}).get('architecture','?')) for e in m.get('manifests',[])]"
-
-# Fastest check — pull the manifest and look for multi-arch index
-crane manifest <image>:<tag> | jq '[.manifests[]?.platform.architecture]'
-# crane: install it from its official installation guide (https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md#installation), then check with `crane version`
-```
+Verify images are multi-arch before enabling: each image's manifest must list both `amd64` and `arm64`.
 
 **The failure mode:** if `arm64` is in the NodePool requirements but an image is `amd64`-only, the pod is scheduled onto a Graviton node and immediately fails with:
 
@@ -725,12 +704,10 @@ When you need to change instance families, AMI, or EC2NodeClass for an entire fl
 2. New pods scheduled on default-v2; existing pods continue running on default
 
 3. Cordon default NodePool nodes to prevent new scheduling:
-   kubectl get nodes -l karpenter.sh/nodepool=default -o name | \
-     xargs kubectl cordon
+   kubectl cordon -l karpenter.sh/nodepool=default
 
 4. Drain default NodePool nodes (PDBs respected):
-   kubectl get nodes -l karpenter.sh/nodepool=default -o name | \
-     xargs -I{} kubectl drain {} \
+   kubectl drain -l karpenter.sh/nodepool=default \
        --ignore-daemonsets \
        --delete-emptydir-data \
        --grace-period=120 \
@@ -812,10 +789,10 @@ When you upgrade the EKS control plane, worker nodes must be rotated to the new 
     (no manual action needed, but watch disruption budgets)
 
 3b. If using pinned AMI ID:
-    Find the new EKS-optimised AMI for the new version:
-    aws ssm get-parameter \
-      --name /aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/image_id \
-      --query Parameter.Value --output text
+    Find the new EKS-optimised AMI for the new version. AWS publishes its ID in this
+    public SSM parameter (an AWS-owned value, not a secret, nothing to decrypt):
+      /aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/image_id
+    The read command is on https://docs.aws.amazon.com/eks/latest/userguide/retrieve-ami-id.html
     Update EC2NodeClass amiSelectorTerms[].id → commit/merge → Karpenter drifts nodes
 
 4. Monitor replacement progress

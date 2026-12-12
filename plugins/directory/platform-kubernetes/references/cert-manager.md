@@ -313,9 +313,9 @@ cmctl renew --namespace=shop --all
 **Blast radius:** each renewal is a new order at the issuer. The Secret is overwritten when the new certificate is signed; with `rotationPolicy: Always` the private key changes, and a consumer that does not reload the Secret keeps serving the old pair. Against Let's Encrypt, the same set of names can be issued 5 times in 7 days, and one account can open 300 orders in 3 hours: count the Certificates before proposing `--all`. **Verification:** a new CertificateRequest with `Ready True`, a later `status.notAfter`, and the new dates on the endpoint. **Rollback:** none. The previous certificate is not revoked and stays valid until it expires.
 
 ```bash
-# Read-only: what the endpoint serves
-openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null \
-  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+# Read-only. Under "Certificate chain": s: subject, i: issuer, v: NotBefore and NotAfter (OpenSSL 3).
+# "Verify return code": 0 is ok; 10 is expired, 62 means the name is not in the certificate.
+openssl s_client -connect shop.example.com:443 -servername shop.example.com -verify_hostname shop.example.com </dev/null
 ```
 
 Do not delete the Secret to rotate a key: the cert-manager documentation names that as not recommended and gives `cmctl renew` as the way. If an issuance is stuck and `cmctl renew` does not move it, deleting the latest CertificateRequest is the documented last resort; the worst outcome is a duplicate issuance.
@@ -348,7 +348,7 @@ Do not delete the Secret to rotate a key: the cert-manager documentation names t
 
 ### Problem 1: no Certificate is created for an Ingress or a Gateway
 
-**Symptoms:** `kubectl get certificate -n shop` returns nothing for the Secret named in the Ingress or listener.
+**Symptoms:** the Ingress or listener names a Secret, but no Certificate for it is listed by `kubectl get certificate -n shop`.
 
 **Evidence to collect:** the annotations and TLS block (`kubectl describe ingress shop -n shop`, or `kubectl describe gateway public -n gateway-system`).
 

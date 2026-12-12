@@ -13,7 +13,7 @@ If a step in this skill proves wrong or out of date (a removed flag, a renamed f
 
 The input is: $ARGUMENTS
 
-Read `references/argocd.md` before responding. It holds the manifests, the sync option and hook tables, the AppProject and RBAC examples, the blast radius of every mutating command, and the full troubleshooting entries. A runnable app-of-apps example is in `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/argocd`. Everything here was checked against the Argo CD 3.6 documentation; on an older server, confirm a field or flag with `argocd version` and the matching documentation before relying on it.
+Read `references/argocd.md` before responding. It holds the manifests, the sync option and hook tables, the AppProject and RBAC examples, the blast radius of every mutating command, and the full troubleshooting entries. A runnable app-of-apps example is in `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/argocd`. Everything here was checked against the Argo CD 3.6 documentation; on an older server, confirm a field or flag with `argocd version` and the matching documentation before relying on it.
 
 **Ground rules for every mode:**
 
@@ -177,7 +177,7 @@ Hand off when the cause is outside Argo CD: a failing workload goes to `/platfor
 | `Force=true` changes nothing | It only takes effect together with `Replace=true`, or when the resource is applied client-side | The Application's `syncOptions` and the resource annotation: `ServerSideApply=true` with no `Replace=true` | Decide whether a replace is really wanted; `Replace=true` can recreate the resource |
 | `ServerSideApply=true` is set, yet the resource is replaced | `Replace=true` takes precedence over `ServerSideApply=true` | Look for `Replace=true` on the Application or in the resource annotation | Remove `Replace=true`, or keep it only on the resource that needs it |
 | An `automated` block with `prune` and `selfHeal` is present, but nothing syncs | `spec.syncPolicy.automated.enabled` is `false`; the other fields can be set without enabling automated sync | `kubectl get application <application> -n argocd -o jsonpath='{.spec.syncPolicy.automated}'` | Set `enabled: true` in Git, or remove the field: unset counts as enabled |
-| An ApplicationSet with a cluster label selector creates no Application for the cluster Argo CD runs on | The default local cluster has no Secret, so a selector on labels does not match it | `kubectl get secret -n argocd -l argocd.argoproj.io/secret-type=cluster` | Create a Secret for the local cluster as the cluster generator documentation describes (rename `in-cluster` under Settings, Clusters) |
+| An ApplicationSet with a cluster label selector creates no Application for the cluster Argo CD runs on | The default local cluster has no Secret, so a selector on labels does not match it | `argocd cluster get https://kubernetes.default.svc` shows no `labels` | Create a Secret for the local cluster as the cluster generator documentation describes (rename `in-cluster` under Settings, Clusters) |
 
 ---
 
@@ -209,6 +209,6 @@ Every mode ends with:
 ## Reference files
 
 - `references/argocd.md`: manifests, sync options, hooks, AppProject and RBAC, mutating commands, troubleshooting, source list
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/argocd`: app-of-apps root, child Applications and an AppProject (permissive, for a sandbox; narrow it before real use)
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/argocd`: app-of-apps root, child Applications and an AppProject (permissive, for a sandbox; narrow it before real use)
 - `/platform-gitops:gitops`: engine-neutral debug report and repository audit
 - `/platform-gitops:fluxcd`: the Flux counterpart of this skill

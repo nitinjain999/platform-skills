@@ -573,7 +573,7 @@ No change needed.
 ## Related References
 
 - `references/compliance.md` — full SOC 2 Terraform patterns and Checkov rules
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/references/terraform.md` — blast radius, state, and replacement risk
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/references/kubernetes.md` — RBAC, namespace, and workload patterns
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.0/references/github-actions.md` — workflow security and action pinning
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/references/terraform.md` — blast radius, state, and replacement risk
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/references/kubernetes.md` — RBAC, namespace, and workload patterns
+- `https://github.com/nitinjain999/platform-skills/blob/v2.0.1/references/github-actions.md` — workflow security and action pinning
 - `references/kyverno.md` — admission policy for ownership enforcement

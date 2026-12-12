@@ -331,8 +331,8 @@ Understanding which mechanism to use and when is the most common source of bugs 
 | Mechanism | How to write | How to read | Scope | Use for |
 |---|---|---|---|---|
 | `inputs.<name>` | Caller sets via `with:` | `${{ inputs.name }}` in templates | Entire action | Plain config values, secrets passed from caller |
-| `env:` on a step | `env: KEY: value` in step | `$KEY` in shell | That step only | Safely injecting inputs into shell commands |
-| `$GITHUB_ENV` | `echo "KEY=val" >> "$GITHUB_ENV"` | `$KEY` in shell | All subsequent steps | Sharing computed values across steps |
+| `env:` on a step | `env: MY_VAR: value` in step | `$MY_VAR` in shell | That step only | Safely injecting inputs into shell commands |
+| `$GITHUB_ENV` | `echo "MY_VAR=val" >> "$GITHUB_ENV"` | `$MY_VAR` in shell | All subsequent steps | Sharing computed values across steps |
 | `$GITHUB_OUTPUT` | `echo "key=val" >> "$GITHUB_OUTPUT"` | `${{ steps.id.outputs.key }}` | Steps + action outputs | Exposing step results |
 | `$GITHUB_PATH` | `echo "/tool/bin" >> "$GITHUB_PATH"` | Automatic — added to `$PATH` | All subsequent steps | Making a binary available on PATH |
 | `$GITHUB_STEP_SUMMARY` | `echo "# Title" >> "$GITHUB_STEP_SUMMARY"` | Shown in Actions UI | Job summary page | Rich Markdown summary visible after the run |
@@ -959,12 +959,16 @@ echo "::notice::Image built successfully: $IMAGE_TAG"
 `::debug::` writes a message that only appears when debug logging is enabled. Use it for verbose diagnostic output that would clutter normal runs:
 
 ```yaml
-- name: Compute cache key
+- name: Compute the cache ID
   shell: bash
+  env:
+    # Inputs reach the script through env:, never as ${{ }} inside run:
+    VERSION: ${{ inputs.version }}
+    LOCK_HASH: ${{ hashFiles('**/package-lock.json') }}
   run: |
-    KEY="${{ runner.os }}-node-${{ inputs.version }}-${{ hashFiles('**/package-lock.json') }}"
-    echo "::debug::Cache key: $KEY"
-    echo "cache_key=$KEY" >> "$GITHUB_OUTPUT"
+    cache_id="${RUNNER_OS}-node-${VERSION}-${LOCK_HASH}"
+    echo "::debug::Cache ID: $cache_id"
+    echo "cache_id=$cache_id" >> "$GITHUB_OUTPUT"
 ```
 
 `RUNNER_DEBUG=1` is also set when debug logging is enabled — use it for conditional verbose blocks:
@@ -1248,8 +1252,10 @@ Document idempotency behaviour for each action. An action is idempotent when run
 - name: Check if image tag exists
   id: check
   shell: bash
+  env:
+    IMAGE_REF: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
   run: |
-    if docker manifest inspect "${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" > /dev/null 2>&1; then
+    if docker manifest inspect "$IMAGE_REF" > /dev/null 2>&1; then
       echo "exists=true" >> "$GITHUB_OUTPUT"
       echo "::notice::Image already exists — skipping build"
     else
@@ -1394,7 +1400,7 @@ actionlint .github/workflows/*.yml
 # print nothing when clean.
 yq '.runs.using' actions/setup-env/action.yml
 # Keys a composite step does not accept (timeout-minutes stops the action loading)
-yq '.runs.steps[] | keys | .[] | select(test("^(continue-on-error|env|id|if|name|run|shell|uses|with|working-directory)$") | not)' actions/setup-env/action.yml
+yq '.runs.steps[] | keys | .[] | select(. as $k | ["continue-on-error", "env", "id", "if", "name", "run", "shell", "uses", "with", "working-directory"] | any_c(. == $k) | not)' actions/setup-env/action.yml
 # run: steps without shell:
 yq '.runs.steps[] | select(has("run") and (has("shell") | not)) | .name' actions/setup-env/action.yml
 
@@ -1498,13 +1504,14 @@ jobs:
           fi
           # The only keys a composite step accepts; any other, timeout-minutes
           # included, stops the action from loading.
-          unknown="$(yq '.runs.steps[] | keys | .[] | select(test("^(continue-on-error|env|id|if|name|run|shell|uses|with|working-directory)$") | not)' action.yml)"
+          # Each check joins its results into one line, so an ::error:: annotation shows them all.
+          unknown="$(yq '[.runs.steps[] | keys | .[] | select(. as $k | ["continue-on-error", "env", "id", "if", "name", "run", "shell", "uses", "with", "working-directory"] | any_c(. == $k) | not)] | join(", ")' action.yml)"
           if [[ -n "$unknown" ]]; then
-            echo "::error file=action.yml::unsupported step keys: ${unknown//$'\n'/, }"; errors=1
+            echo "::error file=action.yml::unsupported step keys: $unknown"; errors=1
           fi
-          noshell="$(yq '.runs.steps[] | select(has("run") and (has("shell") | not)) | (.name // "unnamed step")' action.yml)"
+          noshell="$(yq '[.runs.steps[] | select(has("run") and (has("shell") | not)) | (.name // "unnamed step")] | join(", ")' action.yml)"
           if [[ -n "$noshell" ]]; then
-            echo "::error file=action.yml::run steps without shell: ${noshell//$'\n'/, }"; errors=1
+            echo "::error file=action.yml::run steps without shell: $noshell"; errors=1
           fi
           exit "$errors"
 
@@ -1580,6 +1587,8 @@ updates:
 
 Composite actions do **not** support `post:` steps natively (that is a JavaScript/Docker action feature). For cleanup that must run after the main steps (e.g. deleting a temp file), use `if: always()` at the end of your step list.
 
+[//]: # (full-plugin-only)
+
 If you wrap a composite action in a JavaScript action that calls it, `$GITHUB_STATE` lets the main run pass state to the `post:` phase:
 
 ```bash
@@ -1619,6 +1628,8 @@ steps:
       rm -f "$KUBECONFIG_TMPFILE"
       echo "::notice::Temporary kubeconfig deleted"
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -1669,7 +1680,7 @@ Composite actions run on whatever runner the caller provides. When that is a sel
 | Assumption | GitHub-hosted | Self-hosted risk | Mitigation |
 |---|---|---|---|
 | `bash` at `/bin/bash` | Always present | May use `sh`, `dash`, or be non-Linux | Declare `shell: bash`; test on runner OS |
-| Tool availability (`curl`, `jq`, `docker`) | Pre-installed on `ubuntu-latest` | Not guaranteed | Use a SHA-pinned setup action, or document the requirement |
+| Tool availability (curl, jq, docker) | Pre-installed on `ubuntu-latest` | Not guaranteed | Use a SHA-pinned setup action, or document the requirement |
 | `$HOME` / `~` paths | Predictable per job | May be shared across jobs if runner is persistent | Use `mktemp` for temp files; clean up with `if: always()` |
 | Clean environment | Fresh VM per job | Persistent runner may have leftover env vars from prior job | Namespace your env vars; don't rely on env state |
 | `$GITHUB_WORKSPACE` | Under `/home/runner/work/` | May be on a different mount | Always use `$GITHUB_WORKSPACE` — never hardcode |
@@ -1683,7 +1694,7 @@ Composite actions run on whatever runner the caller provides. When that is a sel
 
 This action works on both GitHub-hosted and self-hosted runners. Self-hosted runners must have:
 - `bash` >= 4.0
-- `curl`
+- curl
 - `docker` (for image scan target only)
 - Internet access to `trivy.dev` for database updates (or set `trivy_version` to a pre-cached binary)
 ```

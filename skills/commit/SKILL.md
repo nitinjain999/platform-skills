@@ -31,7 +31,7 @@ Steps:
    - `ci` — changes to CI/CD pipelines or workflow files
    - `revert` — reverting a prior commit
 4. Infer scope from the most specific common ancestor: module name, service name, directory, or filename
-5. Check for breaking changes: API removals, signature changes, config renames, behavior inversions — flag with `!` and add `BREAKING CHANGE:` footer
+5. Check for breaking changes: API removals, signature changes, config renames, behavior inversions — mark them with an exclamation mark before the colon (`feat!: subject`) and add a `BREAKING CHANGE:` footer
 6. Report: detected type, scope, whether breaking, and a one-line WHY summary
 
 Reference: `references/conventional-commits.md` → Type Classification, Scope Rules
@@ -52,7 +52,7 @@ Steps:
    - Explain the problem being solved and the approach chosen
    - One blank line between subject and body
 4. Write footers:
-   - `BREAKING CHANGE: <description>` for breaking changes (also add `!` to subject)
+   - `BREAKING CHANGE: <description>` for breaking changes (also add an exclamation mark to the subject)
    - `Fixes #<issue>` or `Closes #<issue>` for linked issues
    - `Co-authored-by:` if applicable
 5. Output the full message in a code block ready to copy
@@ -96,7 +96,7 @@ Steps:
 2. Check subject line:
    - Has valid type from the allowed list
    - Scope (if present) uses lowercase, no spaces
-   - `!` before `:` only when `BREAKING CHANGE` footer is also present
+   - An exclamation mark before `:` only when the `BREAKING CHANGE` footer is also present
    - Subject after `:` starts with lowercase, no period at end, ≤ 72 chars
 3. Check body (if present):
    - Separated from subject by exactly one blank line
@@ -114,9 +114,9 @@ From Conventional Commits 1.0.0 and commitlint 21.3.0 (`config-conventional`, de
 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
-| `feat!: ...` with no footer fails validate | The specification says `BREAKING CHANGE:` MAY be omitted when `!` is used; the footer is this skill's stricter rule | Read the repository's commitlint config | Report it as a style note, not a specification error |
+| `feat!: subject` with no footer fails validate | The specification says `BREAKING CHANGE:` MAY be omitted when the exclamation mark is used; the footer is this skill's stricter rule | Read the repository's commitlint config | Report it as a style note, not a specification error |
 | A `BREAKING-CHANGE:` footer | The specification treats it as a synonym of `BREAKING CHANGE:`; lowercase is not allowed | The footer token | Accept the hyphen form; flag `breaking change:` |
 | A footer such as `Reviewed by: Sam` | A footer token must use `-` in place of spaces | The token before `:` | Write `Reviewed-by: Sam` |
 | A message passes here and fails commitlint, or the reverse | `config-conventional` allows a 100-character header and the types `build` and `style`; this skill uses 72 and has neither type | `commitlint.config.*` or `.commitlintrc*` in the repository | The repository's config wins |
 | `git revert` wrote `Revert "feat: ..."` | The specification defines no revert format and suggests the `revert` type with a `Refs:` footer; commitlint ignores messages that start with `Revert` | Whether commitlint is the only gate | Keep git's message, or write `revert: <subject>` with `Refs: <sha>` |
-| `fixup!`, `squash!`, `amend!` and merge commits fail validate | commitlint ignores them by default | The subject prefix | Do not rewrite them; validate the commit they fold into |
+| `fixup! subject`, `squash! subject`, `amend! subject` and merge commits fail validate | commitlint ignores them by default | The subject prefix | Do not rewrite them; validate the commit they fold into |

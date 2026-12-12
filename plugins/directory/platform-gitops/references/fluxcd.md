@@ -300,12 +300,7 @@ The gitless model pushes manifests as OCI artifacts to a container registry. Flu
 
 ### Push manifests as OCI artifact (CI side)
 
-```bash
-flux push artifact oci://ghcr.io/my-org/fleet-manifests:latest \
-  --path=./clusters/production \
-  --source="$(git config --get remote.origin.url)" \
-  --revision="$(git rev-parse HEAD)"
-```
+CI pushes the rendered manifests to the registry as an OCI artifact and records the Git source URL and the revision (`<branch>@sha1:<commit SHA>`) on it. The flags are in the [Flux CLI reference](https://fluxcd.io/flux/cmd/flux_push_artifact/).
 
 ### OCIRepository source
 
@@ -541,15 +536,7 @@ spec:
 
 `OCIRepository` takes the same `spec.provider`, with the identity on source-controller. For gitless automation, the `ECRArtifactTag`, `ACRArtifactTag` and `GARArtifactTag` input provider types authenticate without a Secret. Identity setup per cloud: [Flux integrations](https://fluxcd.io/flux/integrations/).
 
-**Other private registries (GHCR, Docker Hub):** point `secretRef` at a `kubernetes.io/dockerconfigjson` Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git. To create it by hand on a test cluster (the token ends up in your shell history):
-
-```bash
-kubectl create secret docker-registry registry-credentials \
-  --namespace=flux-system \
-  --docker-server=ghcr.io \
-  --docker-username=YOUR_GHCR_USERNAME \
-  --docker-password=YOUR_GHCR_READ_TOKEN
-```
+**Other private registries (GHCR, Docker Hub):** point `secretRef` at a `kubernetes.io/dockerconfigjson` Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git.
 
 **Registry-specific notes:**
 
@@ -584,7 +571,7 @@ kubectl -n flux-system describe imageupdateautomation flux-system
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ImageRepository` not ready, auth error | Cloud identity missing, or registry Secret missing, wrong, or expired | ECR/ACR/GAR: check `spec.provider`, the controller service account's identity annotation and its registry role. Other registries: rotate the token in your secret store and let ESO or SOPS update the `registry-credentials` Secret |
+| `ImageRepository` not ready, auth error | Cloud identity missing, or registry Secret missing, wrong, or expired | ECR/ACR/GAR: check `spec.provider`, the controller service account's identity annotation and its registry role. Other registries: rotate the token in your secret store and let ESO or SOPS update the registry Secret |
 | `ImagePolicy` shows no `latestImage` | No tags match the policy range | Verify pushed tags conform to the semver range; check with `crane ls <image>` |
 | No Git commit despite policy selecting a tag | Marker comment absent or malformed in manifest | Confirm the `# {"$imagepolicy": "..."}` comment is on the same line as `image:` |
 | `ImageUpdateAutomation` failing to push | Deploy key lacks write access to the branch | Rotate the deploy key with write permission; or use a GitHub App token |

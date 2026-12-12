@@ -100,9 +100,9 @@ Steps:
 4. Verify on what users see, not only on `Ready=True`: the certificate the endpoint serves.
 
    ```bash
-   # Read-only: names, issuer and dates of the certificate the endpoint serves
-   openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null \
-     | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+   # Read-only. Under "Certificate chain": s: subject, i: issuer, v: NotBefore and NotAfter.
+   # "Verify return code": 0 is ok; 10 is expired, 62 means the name is not in the certificate.
+   openssl s_client -connect shop.example.com:443 -servername shop.example.com -verify_hostname shop.example.com </dev/null
    ```
 
 → **Next:** routing, listener and HTTPRoute faults go to `/platform-kubernetes:gateway-api`; DNS resolution and reachability checks to `/platform-kubernetes:linux`; anything outside certificates to `/platform-kubernetes:debug`.

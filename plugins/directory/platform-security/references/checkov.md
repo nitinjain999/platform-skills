@@ -229,7 +229,7 @@ Each flag skips its matching prompt, so the command runs in CI. The init, remote
 | `--root <path>` | Use this directory as the Terraform root. Skips multi-root selection prompt. |
 | `--bot` | Emit GitHub-flavoured markdown PR comment output. Implies `--yes` and `--output json` (for severity parsing). Slash-command concern only — not implemented in the CI helper script. |
 | `--upload-sarif` | Upload `checkov-results.sarif` to the GitHub Security tab. Separate from `--output sarif` — generating SARIF and publishing code-scanning alerts require different permissions (`security-events: write`). Never automatic. |
-| `--upgrade` | Pass `--upgrade` to `terraform init`. Must be explicit — never the default. |
+| `--upgrade` | Adds `--upgrade` to `terraform init`. Must be explicit — never the default. |
 
 **CI example (GitHub Actions):**
 ```yaml
@@ -291,7 +291,7 @@ With `.checkov.yaml` present, flags are read from config automatically — only 
 # 2. .terraform/ guard — check under <root>, not CWD
 # Use plain terraform init (not --upgrade) — a security scan must not mutate
 # .terraform.lock.hcl or upgrade providers behind the developer's back.
-# Pass --upgrade only when the user explicitly invokes plan --upgrade.
+# Add --upgrade only when the user explicitly invokes plan --upgrade.
 # If missing, run only after a yes (it fetches providers and modules with the
 # user's credentials); on no, stop: <root> is not initialized.
 if [ ! -d "<root>/.terraform" ]; then
@@ -581,7 +581,7 @@ Key checks: `USER root`, missing `HEALTHCHECK`, `ADD` instead of `COPY`, no `--n
 #### Combined platform repo scan (recommended pattern)
 
 ```bash
-# Run terraform (source) + secrets + github_actions + dockerfile in one pass
+# Run terraform (source) + secrets + github_actions + dockerfile in one scan
 checkov -d . \
   --framework terraform,secrets,github_actions,dockerfile \
   --skip-framework sca_package,sca_image \
@@ -853,7 +853,7 @@ Check ID convention: `CKV_<ORG_ABBREVIATION>_<NUMBER>` (e.g. `CKV_MYCO_1`).
 | Wrong Terraform workspace | Plan scans wrong state | Command shows workspace list and prompts confirmation |
 | Missing cloud credentials | Plan fails with cryptic auth error | Command runs `aws sts get-caller-identity` / `az account show` / `gcloud auth list --filter=status:ACTIVE` first; none of them prints a credential |
 | Checkov exit code 2 treated as CLEAN | Tool error silently passes gate | Command checks exit code; exit 2 → ERROR result |
-| Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and asks before running `terraform init` if absent (pass `--upgrade` explicitly to also upgrade providers) |
+| Missing `terraform init` | Plan fails immediately | Command checks for `.terraform/` and asks before running `terraform init` if absent (add `--upgrade` explicitly to also upgrade providers) |
 | Wrong or missing `-var-file` | Plan uses wrong variable values | Command detects `*.tfvars` and prompts selection before planning |
 | `--check HIGH` as a CLI filter without `--bc-api-key` | Silently runs zero checks; scan exits 0 and reports CLEAN | Use check IDs to filter (`--check CKV_AWS_19,CKV_AWS_21`); severity names as filter args require a Prisma Cloud API key. The `severity` field in JSON output works fine without an API key — most built-in checks have it baked in |
 | `--use-enforcement-rules` without Prisma Cloud API key | Silently no-ops — every check passes | Only valid with `--bc-api-key` pointing to a Prisma Cloud tenant; document this clearly in CI config |

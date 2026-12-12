@@ -269,13 +269,13 @@ Is that the task you need? [y to continue with MCP / n to use CLI]
 Before generating the config, ask whether the target profile already has `credential_process` configured (don't open the user's AWS config file to check):
 
 - **Yes** → generate config with `AWS_PROFILE` env var (credential_process handles refresh)
-- **No, or not sure** → warn and emit both the MCP config AND the recommended `~/.aws/config` stanza:
+- **No, or not sure** → warn and emit both the MCP config AND the recommended profile stanza for the user's AWS config file:
 
 ```
 ⚠ Without credential_process, MCP servers using profile 'prod-platform-eu'
   will fail silently when the SSO token expires (TTL: ~8h).
 
-  Add this to ~/.aws/config for automatic credential refresh:
+  Add this to the profile in your AWS config file for automatic credential refresh:
 
   [profile prod-platform-eu]
   # ... existing fields ...
@@ -406,7 +406,7 @@ Show updated token cost after generating multi-instance config.
 | `serverless` | `awslabs.aws-serverless-mcp-server` | ~1,250 | SAM, Lambda lifecycle |
 | `dynamodb` | `awslabs.dynamodb-mcp-server` | ~1,250 | Table ops, queries |
 
-**Starter kits** (pass kit name instead of service):
+**Starter kits** (give a kit name instead of a service name):
 
 | Kit | Servers | ~Tokens |
 |-----|---------|---------|

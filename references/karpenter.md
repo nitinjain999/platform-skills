@@ -134,11 +134,19 @@ aws events put-targets --rule KarpenterSpotInterruption \
 
 ### Helm install (OCI chart — the only supported method)
 
-```bash
-# The chart is public: pull it without credentials. Logging out first, as the Karpenter
-# docs do, makes Helm pull anonymously even if an old public.ecr.aws login is stored
-helm registry logout public.ecr.aws
+The chart is public: Helm pulls it without credentials.
 
+[//]: # (full-plugin-only)
+
+```bash
+# Logging out first, as the Karpenter docs do, makes Helm pull anonymously
+# even if an old public.ecr.aws login is stored
+helm registry logout public.ecr.aws
+```
+
+[//]: # (/full-plugin-only)
+
+```bash
 helm upgrade --install karpenter \
   oci://public.ecr.aws/karpenter/karpenter \
   --version "1.12.1" \
@@ -600,7 +608,9 @@ Graviton instances (m7g, c7g, r7g families) are typically 20% cheaper than equiv
   values: [amd64, arm64]
 ```
 
-Verify images are multi-arch before enabling:
+Verify images are multi-arch before enabling: each image's manifest must list both `amd64` and `arm64`.
+
+[//]: # (full-plugin-only)
 
 ```bash
 # DockerHub / public registry
@@ -620,6 +630,8 @@ aws ecr batch-get-image \
 crane manifest <image>:<tag> | jq '[.manifests[]?.platform.architecture]'
 # crane: install it from its official installation guide (https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md#installation), then check with `crane version`
 ```
+
+[//]: # (/full-plugin-only)
 
 **The failure mode:** if `arm64` is in the NodePool requirements but an image is `amd64`-only, the pod is scheduled onto a Graviton node and immediately fails with:
 
@@ -728,12 +740,10 @@ When you need to change instance families, AMI, or EC2NodeClass for an entire fl
 2. New pods scheduled on default-v2; existing pods continue running on default
 
 3. Cordon default NodePool nodes to prevent new scheduling:
-   kubectl get nodes -l karpenter.sh/nodepool=default -o name | \
-     xargs kubectl cordon
+   kubectl cordon -l karpenter.sh/nodepool=default
 
 4. Drain default NodePool nodes (PDBs respected):
-   kubectl get nodes -l karpenter.sh/nodepool=default -o name | \
-     xargs -I{} kubectl drain {} \
+   kubectl drain -l karpenter.sh/nodepool=default \
        --ignore-daemonsets \
        --delete-emptydir-data \
        --grace-period=120 \
@@ -815,10 +825,10 @@ When you upgrade the EKS control plane, worker nodes must be rotated to the new 
     (no manual action needed, but watch disruption budgets)
 
 3b. If using pinned AMI ID:
-    Find the new EKS-optimised AMI for the new version:
-    aws ssm get-parameter \
-      --name /aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/image_id \
-      --query Parameter.Value --output text
+    Find the new EKS-optimised AMI for the new version. AWS publishes its ID in this
+    public SSM parameter (an AWS-owned value, not a secret, nothing to decrypt):
+      /aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/image_id
+    The read command is on https://docs.aws.amazon.com/eks/latest/userguide/retrieve-ami-id.html
     Update EC2NodeClass amiSelectorTerms[].id → commit/merge → Karpenter drifts nodes
 
 4. Monitor replacement progress

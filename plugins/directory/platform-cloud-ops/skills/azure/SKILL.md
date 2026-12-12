@@ -529,4 +529,4 @@ For Terraform module generation: `/platform-gitops:terraform`
 For in-cluster secrets (Azure Key Vault via ESO): `/platform-security:secrets`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.0/examples/azure/` — AKS cluster, workload identity, resource group baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.1/examples/azure/` — AKS cluster, workload identity, resource group baseline

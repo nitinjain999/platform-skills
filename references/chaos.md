@@ -58,7 +58,7 @@ kubectl get pods -n litmus
 helm repo add chaos-mesh https://charts.chaos-mesh.org
 helm repo update
 
-# ($PLATFORM_SKILLS_HOME as set in "Where the scripts come from" above)
+# ($PLATFORM_SKILLS_HOME/ as set in "Where the scripts come from" above)
 helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
   --namespace chaos-mesh \
   --create-namespace \

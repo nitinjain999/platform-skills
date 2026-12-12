@@ -391,9 +391,9 @@ Self-hosted with `renovatebot/github-action`: keep the JSON object of name/value
 ```yaml
 - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
   with:
-    token: ${{ secrets.RENOVATE_TOKEN }}
+    token: ${{ secrets.RENOVATE_TOKEN }}   # set in your CI secrets, never pasted here
   env:
-    RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}   # {"TF_REGISTRY_TOKEN": "...", ...}
+    RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}   # set in your CI secrets: {"TF_REGISTRY_TOKEN": "YOUR_TF_REGISTRY_TOKEN", ...}
 ```
 
 A `{{ secrets.NAME }}` with no matching secret fails the run with a config validation error. Add the secret before merging the config that references it.

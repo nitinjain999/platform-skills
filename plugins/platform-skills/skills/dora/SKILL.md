@@ -67,9 +67,8 @@ Steps:
 
 **Validation:**
 ```bash
-# Confirm Pushgateway received the metric: save its metrics page, then search it
-curl -s -o pushgateway-metrics.txt http://pushgateway:9091/metrics
-grep dora_deployment_timestamp pushgateway-metrics.txt
+# Confirm Pushgateway received the metric
+curl -s http://pushgateway:9091/metrics | grep dora_deployment_timestamp
 
 # Confirm Prometheus scraped it (allow up to 1 scrape interval, default 15s)
 curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp'
@@ -183,8 +182,8 @@ Steps:
      ```
    - Check: is the Pushgateway scrape target present in Prometheus?
      ```bash
-     curl -s -o prometheus-targets.json http://prometheus:9090/api/v1/targets
-     jq '.data.activeTargets[] | select(.labels.job == "pushgateway")' prometheus-targets.json
+     # value "1": scraped; "0": the scrape fails; an empty result: no such target
+     curl -sG http://prometheus:9090/api/v1/query --data-urlencode 'query=up{job="pushgateway"}'
      ```
 
 2. **Missing MTTR** (or stuck at 0)
@@ -204,8 +203,7 @@ Steps:
 4. **Metrics stop at a specific date**
    - Check: when each group was last pushed. Pushgateway has no timeout or TTL for pushed metrics, so a series that stops changing means the pushes stopped. `push_time_seconds` is the Unix time of the last successful push per group, `push_failure_time_seconds` of the last failed one:
      ```bash
-     curl -s -o pushgateway-metrics.txt http://pushgateway:9091/metrics
-     grep -E 'push(_failure)?_time_seconds' pushgateway-metrics.txt
+     curl -s http://pushgateway:9091/metrics | grep -E 'push(_failure)?_time_seconds'
      ```
    - Check: Prometheus scrape config still includes the Pushgateway target after any config reload.
    - Check: was the Pushgateway restarted without persistence? Metrics in memory are lost on restart — enable persistence with `--persistence.file`.
@@ -214,7 +212,7 @@ Steps:
 
    | What you see | Why | How to check | What to do |
    |---|---|---|---|
-   | Every series carries the Pushgateway's own `instance`, with `exported_job` and `exported_instance` beside it | The scrape job lacks `honor_labels: true`, so Prometheus renames the pushed `job` and `instance` labels | `curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp'` and look for `exported_instance` | Set `honor_labels: true` in the scrape config for the Pushgateway |
+   | Every series carries the Pushgateway's own `instance`, with `exported_job` and `exported_instance` beside it | The scrape job lacks `honor_labels: true`, so Prometheus renames the pushed `job` and `instance` labels | Run the `dora_deployment_timestamp` Prometheus query from **Validation** under Mode: instrument, and look for `exported_instance` | Set `honor_labels: true` in the scrape config for the Pushgateway |
    | Deployment Frequency is lower than the pipeline's run count | Pushgateway holds one value per metric and group, and `changes()` sees only scraped samples: two deploys of one repository inside one scrape interval count once | Compare `changes(dora_deployment_timestamp{env="production"}[30d])` with the successful runs in the same window: `gh run list --workflow deploy.yml --status success --limit 200 --json createdAt` | Say so beside the number, or count deploys from the pipeline's own records for a service that deploys many times an hour |
    | Lead time is 0 for every deploy | The workflow runs on a push to main, where `origin/main..HEAD` is empty, and `actions/checkout` fetches a single commit by default. The example step then falls back to the deploy time | Add `git log --oneline origin/main..HEAD` to the job: it prints nothing | Set `fetch-depth: 0` on checkout and measure from the commit of the previous production deploy: `git log --reverse --format=%ct <previous-deploy-sha>..HEAD` |
    | A push with a raw `owner/repo` in the URL path does not work | A `/` inside a label value breaks the grouping key in the URL path | Read the URL the step pushes to | Keep the `owner_repo` form the example uses, or suffix the label name with `@base64` and send the URL-safe base64 of the value |
