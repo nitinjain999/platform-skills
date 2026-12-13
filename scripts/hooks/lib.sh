@@ -129,27 +129,36 @@ hook_deny() {
   printf '%s\n' "$out"
 }
 
+# hook__context_json: the reply for the text on stdin. The text goes through
+# stdin, not --arg: a long report would pass the argument size limit.
+hook__context_json() {
+  if [ "$HOOK_PLATFORM" = claude ]; then
+    jq -Rsc '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: .}}'
+  else
+    jq -Rsc '{additionalContext: .}'
+  fi
+}
+
 # hook_context TEXT: tell the model something after the call (PostToolUse /
-# postToolUse). Copilot takes at most 10 KB, so its whole line is kept within
-# 10240 bytes, and cut text ends with "[truncated]".
+# postToolUse). Copilot takes at most 10 KB, so the whole line is kept within
+# 10240 bytes, and cut text ends with "[truncated]". Claude Code gets the same
+# cut: a report that long is a flood, not more help.
 HOOK_CONTEXT_MAX=10240
 hook_context() {
-  local text="$1" out keep tail=$'\n[truncated]'
-  if [ "$HOOK_PLATFORM" = claude ]; then
-    out="$(jq -cn --arg t "$text" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $t}}')" \
-      || { hook_warn "cannot write the report"; return 1; }
-    printf '%s\n' "$out"
-    return 0
-  fi
-  out="$(jq -cn --arg t "$text" '{additionalContext: $t}')" || { hook_warn "cannot write the report"; return 1; }
+  local text="$1" out keep cut tail=$'\n[truncated]'
   keep=${#text}
-  while [ "${#out}" -gt "$HOOK_CONTEXT_MAX" ]; do
+  cut="$text"
+  if [ "$keep" -gt "$HOOK_CONTEXT_MAX" ]; then
+    keep=$((HOOK_CONTEXT_MAX - 128))
+    cut="${text:0:keep}$tail"
+  fi
+  out="$(printf '%s' "$cut" | hook__context_json)" || { hook_warn "cannot write the report"; return 1; }
+  while [ "${#out}" -gt "$HOOK_CONTEXT_MAX" ] && [ "$keep" -gt 0 ]; do
     # Escaping can make the JSON longer than the text: cut by the overshoot
     # plus a margin, and measure again.
     keep=$((keep - (${#out} - HOOK_CONTEXT_MAX) - ${#tail} - 16))
     [ "$keep" -gt 0 ] || keep=0
-    out="$(jq -cn --arg t "${text:0:keep}$tail" '{additionalContext: $t}')" || { hook_warn "cannot write the report"; return 1; }
-    [ "$keep" -gt 0 ] || break
+    out="$(printf '%s' "${text:0:keep}$tail" | hook__context_json)" || { hook_warn "cannot write the report"; return 1; }
   done
   printf '%s\n' "$out"
 }
