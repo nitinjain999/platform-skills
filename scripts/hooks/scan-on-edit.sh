@@ -28,7 +28,7 @@ findings=""
 while IFS= read -r path; do
   case "$path" in skills/?*.md | references/?*.md) ;; *) continue ;; esac
   [ -f "$path" ] || continue
-  out="$(bash scripts/directory-scan.sh "$path" 2>/dev/null)"
+  out="$(bash scripts/directory-scan.sh "$path" </dev/null 2>/dev/null)"
   rc=$?
   case "$rc" in
     0) ;;
@@ -39,7 +39,7 @@ done <<<"$paths"
 
 [ -n "$findings" ] || exit 0
 # The fix comes first, so a report cut to Copilot's 10 KB still carries it.
-hook_context "The Claude plugin directory refuses this text. Use a YOUR_<NAME> placeholder instead of a credential variable, and link the tool's install docs instead of a download-and-run command (CLAUDE.md, \"Shipped Markdown\").
+hook_context "The Claude plugin directory refuses this text. Use a YOUR_<NAME> placeholder instead of a credential variable, link the tool's install docs instead of a download-and-run command, and drop text that approves tool calls or loosens permission prompts (CLAUDE.md, \"Shipped Markdown\").
 scripts/directory-scan.sh findings in the file you just edited:
 ${findings%$'\n'}"
 exit 0

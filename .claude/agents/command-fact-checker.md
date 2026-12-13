@@ -1,7 +1,7 @@
 ---
 name: command-fact-checker
 description: Read-only. Use before a PR that adds or changes commands, flags, API or CRD fields, configuration keys, environment variables or version pairings for an external tool. Checks each against official docs and reports verified, wrong or not found, with the URL used. Give it a pasted diff or a list of files.
-tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__context7__resolve-library-id, mcp__context7__query-docs, context7/*
 model: sonnet
 ---
 

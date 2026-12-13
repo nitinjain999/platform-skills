@@ -49,15 +49,19 @@ A clean candidate has no probe copies and no `$work/probe/` folder.
 
 ## 3. Build the probe commit
 
-This writes only git objects and a temporary index. It creates no branch and changes no file in the checkout. Run it as one script: shell variables may not carry over between commands in your tool.
+This writes only git objects and a temporary index. It creates no branch and changes no file in the checkout. Run it as one script, in the parentheses: shell variables may not carry over between commands in your tool, and the parentheses keep `set -e` and the temporary index out of your shell.
 
 ```bash
+(
 set -euo pipefail
 plugin=platform-cicd               # the folder under plugins/directory/ being probed
+branch=directory/cicd-probe        # exactly the branch the submission tracks, as the maintainer named it
 work=/tmp/tmp.XXXXXXXX             # the folder from step 1
 message="probe(platform-cicd): <what this version tests>"
 
 git fetch origin
+# The branch's tip now. Step 4 replaces only this version; empty if the branch is new.
+lease="$(git rev-parse --verify --quiet "refs/remotes/origin/$branch" || true)"
 export GIT_INDEX_FILE="$work/index"   # temporary index; the checkout's own index is untouched
 git read-tree origin/main
 # -f: the checkout's HEAD may be behind origin/main. --ignore-unmatch: a new plugin.
@@ -73,8 +77,10 @@ if [ -d "$work/probe" ]; then add_tree "$work/probe"; fi
 tree="$(git write-tree)"
 unset GIT_INDEX_FILE
 commit="$(git commit-tree "$tree" -p origin/main -m "$message")"
-echo "$commit"
+echo "commit: $commit"
+echo "lease:  ${lease:-<empty: the branch does not exist yet>}"
 git diff --stat origin/main "$commit"   # what this version changes: use it in the request for a yes
+)
 ```
 
 For the clean candidate, check that the version is byte-identical to the build:
@@ -87,13 +93,16 @@ diff -r "$check/plugins/directory/<plugin>" "<work>/build/<plugin>" && echo "byt
 
 ## 4. Push, after the maintainer's yes
 
-Ask whether the submission has an open appeal. If it has, stop. Otherwise ask for a yes, naming the submission (plugin and branch), the files the version adds (the probe copies, or "none: the clean candidate"), and saying that the push replaces the version the directory is scanning. Then:
+Ask whether the submission has an open appeal. If it has, stop. Otherwise ask for a yes, naming the submission (plugin and branch), the files the version adds (the probe copies, or "none: the clean candidate"), and saying that the push replaces the version the directory is scanning. Then push the commit step 3 printed, with the lease it printed:
 
 ```bash
 branch=directory/cicd-probe   # exactly the branch the submission tracks, as the maintainer named it
-git fetch origin
-git push --force-with-lease origin <commit>:refs/heads/$branch
+# No fetch first: the lease is the tip from step 3, so a version pushed since
+# then is not overwritten. For a new branch, leave <lease> empty.
+git push --force-with-lease="refs/heads/$branch:<lease>" origin <commit>:refs/heads/$branch
 ```
+
+If the push is rejected as stale, someone pushed to the branch since step 3. Stop and ask the maintainer.
 
 ## 5. Get the result
 

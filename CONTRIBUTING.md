@@ -348,8 +348,10 @@ This repository has hooks, two skills and an agent for the people who work on it
 
 **Context7 (optional).** The fact-checker uses Context7's documentation tools when your session has them, and official web pages otherwise. Context7 is an outside service, so nothing here turns it on. To add it ([Context7 client setup](https://context7.com/docs/resources/all-clients); an API key is optional and raises rate limits):
 - **Claude Code:** `claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp`. Keep the name `context7`: the agent lists the tools as `mcp__context7__resolve-library-id` and `mcp__context7__query-docs`.
-- **VS Code:** install the Context7 extension (`Upstash.context7-mcp`).
-- **Copilot CLI:** `copilot plugin marketplace add upstash/context7`, then `copilot plugin install context7@context7-marketplace`.
+- **VS Code:** install the Context7 extension (`Upstash.context7-mcp`). The agent lists `context7/*`, which matches only a server named `context7`, and VS Code doesn't document the name the extension's server gets. Open the agent in VS Code and check that its tool completions offer `context7/*`. If they don't, add the server by hand under the name `context7`, following the client setup page above.
+- **Copilot CLI:** `copilot plugin marketplace add upstash/context7`, then `copilot plugin install context7@context7-marketplace`. The plugin names its server `context7`, so the agent's `context7/*` entry finds it.
+
+Each tool ignores the tool names it doesn't know, so the agent lists both spellings.
 
 ## Development Setup
 
@@ -419,7 +421,7 @@ Platform Skills uses automated GitHub Actions workflows for releases.
    git push -u origin release/vX.Y.Z
    ```
 
-2. **Pin the marketplace to the merged commit.** After the release pull request is merged, open a second pull request that touches only `.claude-plugin/marketplace.json` and sets every plugin's `source.sha` to that merge commit. `bash tests/marketplace-pins.sh --release <commit>` checks it.
+2. **Pin the marketplace to the merged commit.** After the release pull request is merged, open a second pull request that touches only `.claude-plugin/marketplace.json` and sets every plugin's `source.sha` to that merge commit. `bash scripts/pin-release.sh <merge commit>` prepares it: it branches `release/pin-<version>` from `origin/main`, sets the pins, commits locally and runs `bash tests/marketplace-pins.sh --release HEAD`. It never pushes; push the branch and open the PR yourself.
 
 3. **Create and push the tag (triggers the automated release), once the pin pull request is merged:**
    ```bash

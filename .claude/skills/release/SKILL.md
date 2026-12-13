@@ -38,7 +38,13 @@ Shell variables may not carry over between commands in your tool, so the command
    - every plugin's `version` in `.claude-plugin/marketplace.json`. Leave each `source.sha` alone: the pin PR sets it;
    - `.cursorrules`, `.cursor/rules/platform-skills.mdc`, `.github/copilot-instructions.md`, the verify output in `INSTALLATION.md`, and the badge and "Current release" line in `README.md`.
 
-   Then run `git grep -n -F '<old version>'` and update any other place that names this repository's release. Leave matches that are some other tool's version.
+   Then search for the old version everywhere else, leaving out the generated folders (step 2 rebuilds them) and the changelog's history:
+
+   ```bash
+   git grep -n -F '<old version>' -- ':!plugins/platform-skills' ':!plugins/directory' ':!CHANGELOG.md'
+   ```
+
+   Update each match that names this repository's release. Leave matches that are some other tool's version.
 
 3. Add a `## [<version>] - <YYYY-MM-DD>` section at the top of `CHANGELOG.md`, above the previous release. Base it on what merged since the last tag: `git log --oneline v<old version>..origin/main`.
 
@@ -83,6 +89,8 @@ gh pr view <number> --json mergeCommit --jq .mergeCommit.oid
 ```
 
 ## 4. Pin PR (stop)
+
+`scripts/pin-release.sh` creates the branch `release/pin-<version>` and commits on it, locally: nothing leaves the machine until the push below. Ask for a yes to run it, naming the content merge commit. Then:
 
 ```bash
 git fetch origin

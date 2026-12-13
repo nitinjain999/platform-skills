@@ -13,6 +13,9 @@
 # Bash 3.2 compatible (macOS): no mapfile, no associative arrays.
 
 export LC_ALL=C
+# Copilot runs the hooks by a relative path: a CDPATH from the person's
+# environment would send the cd below to another folder.
+unset CDPATH
 
 case "${BASH_SOURCE[0]}" in
   */*) HOOK_LIB_DIR="${BASH_SOURCE[0]%/*}" ;;
