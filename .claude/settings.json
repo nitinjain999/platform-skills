@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "bash -c 'f=\"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-generated.sh\"; [ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -f \"$f\" ] || exit 0; exec bash \"$f\" --platform=claude'; exit 0"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "bash -c 'f=\"$CLAUDE_PROJECT_DIR/scripts/hooks/scan-on-edit.sh\"; [ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -f \"$f\" ] || exit 0; exec bash \"$f\" --platform=claude'; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -198,7 +198,105 @@ PATH="$NOJQ" run_hook $SC copilot copilot-post-skill
 expect_one_warning "scan: no jq" jq
 set_skill "$CLEAN_SKILL"
 
-# --- wiring section (Task 3) ---
+echo "=== Wiring: .claude/settings.json and .github/hooks ==="
+CS=.claude/settings.json
+CH=.github/hooks/platform-skills.json
+# The commands, exactly as the design gives them.
+claude_cmd() { # claude_cmd SCRIPT
+  printf '%s' "bash -c 'f=\"\$CLAUDE_PROJECT_DIR/scripts/hooks/$1\"; [ -n \"\$CLAUDE_PROJECT_DIR\" ] && [ -f \"\$f\" ] || exit 0; exec bash \"\$f\" --platform=claude'; exit 0"
+}
+COPILOT_MATCH='edit|create|apply_patch|str_replace_editor'
+
+parsed=1
+for f in "$CS" "$CH"; do
+  if ! jq -e . "$f" >/dev/null 2>&1; then fail "wiring: parses: $f is missing or not JSON"; parsed=0; continue; fi
+  if jq -e '[paths | .[-1]] | any(. == "permissions" or . == "env")' "$f" >/dev/null; then
+    fail "wiring: parses: $f sets permissions or env"; parsed=0
+  fi
+done
+[ "$parsed" = 1 ] && pass "wiring: parses"
+
+if jq -e --arg pre "$(claude_cmd guard-generated.sh)" --arg post "$(claude_cmd scan-on-edit.sh)" '
+     (.hooks | keys) == ["PostToolUse", "PreToolUse"]
+     and .hooks.PreToolUse == [{matcher: "Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", timeout: 10, command: $pre}]}]
+     and .hooks.PostToolUse == [{matcher: "Edit|Write|MultiEdit", hooks: [{type: "command", timeout: 30, command: $post}]}]' "$CS" >/dev/null 2>&1; then
+  pass "wiring: claude matchers, timeouts and commands"
+else
+  fail "wiring: claude matchers, timeouts and commands differ from the design"
+fi
+
+if jq -e --arg m "$COPILOT_MATCH" '
+     .version == 1 and (.hooks | keys) == ["postToolUse", "preToolUse"]
+     and .hooks.preToolUse == [{type: "command", matcher: $m, bash: "bash scripts/hooks/guard-generated.sh --platform=copilot; exit 0", powershell: "exit 0", cwd: ".", timeoutSec: 10}]
+     and .hooks.postToolUse == [{type: "command", matcher: $m, bash: "bash scripts/hooks/scan-on-edit.sh --platform=copilot; exit 0", powershell: "exit 0", cwd: ".", timeoutSec: 30}]' "$CH" >/dev/null 2>&1; then
+  pass "wiring: copilot entries"
+else
+  fail "wiring: copilot entries differ from the design"
+fi
+
+missing=""
+for s in $(jq -r '.. | strings' "$CS" "$CH" 2>/dev/null | grep -o 'scripts/hooks/[A-Za-z0-9._-]*\.sh' | sort -u); do
+  [ -f "$s" ] || missing="$missing $s"
+done
+if [ -z "$missing" ] && [ -n "$(jq -r '.. | strings' "$CS" "$CH" 2>/dev/null | grep -o 'scripts/hooks/' | head -n 1)" ]; then
+  pass "wiring: scripts exist"
+else
+  fail "wiring: scripts exist: missing${missing:- (no command names a hook script)}"
+fi
+
+# run_cmd SHELL COMMAND FIXTURE DIR: run a wiring command as its tool would.
+run_cmd() {
+  OUT="$(cd "$4" && "$1" -c "$2" <<<"$(payload "$3")" 2>"$TMP/err")"
+  RC=$?
+  ERR="$(<"$TMP/err")"
+}
+quiet=1
+while IFS= read -r cmd; do
+  for sh in bash sh; do
+    (unset CLAUDE_PROJECT_DIR; run_cmd "$sh" "$cmd" claude-edit-generated "$R"
+     [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ -z "$ERR" ]) || { quiet=0; fail "wiring: $sh, CLAUDE_PROJECT_DIR unset: $cmd"; }
+    CLAUDE_PROJECT_DIR=/nonexistent run_cmd "$sh" "$cmd" claude-edit-generated "$R"
+    [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ -z "$ERR" ] || { quiet=0; fail "wiring: $sh, script missing: $cmd"; }
+  done
+done < <(jq -r '.hooks[][].hooks[].command' "$CS" 2>/dev/null)
+[ "$quiet" = 1 ] && [ -f "$CS" ] && pass "wiring: claude command silent without Claude Code"
+
+pre="$(jq -r '.hooks.PreToolUse[0].hooks[0].command // empty' "$CS" 2>/dev/null)"
+CLAUDE_PROJECT_DIR="$R" run_cmd bash "$pre" claude-edit-generated "$R"
+if [ -n "$pre" ] && [ "$(decision claude)" = deny ]; then
+  CLAUDE_PROJECT_DIR="$R" run_cmd bash "$pre" claude-edit-generated "$R/skills"
+  if [ "$(decision claude)" = deny ]; then pass "wiring: claude end to end"
+  else fail "wiring: claude end to end from a subfolder (rc=$RC, out=$OUT, err=$ERR)"; fi
+else
+  fail "wiring: claude end to end (rc=$RC, out=$OUT, err=$ERR)"
+fi
+
+cpre="$(jq -r '.hooks.preToolUse[0].bash // empty' "$CH" 2>/dev/null)"
+run_cmd bash "$cpre" copilot-edit-object "$R"
+if [ -n "$cpre" ] && [ "$(decision copilot)" = deny ]; then pass "wiring: copilot end to end"
+else fail "wiring: copilot end to end (rc=$RC, out=$OUT, err=$ERR)"; fi
+
+# What Copilot and Claude Code run on native Windows (PowerShell 7).
+pwsh_np() { pwsh -NoProfile -NonInteractive -Command "$2"; }
+if command -v pwsh >/dev/null 2>&1; then
+  ps_ok=1
+  while IFS= read -r cmd; do
+    (unset CLAUDE_PROJECT_DIR; run_cmd pwsh_np "$cmd" claude-edit-generated "$R"; [ "$RC" -eq 0 ] && [ -z "$OUT" ]) \
+      || { ps_ok=0; fail "wiring: PowerShell: $cmd (rc=$RC, out=$OUT)"; }
+  done < <(jq -r '.hooks[][].hooks[].command' "$CS"; jq -r '.hooks[][].powershell' "$CH")
+  [ "$ps_ok" = 1 ] && pass "wiring: PowerShell"
+else
+  echo "  SKIP: pwsh not installed (wiring: PowerShell)"
+fi
+
+gi_ok=1
+for p in .claude/settings.json .claude/skills/release/SKILL.md .claude/agents/x.md; do
+  if git check-ignore -q "$p"; then gi_ok=0; fail "wiring: gitignore: $p is ignored"; fi
+done
+for p in .claude/settings.local.json .claude/worktrees/x; do
+  if ! git check-ignore -q "$p"; then gi_ok=0; fail "wiring: gitignore: $p is not ignored"; fi
+done
+[ "$gi_ok" = 1 ] && pass "wiring: gitignore"
 
 # --- files section (Task 5) ---
 

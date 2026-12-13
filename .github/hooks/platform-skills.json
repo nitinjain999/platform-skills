@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create|apply_patch|str_replace_editor",
+        "bash": "bash scripts/hooks/guard-generated.sh --platform=copilot; exit 0",
+        "powershell": "exit 0",
+        "cwd": ".",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create|apply_patch|str_replace_editor",
+        "bash": "bash scripts/hooks/scan-on-edit.sh --platform=copilot; exit 0",
+        "powershell": "exit 0",
+        "cwd": ".",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}
