@@ -55,8 +55,8 @@ Checked on 2026-12-13 against the official docs:
 | Edit tool names | `Edit`, `Write` (`MultiEdit` and `NotebookEdit` fields are not documented) | `edit`, `create`, `apply_patch`, `str_replace_editor` | Same | Same |
 | Deny a call | Exit 0 with `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"…"}}` on stdout, or exit 2 with the reason on stderr. The model sees the reason. | `{"permissionDecision":"deny","permissionDecisionReason":"…"}` on stdout. A crash or non-zero exit also denies. A timeout lets the call through. | Same | Same |
 | Tell the model after an edit | Exit 0 with `hookSpecificOutput.additionalContext` on stdout, or exit 2 with stderr | postToolUse `{"additionalContext":"…"}` on stdout, at most 10 KB | Same | Same |
-| Shell for hook commands | bash (Git Bash on Windows) | bash on Linux and macOS. On Windows, an entry's `powershell` field, or `command` if there is none. | Same | bash only |
-| Skill folders | `.claude/skills/` only. Symlinks are followed. | `.github/skills/`, `.claude/skills/`, `.agents/skills/`. A skill in two folders is listed twice. | All three. The first one found wins. | All three |
+| Shell for hook commands | bash on Linux and macOS. Not checked on Windows. | bash on Linux and macOS. On Windows, an entry's `powershell` field, or `command` if there is none. The shell that runs `command` on Windows isn't documented. | Same | bash only |
+| Skill folders | `.claude/skills/` only. Symlinks are followed. | `.github/skills/` is documented. `.claude/skills/` and `.agents/skills/` are read through a deprecated default (see "Risks"). A skill in two folders is listed twice. | All three. The first one found wins. | All three |
 | Agent folders | `.claude/agents/` | `.github/agents/`, `.claude/agents/` (Claude format accepted) | `.github/agents/`, `.claude/agents/` | `.github/agents/` only. The `web` tools don't work there. |
 | MCP | `.mcp.json` (asks before first use) | `.mcp.json`, user config | `~/.copilot/mcp-config.json`, `.mcp.json` | Repository settings on GitHub.com only |
 
@@ -115,9 +115,17 @@ Both scripts take `--platform=claude` or `--platform=copilot` from the wiring fi
 
 Each path is resolved against the payload's `cwd`, with `.` and `..` removed, and made relative to the repository root. Paths outside the repository are ignored.
 
-**`guard-generated.sh`.** If any path starts with `plugins/platform-skills/` or `plugins/directory/`, the call is denied. The reason says the folder is built by `scripts/build-plugin.sh` or `scripts/build-directory-plugins.sh`, to edit the source in `skills/`, `references/` or `examples/` instead, and to rebuild only in a release PR. Otherwise it prints nothing and exits 0.
+**`guard-generated.sh`.** If any path starts with `plugins/platform-skills/` or `plugins/directory/`, the call is denied. The reason says three things:
+- the folder is built by `scripts/build-plugin.sh` or `scripts/build-directory-plugins.sh`;
+- edit the source in `skills/`, `references/` or `examples/` instead, and rebuild only in a release PR;
+- don't reach the folder another way, such as through the shell.
 
-**`scan-on-edit.sh`.** For each path that matches `skills/**/*.md` or `references/**/*.md` and still exists, it runs `scripts/directory-scan.sh <path>`. On a finding, it reports the scanner's lines and one line on the fix, `YOUR_<NAME>` placeholders or a link to install docs, as `CLAUDE.md` says. Otherwise it is silent.
+Otherwise it prints nothing and exits 0. The guard stops mistakes. It is not a security boundary: an agent that runs a shell or edits the settings can get past it.
+
+**`scan-on-edit.sh`.** For each path that matches `skills/**/*.md` or `references/**/*.md` and still exists, it runs `scripts/directory-scan.sh <path>`:
+- **Exit 1:** the scanner found something. The hook reports the scanner's lines and one line on the fix, `YOUR_<NAME>` placeholders or a link to install docs, as `CLAUDE.md` says.
+- **Exit 2:** the scanner itself failed. That is an internal problem: see "Failing safe".
+- **Exit 0:** nothing to report, and the hook is silent.
 
 **Output for each tool.** Every answer is one line of JSON on stdout, and the script always exits 0. Never using an exit code to deny is what lets each wiring command end in `; exit 0` (see "Wiring").
 
@@ -128,19 +136,25 @@ Each path is resolved against the payload's `cwd`, with `.` and `..` removed, an
 
 No script ever prints an allow decision.
 
-**Failing safe.** On any internal problem, the scripts print one warning line on stderr and exit 0. Problems include `jq` or `git` missing, a payload that won't parse, and a path the script can't resolve. The wiring commands fail safe too:
-- each one ends in `; exit 0`;
-- each one uses only syntax that both bash and PowerShell parse: a `bash "<path>" --platform=…` call, `;`, and `exit 0`. There are no `[ ]` tests, `&&`, redirects or `$(…)`.
+**Failing safe.** On any internal problem, the scripts print one warning line on stderr and exit 0. Problems include:
+- `jq` or `git` missing;
+- a payload that won't parse;
+- a path the script can't resolve;
+- `directory-scan.sh` exiting 2.
 
-So on native Windows, where Copilot hands the `.claude/settings.json` command to PowerShell, the command runs, finds nothing, and exits 0. `.github/hooks/platform-skills.json` gives every entry `"powershell": "exit 0"`.
+The wiring commands fail safe too. Each is `bash -c '<bash script>'; exit 0`:
+- The bash work sits inside one single-quoted argument. Outside it there is only a command name, a quoted string, `;` and `exit 0`, which bash and PowerShell both parse.
+- Inside, the script exits 0 quietly when `CLAUDE_PROJECT_DIR` is unset or the hook script is missing. Copilot on Linux and macOS therefore gets no error line on every edit.
+
+`.github/hooks/platform-skills.json` gives every entry `"powershell": "exit 0"`. On native Windows, a PowerShell run of the `.claude/settings.json` command either fails to find `bash` or runs it on a missing path, and then `; exit 0` ends the hook. `cmd.exe` would not treat `;` as a separator. The builder checks which shell Copilot uses there (see "Left to the builder").
 
 **Running once per call.** The Copilot tools also read `.claude/settings.json`, so the Claude wiring has to step aside there. Two layers:
-1. The `.claude/settings.json` command points at `$CLAUDE_PROJECT_DIR/scripts/hooks/…`. Claude Code sets that variable. The Copilot hooks reference doesn't mention it, so under Copilot the path resolves to nothing, `bash` fails to find the script, and `; exit 0` ends the hook.
+1. The `.claude/settings.json` command needs `CLAUDE_PROJECT_DIR`, and exits 0 quietly without it. Claude Code sets that variable. The Copilot hooks reference doesn't mention it.
 2. If Copilot does set the variable, the script checks the payload for `transcript_path`. Claude Code always sends that field, and the Copilot reference doesn't list it. Without it, the script exits 0 and leaves the call to the `.github/hooks` wiring.
 
 If the recorded payloads show Copilot sends both, the builder looks for another field that differs in the recordings, for example Copilot's `timestamp`, and uses that. If no field is reliable, a duplicate message is accepted (see "Anti-goals") and noted in the PR.
 
-**Override.** If the person who starts the tool sets `PLATFORM_SKILLS_ALLOW_GENERATED_EDITS=1`, the guard allows the edit. An agent can't set this variable for its own hook process.
+**Override.** If the person who starts the tool sets `PLATFORM_SKILLS_ALLOW_GENERATED_EDITS=1` in its environment, the guard allows the edit. This is for a deliberate hand edit, not for agents. Agents are told not to set it.
 
 **Time limits.** The guard gets 10 seconds and the scan 30. On a timeout, both tools let the call through.
 
@@ -153,10 +167,10 @@ If the recorded payloads show Copilot sends both, the builder looks for another 
   "hooks": {
     "PreToolUse": [{ "matcher": "Edit|Write|MultiEdit|NotebookEdit",
       "hooks": [{ "type": "command", "timeout": 10,
-        "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-generated.sh\" --platform=claude; exit 0" }] }],
+        "command": "bash -c 'f=\"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-generated.sh\"; [ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -f \"$f\" ] || exit 0; exec bash \"$f\" --platform=claude'; exit 0" }] }],
     "PostToolUse": [{ "matcher": "Edit|Write|MultiEdit",
       "hooks": [{ "type": "command", "timeout": 30,
-        "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/scan-on-edit.sh\" --platform=claude; exit 0" }] }]
+        "command": "bash -c 'f=\"$CLAUDE_PROJECT_DIR/scripts/hooks/scan-on-edit.sh\"; [ -n \"$CLAUDE_PROJECT_DIR\" ] && [ -f \"$f\" ] || exit 0; exec bash \"$f\" --platform=claude'; exit 0" }] }]
   }
 }
 ```
@@ -222,7 +236,7 @@ Frontmatter: `name: directory-probe`, a description and `disable-model-invocatio
 - **Getting the result:** the result arrives 6 to 7 minutes after the push. The person reads the version's entry on the Versions tab and pastes the findings in. An agent with a browser tool may read it with the person's OK.
 - **What the results mean:**
   - Labels depend on each file's content but not on keywords. Confirm a fix in the real file, not with grep.
-  - A version whose only finding is "Earlier versions didn't pass" is clean. Appeal it.
+  - A version whose only finding is "Earlier versions didn't pass" is clean. If it is the clean candidate, appeal it. If it carries probe copies, push the clean candidate first, wait for its result, and appeal that.
   - "Needs a person's approval" doesn't always come back the same for the same content.
 - **Rules:**
   - Never push to a branch whose submission has an open appeal: a new version closes the appeal. Ask before every push whether an appeal is open.
@@ -272,12 +286,13 @@ There is no committed `.mcp.json`. Context7 is an outside service, so turning it
   - Copilot `apply_patch` touching a generated file;
   - a PascalCase Copilot payload without `transcript_path`, which must produce no output;
   - a path outside the repository;
-  - a path with `..` that resolves into `plugins/`.
+  - a path with `..` that resolves into `plugins/`;
+  - a scanner failure (exit 2), which must produce a warning on stderr and no report.
 - **With `jq` removed from `PATH`,** both scripts exit 0 and print one warning.
 - **The wiring:**
   - both files parse;
   - every command names a script that exists;
-  - the `.claude/settings.json` commands exit 0 with `CLAUDE_PROJECT_DIR` unset, and when run from a subfolder;
+  - the `.claude/settings.json` commands exit 0 with no output on stdout or stderr when `CLAUDE_PROJECT_DIR` is unset, when the script is missing, and when run from a subfolder;
   - every wiring command also exits 0 under `pwsh -NoProfile -Command`, with no output on stdout. The GitHub-hosted Ubuntu runners ship PowerShell; skip this check with a notice where `pwsh` is missing.
 - **Skill and agent files:**
   - `name` matches the folder and uses lowercase letters and hyphens;
@@ -295,6 +310,7 @@ There is no committed `.mcp.json`. Context7 is an outside service, so turning it
 - **The exact Claude Code JSON keys for the deny and for the PostToolUse context.** Take them from the [hooks reference](https://code.claude.com/docs/en/hooks), and check each in a real session.
 - **Whether `model: sonnet` and the Context7 tool names load cleanly in VS Code and the Copilot CLI.** Drop whatever breaks loading.
 - **Whether `/release` clashes with a built-in command in any of the tools.** If it does, rename it `platform-release`.
+- **Which shell Copilot uses for a `command` on native Windows.** If it is PowerShell, the wiring above is safe. If it is `cmd.exe`, find a form that every shell parses. If there is none, say so in `CONTRIBUTING.md`, and tell native-Windows Copilot users to turn repository hooks off.
 - The wording of the skills and of `CONTRIBUTING.md`, and how the tests are structured.
 
 ## Calls made after the design review
@@ -310,6 +326,7 @@ A reviewer read this design as its builder would. These answers to their questio
 
 - **Copilot hooks are in preview,** and the payload format can change. The recorded fixtures and the fail-safe rule limit the damage to a missing check, never a blocked edit.
 - **VS Code finds `.claude/skills/` through a default that is deprecated** (`chat.agentSkillsLocations`). If VS Code stops reading it, the skills disappear from VS Code but stay in the other tools. The fix would be a copy in `.github/skills/`.
+- **Native Windows with Copilot is the one case where a hook could block edits.** That happens if Copilot runs `command` through a shell where `; exit 0` doesn't work. It affects only Copilot on native Windows, not WSL. The builder's check above settles it.
 - **`renovate-gate` will load the hooks.** It doesn't edit generated files, so the expected effect is none. Check the first run after merge.
 
 ## Rollout
