@@ -205,6 +205,19 @@ steps:
 
 ### SHA pinning checklist
 
+Resolve a tag to its commit SHA from the action's public repository. `git ls-remote` needs no GitHub login; write the action's owner and repository out in full:
+
+```bash
+# A lightweight tag prints one line: that SHA is the commit.
+# An annotated tag prints a second line, refs/tags/<tag>^{}: that SHA is the commit,
+# and the first line is the tag object. Pin the commit.
+git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'
+```
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, the GitHub API gives the same answer:
+
 ```bash
 # Resolve a tag to its commit SHA. Write the action's owner and repository out:
 # gh api replaces a literal {owner} or {repo} with the current repository.
@@ -213,6 +226,8 @@ gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'
 # See which kind of tag it is: "commit" (lightweight) or "tag" (annotated)
 gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '.object.type'
 ```
+
+[//]: # (/full-plugin-only)
 
 Add the version as a comment so reviewers can audit without resolving the SHA manually:
 
@@ -250,7 +265,13 @@ jobs:
 - Never print a secret in a `run:` step, not even to debug: GitHub masks the exact secret string, but a transformed copy (base64, JSON-escaped, split across lines) prints in clear
 - Mask a value a step generates at runtime (a token returned by an API, for example) with the `::add-mask::` workflow command before anything can print it
 - Rotate long-lived tokens on a schedule; prefer OIDC to eliminate them
-- Audit secret usage: `gh secret list` and `gh secret list --env <env>`
+- Audit secret usage: the repository's **Settings > Secrets and variables > Actions** page lists its secrets, and each environment's page under **Settings > Environments** lists that environment's secrets. Ask the user what those pages show; the values are never shown there or needed
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, list the same names from the terminal: `gh secret list` for the repository and `gh secret list --env <env>` for one environment.
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -358,7 +379,13 @@ Work out the `sub` claim from the run's context instead of requesting the OIDC t
     #   anything else                 -> repo:<repo>:ref:<ref>
 ```
 
-A repository or organization can replace the default format. Check with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`: `"use_default": false` means the claim is built from `include_claim_keys` instead. Compare the result with the trust policy's `token.actions.githubusercontent.com:sub` condition.
+A repository or organization can replace the default format with a custom subject template, set through GitHub's REST API; the claim is then built from the claim keys the template lists (`include_claim_keys`). Ask the user, or an organization admin, whether theirs has one and which keys it lists. Compare the format in use with the trust policy's `token.actions.githubusercontent.com:sub` condition.
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, read the repository's setting instead of asking: `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. `"use_default": false` means the claim is built from `include_claim_keys`.
+
+[//]: # (/full-plugin-only)
 
 **Expression evaluates to empty**
 
@@ -380,11 +407,21 @@ actionlint .github/workflows/<workflow>.yml
 
 # Audit the same file for security findings — a valid workflow can still be unsafe
 zizmor --strict-collection .github/workflows/<workflow>.yml
+```
 
+For recent run failures, ask the user to open the workflow in the repository's **Actions** tab, pick the failed run, and paste the log of the failed step.
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, read the runs and the failed steps' logs from the terminal instead:
+
+```bash
 # Check recent run failures with full logs
 gh run list --workflow <workflow>.yml --limit 10
 gh run view <run-id> --log-failed
 ```
+
+[//]: # (/full-plugin-only)
 
 `actionlint` and `zizmor` do not overlap. `actionlint` answers "is this workflow **valid**" (syntax, expression types, `shellcheck` on `run:`). `zizmor` answers "is this workflow **safe**" (template injection, credential persistence, unpinned `uses:`, over-broad `permissions:`, impostor commits). Run both. For the full audit catalogue, policy file, and CI gate: `/platform-skills:zizmor`.
 
@@ -392,12 +429,22 @@ gh run view <run-id> --log-failed
 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
-| A job pushes a commit or tag (the promote job) and no `push` workflow starts | Events created with the repository's `GITHUB_TOKEN` do not create workflow runs. Only `workflow_dispatch` and `repository_dispatch` always do, and a pull request it opens or updates gets runs that wait for approval | `gh run list --workflow <workflow>.yml --limit 5` shows no run for the pushed SHA | Push with a GitHub App installation token, or start the next workflow with `workflow_dispatch` |
+| A job pushes a commit or tag (the promote job) and no `push` workflow starts | Events created with the repository's `GITHUB_TOKEN` do not create workflow runs. Only `workflow_dispatch` and `repository_dispatch` always do, and a pull request it opens or updates gets runs that wait for approval | The workflow's run list in the **Actions** tab shows no run for the pushed SHA | Push with a GitHub App installation token, or start the next workflow with `workflow_dispatch` |
 | Pull request from a fork: secrets are empty and a write call returns `Resource not accessible by integration`, although `permissions:` grants write | Apart from `GITHUB_TOKEN`, secrets are not passed to a run triggered from a fork, and `permissions:` can add or remove read access for a fork but typically cannot grant write | `github.event.pull_request.head.repo.fork` is `true` for that run | Skip the writing step for forks with that condition. Do not switch to `pull_request_target` and check out the pull request head (Common mistakes) |
-| A required check is green although its job never ran | A skipped job reports its status as Success and does not block the merge, even when it is a required check | `gh run view <run-id> --json jobs` lists the job with conclusion `skipped` | Do not hang a required check on a job whose `if:` can skip it, and do not skip a required workflow with `paths` or `branches` filters: GitHub's documentation says not to |
+| A required check is green although its job never ran | A skipped job reports its status as Success and does not block the merge, even when it is a required check | The run's page in the **Actions** tab marks the job as skipped | Do not hang a required check on a job whose `if:` can skip it, and do not skip a required workflow with `paths` or `branches` filters: GitHub's documentation says not to |
 | A pull request sits in the merge queue and the merge fails | Required checks run by Actions are not triggered for a merge group unless the workflow also has the `merge_group` trigger, so the required status is never reported | The workflow's `on:` has `pull_request` and no `merge_group` | Add `merge_group:` to `on:` in every workflow that provides a required check |
-| A SHA resolved from a tag is not a commit | For an annotated tag, `git/ref/tags/<tag>` returns the tag object: `.object.type` is `tag`, not `commit`. `azure/login` `v3.1.0` is one | `gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '.object.type'` | Resolve with `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'`, which returns the commit for both kinds of tag |
+| A SHA resolved from a tag is not a commit | An annotated tag is an object of its own: the tag's ref points to the tag object, which points to the commit. `azure/login` `v3.1.0` is one | `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'` prints a second line, ending in `^{}`, for an annotated tag | Pin the SHA on the `^{}` line, the commit, not the first line's tag object |
+
+[//]: # (full-plugin-only)
+
+When the GitHub CLI resolves the SHA:
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| A SHA resolved from a tag through the API is not a commit | For an annotated tag, `git/ref/tags/<tag>` returns the tag object: `.object.type` is `tag`, not `commit` | `gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '.object.type'` | Resolve with `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'`, which returns the commit for both kinds of tag |
 | `gh api repos/{owner}/{repo}/...` returns 404, or data for the wrong repository | `gh api` replaces a literal `{owner}`, `{repo}` or `{branch}` with the repository of the current directory, or the one in `GH_REPO`, so an action's tag is looked up in your own repository | `gh api --help` describes the placeholders | Write the action's owner and repository out in full |
+
+[//]: # (/full-plugin-only)
 
 ---
 

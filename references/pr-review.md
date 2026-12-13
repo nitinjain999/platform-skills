@@ -13,6 +13,14 @@ Use this reference when running `/platform-skills:pr-review` or when manually pe
 
 ## How to Run a PR Review
 
+The review reads the pull request's diff. Ask the user to paste it: the pull request's "Files changed" tab shows it. In the user's checkout of the branch, `git diff <base>...HEAD` prints the same changes, where `<base>` is the up-to-date branch the pull request merges into (for example `origin/main` after `git fetch`). The three dots compare against the commit where the branch left `<base>`, as the "Files changed" tab does.
+
+The open review threads (bot comments to triage) come from the user too: ask them to paste each unresolved thread with its file, line and replies, and any conversation comment to answer. The pull request's "Files changed" and "Conversation" tabs show them.
+
+[//]: # (full-plugin-only)
+
+With the user's yes, take the diff and the threads from GitHub instead (read-only):
+
 ```bash
 # Get the diff for a PR
 gh pr diff 42
@@ -35,6 +43,8 @@ gh api graphql -f query='
   }
 }'
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -520,6 +530,12 @@ When a PR has open review threads from Copilot, GitHub Actions bots, Dependabot,
 
 ### Listing and resolving threads
 
+The unresolved threads come from the user, pasted into the conversation: each with its author, file, line and whole reply chain. The pull request's "Files changed" and "Conversation" tabs show them. A thread the user leaves out is not triaged in this pass.
+
+[//]: # (full-plugin-only)
+
+With the user's yes, list them from GitHub instead:
+
 ```bash
 # List all unresolved threads (read-only)
 gh api graphql -f query='
@@ -528,16 +544,18 @@ gh api graphql -f query='
     pullRequest(number: <PR>) {
       reviewThreads(first: 20) {
         nodes {
-          id isResolved
-          comments(first: 1) { nodes { path body } }
+          id isResolved path line
+          comments(first: 1) { nodes { body } }
         }
       }
     }
   }
-}' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, path}'
+}' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, path, line, body: .comments.nodes[0].body}'
 ```
 
-The user posts each reply they accept, and resolves its thread, on the pull request page or with the GitHub CLI in their own terminal.
+[//]: # (/full-plugin-only)
+
+The user posts each reply they accept, and resolves its thread, on the pull request page.
 
 [//]: # (full-plugin-only)
 

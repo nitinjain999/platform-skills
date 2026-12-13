@@ -51,7 +51,7 @@ Templates use slim-sprig (Go sprig subset):
 << inputs.tenant >>                          # simple substitution
 << inputs.tag | default "latest" >>          # default value
 << inputs.config | toYaml | nindent 4 >>     # serialize nested object
-<< if eq inputs.env "prod" >>3<< else >>1<< end >>  # conditional
+<< if eq inputs.stage "prod" >>3<< else >>1<< end >>  # conditional
 ```
 
 ---
@@ -242,9 +242,11 @@ spec:
             tag: "<< inputs.tag >>@<< inputs.digest >>"
 ```
 
-A private registry also needs `spec.secretRef` on the provider, naming the registry's pull Secret.
+A provider that reads a private registry needs sign-in settings; the [ResourceSetInputProvider reference](https://fluxoperator.dev/docs/crd/resourcesetinputprovider/) covers them.
 
 [//]: # (full-plugin-only)
+
+For a private registry, `spec.secretRef` on the provider names the registry's pull Secret:
 
 ```yaml
 # ResourceSetInputProvider app-image

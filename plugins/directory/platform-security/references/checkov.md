@@ -180,37 +180,7 @@ The skill never reads, exports, prompts for or passes a token. Terraform (`terra
 
 The skill never derives a token from the gh CLI, a credential file, or anywhere else on the machine.
 
-### Auth (CI)
-
-In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and hands it to Checkov in Checkov's own variable, so no `run:` step handles it. Prefer a short-lived GitHub App installation token limited to `contents: read` on the module repositories over a long-lived personal token:
-
-```yaml
-- uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-  id: modules-token
-  with:
-    client-id: ${{ vars.MODULES_READER_CLIENT_ID }}
-    private-key: ${{ secrets.MODULES_READER_PRIVATE_KEY }}
-    owner: my-org
-    repositories: terraform-modules,infra-modules
-    permission-contents: read
-
-- uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
-  with:
-    directory: terraform/aws
-    framework: terraform
-    download_external_modules: true
-    github_pat: ${{ steps.modules-token.outputs.token }}
-```
-
-### Other private sources
-
-| Source pattern | Local | CI (`checkov-action` input, from the CI secret store) |
-|---|---|---|
-| `app.terraform.io` or Terraform Enterprise | Plan mode: `terraform login <host>` once, then Terraform resolves the modules with its own login and Checkov scans the resolved plan, downloading nothing | `tf_registry_token`; for Terraform Enterprise also set `TF_HOST_NAME` in the step's `env:` |
-| Self-hosted VCS | Plan mode, or static mode where `git` can already reach the host | `vcs_base_url`, `vcs_username`, `vcs_token` |
-| Bitbucket | Plan mode, or static mode where `git` can already reach Bitbucket | `bitbucket_token`, or `bitbucket_username` with `bitbucket_app_password` |
-
-Detect which applies from the `source` URL pattern and name only that option. Never ask the user to paste a token into the session.
+Private modules in CI, and private sources other than Git, need access set up in the user's CI; the [checkov-action README](https://github.com/bridgecrewio/checkov-action) lists its inputs. Never ask the user to paste a token into the session.
 
 ---
 

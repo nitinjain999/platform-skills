@@ -368,7 +368,13 @@ On the target cluster (where the service lives):
 # Install multi-cluster extension
 linkerd multicluster install | kubectl apply -f -
 linkerd multicluster check
+```
 
+Linking gives the source cluster credentials for the target cluster: the link step reads a ServiceAccount token in the target cluster and writes it, as a kubeconfig, into Secrets that are applied in the source cluster. The user runs it, following the [Linkerd multicluster guide](https://linkerd.io/2-edge/tasks/multicluster/). Keep the generated manifest out of Git.
+
+[//]: # (full-plugin-only)
+
+```bash
 # Generate link credentials for the source cluster
 linkerd multicluster link --cluster-name production > link-production.yaml
 ```
@@ -379,6 +385,8 @@ On the source cluster (where you want to consume the service):
 kubectl apply -f link-production.yaml
 linkerd multicluster check
 ```
+
+[//]: # (/full-plugin-only)
 
 ### Mirror a service
 

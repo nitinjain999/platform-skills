@@ -13,7 +13,7 @@ GKE cluster decisions, keyless identity and least-privilege IAM on Google Cloud.
 - Release channels and upgrades
 - Node pools
 - Private nodes and control-plane access
-- kubectl credentials
+- kubectl access
 - Workload Identity Federation for GKE
 - Workload Identity Federation for GitHub Actions
 - Least-privilege IAM
@@ -188,17 +188,19 @@ gcloud container clusters update payments-prod --location=europe-west4 \
 - **Rollback:** `gcloud container clusters update` with the previous flags. Record the describe output before the change.
 - **Confirm before running.** Move clients to the new path first, remove the old path second.
 
-## kubectl credentials
+## kubectl access
 
-kubectl authenticates to GKE through Google's kubectl authentication plugin, a client-go credential plugin that supplies short-lived tokens from the gcloud CLI's credentials (its active account, or Application Default Credentials if configured). Nobody copies a key or token by hand.
+If this session has a Kubernetes connector (an MCP server the user connected for cluster access), read the cluster through its tools. Otherwise the user points kubectl at the cluster themselves, the way their team does, and says which context to use. Check it with `kubectl config current-context`, then `kubectl get namespaces`, before the first command that changes anything.
 
-Check the active account (`gcloud config get-value account`) and that the plugin is installed and on PATH. Then point kubectl at the cluster the way your team does: on GKE the gcloud CLI writes one kubeconfig entry and switches the current context to it. Confirm with `kubectl config current-context` and `kubectl get namespaces`.
+kubectl authenticates to GKE through Google's kubectl authentication plugin, a client-go credential plugin that supplies short-lived tokens for the gcloud CLI's active account. Nobody copies a key or token by hand. For kubectl to reach a GKE cluster:
 
-Without an extra flag the entry uses the canonical endpoint: the external IP if enabled, else the internal IP, else the DNS address. `--dns-endpoint` selects the DNS-based endpoint (IAM-governed access); `--internal-ip` is for clients inside the VPC or a connected network.
+- The gcloud CLI has an active account: `gcloud config get-value account` names it.
+- The plugin is installed and on PATH: it prints a version when run with `--version`.
+- kubectl has an entry for the cluster that calls the plugin and points at an endpoint the client can reach. The user creates that entry the way their team does.
+
+The endpoint the entry uses is chosen when the entry is created: by default the canonical endpoint (the external IP if enabled, else the internal IP, else the DNS address). `--dns-endpoint` selects the DNS-based endpoint (IAM-governed access, which needs `container.clusters.connect`); `--internal-ip` is for clients inside the VPC or a connected network.
 
 The caller needs `container.clusters.get`; the least-privileged role with it is `roles/container.clusterViewer`. What the caller may do inside the cluster is decided by Kubernetes RBAC, or by IAM roles such as `roles/container.developer` when no RBAC rule matches.
-
-**Blast radius:** local only, but the current kubectl context changes, so the next kubectl command goes to this cluster. Say so before writing the entry on a machine that also holds other contexts. **Rollback:** `kubectl config use-context` with the previous context name; the other entries stay in the kubeconfig.
 
 ## Workload Identity Federation for GKE
 
@@ -398,7 +400,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Checkout must come first: auth exports its credentials file into the workspace
+      # Checkout must come first: it cleans the workspace, which would undo what auth sets up there for later steps
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
         with:
           project_id: YOUR_PROJECT_ID
@@ -406,10 +408,10 @@ jobs:
           service_account: YOUR_DEPLOYER_SA_EMAIL
 ```
 
-The job's remaining steps write the cluster's kubeconfig with Google's GKE credentials action (pinned to a full commit SHA like the steps above, with `cluster_name: payments-prod` and `location: europe-west4`) and then apply the manifest with `kubectl --namespace payments apply -f k8s/deployment.yaml`.
+The job's remaining steps run Google's GKE credentials action (pinned to a full commit SHA like the steps above, with `cluster_name: payments-prod` and `location: europe-west4`), which configures kubectl for the steps after it, and then apply the manifest with `kubectl --namespace payments apply -f k8s/deployment.yaml`.
 
 - `project_id`, `workload_identity_provider` and `service_account` are identifiers, not secrets. Without `service_account` the action uses direct federation.
-- The GKE credentials step needs at least `roles/container.clusterViewer` and exports `KUBECONFIG`. Its `use_dns_based_endpoint` and `use_internal_ip` inputs serve clusters without an external endpoint.
+- The GKE credentials step needs at least `roles/container.clusterViewer`, and the action configures kubectl for every later step in the job. Its `use_dns_based_endpoint` and `use_internal_ip` inputs serve clusters without an external endpoint.
 - **Blast radius:** every push to `main` changes the production Deployment once the environment's reviewers approve; the job can touch Deployments in `payments` only. **Rollback:** revert the commit; the workflow applies the previous manifest.
 
 ## Least-privilege IAM
@@ -431,7 +433,7 @@ Three questions narrow any binding: which role (the most limited predefined role
 
 | Role | Grants | Grant on |
 |---|---|---|
-| `roles/container.clusterViewer` | Get and list clusters; enough to write a kubeconfig entry for kubectl | Project |
+| `roles/container.clusterViewer` | Get and list clusters; the least a caller needs for kubectl to connect | Project |
 | `roles/container.viewer` | Read-only access to resources within clusters | Project |
 | `roles/container.developer` | Access to Kubernetes API objects inside clusters | Project |
 | `roles/container.clusterAdmin` | Management of clusters | Project |
@@ -539,20 +541,20 @@ kubectl describe networkpolicy --namespace payments
 | Evidence | Cause |
 |---|---|
 | The plugin command is not found | The plugin was never installed, or the gcloud CLI was reinstalled through another channel (component manager, apt, yum) and the plugin was not |
-| `no Auth Provider found for name "gcp"` | kubectl is built on client-go 1.26 or later, which no longer has the built-in provider the kubeconfig entry names |
+| `no Auth Provider found for name "gcp"` | kubectl is built on client-go 1.26 or later, which no longer has the built-in provider that kubectl's entry for the cluster names |
 | The deprecation warning | The client is older than 1.26 and still uses the built-in provider |
 | The gcloud CLI shows no active account | The gcloud CLI is not signed in, so the plugin has no credentials to present |
 
 **Fix:**
 1. Install the plugin through the same channel as the gcloud CLI, following [Install required plugins](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl#install_plugin), and bring the gcloud CLI up to date.
-2. Regenerate the kubeconfig entry for `payments-prod` with the gcloud CLI, as under "kubectl credentials" above.
-3. For a client older than 1.26, set `USE_GKE_GCLOUD_AUTH_PLUGIN=True` in the shell profile, then repeat step 2.
+2. Have the user recreate kubectl's entry for `payments-prod` the way their team does (see "kubectl access" above), so that the entry calls the plugin.
+3. For a client older than 1.26, set the environment variable `USE_GKE_GCLOUD_AUTH_PLUGIN=True` where kubectl and the gcloud CLI run, then repeat step 2.
 
 **Validation:** `kubectl get namespaces` returns the list.
 
-**Prevention:** build CI and workstation images with the gcloud CLI and the plugin from the same source. In GitHub Actions, Google's GKE credentials action by default writes a kubeconfig that does not depend on the plugin.
+**Prevention:** build CI and workstation images with the gcloud CLI and the plugin from the same source. In GitHub Actions, Google's GKE credentials action by default configures kubectl with a short-lived access token instead of the plugin.
 
-**Rollback:** the fix changes one kubeconfig entry and the current context; `kubectl config use-context` with the previous context name switches back.
+**Rollback:** the fix changes only kubectl's entry for `payments-prod`; the entries for other clusters stay as they were. If the current context changed, the user switches back to the previous one before the next kubectl command.
 
 ### Problem 3: an Autopilot cluster rejects or rewrites a workload's resource requests
 
@@ -602,12 +604,13 @@ Compare the `resources` block of a running Pod with the manifest in Git.
 | Evidence | Cause |
 |---|---|
 | The client's outgoing IP is not in the authorized networks | The client is new or its address changed |
-| The kubeconfig points at the external IP and the external endpoint is disabled | The entry predates `--enable-private-endpoint`, or was generated without `--internal-ip` |
-| IP access is disabled on the cluster | Only the DNS-based endpoint exists; the entry was generated without `--dns-endpoint` |
+| kubectl's entry for the cluster points at the external IP and the external endpoint is disabled | The entry predates `--enable-private-endpoint`, or was created without `--internal-ip` |
+| IP access is disabled on the cluster | Only the DNS-based endpoint exists; the entry was created without `--dns-endpoint` |
 
 **Fix, in order of preference:**
-1. If the cluster has the DNS-based endpoint: regenerate the entry with `--dns-endpoint` (see "kubectl credentials"). The caller needs `container.clusters.connect`.
-2. If the client is inside the VPC: regenerate the entry with `--internal-ip`.
+1. If the cluster has the DNS-based endpoint: the user recreates kubectl's entry for the cluster on that endpoint (`--dns-endpoint`, see "kubectl access"). The caller needs `container.clusters.connect`.
+2. If the client is inside the VPC: the user recreates the entry on the internal IP (`--internal-ip`).
+
 3. Otherwise add the client's range to the authorized networks:
 
 ```bash

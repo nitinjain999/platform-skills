@@ -120,9 +120,11 @@ For alerting, create Prometheus alerting rules that fire when `dora:change_failu
 
 MTTR requires a live incident feed. Two supported sources: **PagerDuty** and **OpsGenie**. Both use the same webhook → GitHub Actions → Pushgateway pattern.
 
+The user sets up the webhook in the incident tool's own settings, as the vendor docs linked below describe. This guide does not create it or call the tool's API.
+
 ### PagerDuty
 
-Configure a PagerDuty webhook (v3) to deliver `incident.triggered` and `incident.resolved` events to a GitHub Actions workflow dispatch endpoint or an intermediate relay.
+PagerDuty sends `incident.triggered` and `incident.resolved` events through a v3 webhook subscription; PagerDuty's [Generic Webhooks](https://docs.pagerduty.com/integrations/webhooks) page shows how to add one.
 
 Relevant fields from the PagerDuty webhook payload:
 
@@ -146,9 +148,11 @@ event:
 
 ### OpsGenie
 
-Configure an OpsGenie webhook integration to deliver `alert.created` and `alert.closed` events. The payload structure differs slightly but contains equivalent `createdAt` and `closedAt` timestamps.
+OpsGenie posts alert actions to a URL through its webhook integration, which [Integrate Opsgenie with Webhook](https://support.atlassian.com/opsgenie/docs/integrate-opsgenie-with-webhook/) describes. The payload structure differs slightly but contains equivalent `createdAt` and `closedAt` timestamps.
 
 ### GitHub Actions step — pushing incident metrics to Pushgateway
+
+The step runs in a workflow triggered by `repository_dispatch`. Its `client_payload` carries the incident ID, the trigger and resolve times as Unix timestamps, and whether a deploy caused the incident.
 
 ```yaml
 - name: Push MTTR incident metric

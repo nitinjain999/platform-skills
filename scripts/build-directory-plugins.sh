@@ -25,8 +25,10 @@
 #     reference loses its frontmatter (docs-site keys the directory rejects)
 #   - /platform-skills:<skill> becomes /<plugin>:<skill> for the plugin that
 #     ships that skill; naming a skill left out of the directory fails the build
-#   - a path under examples/, references/ or skills/ that this plugin does not
-#     ship becomes a link to that file at this version's tag. A path that
+#   - a path under examples/ that this plugin does not ship becomes a link to
+#     that file at this version's tag. A guide or skill (references/, skills/)
+#     it does not ship keeps its path and names the plugin that carries it: a
+#     link would have Claude read instructions from GitHub. A path that
 #     follows `/` or `$` is left alone, so $PLATFORM_SKILLS_HOME/examples/...
 #     and ${CLAUDE_PLUGIN_ROOT}/examples keep their meaning
 #
@@ -122,6 +124,9 @@ my %fmfields   = map { $_ => 1 } lines_of("$work/fmfields");
 my %ship     = map { $_ => 1 } lines_of("$work/shipset");
 my %all      = map { $_ => 1 } lines_of("$work/all");
 my %dirs     = map { $_ => 1 } lines_of("$work/dirs");
+# The directory plugin that ships each guide and skill, by title.
+my %owner;
+for (lines_of("$work/owner")) { my ($p, $t) = split /\t/; $owner{$p} //= $t; }
 
 open my $in, '<', $src or die "$src: $!";
 my $text = do { local $/; <$in> };
@@ -179,6 +184,11 @@ my @policy = (
   ['writes through the GitHub API'          => qr{gh api\b(?![^\n`|]*(?:-X|--method)\s?GET\b)(?!\s+graphql)[^\n`|]*?(?:\s(?:-X|--method)\s?(?:POST|PUT|PATCH|DELETE)\b|\s(?:-f|-F|--field|--raw-field|--input)\s)[^\n`]*}],
   ['runs a GraphQL mutation'                => qr~\bmutation\s*(?:\w+\s*)?(?:\(\s*\$|\{)[^\n`]*|\b(?:resolveReviewThread|unresolveReviewThread|addPullRequestReview\w*|addComment|minimizeComment|submitPullRequestReview)\b~],
   ['uploads scan results'                   => qr{--upload-sarif\b[^\n`]*|codeql-action/upload-sarif[^\n`]*}],
+  # Any GitHub CLI call, reads included: gh signs in with the user's own
+  # GitHub login, and the directory holds a plugin that runs it for a
+  # person's approval. Naming `gh` alone, as the README does, is fine.
+  ['runs the GitHub CLI with the user\'s login' => qr{\bgh +[a-z][\w-]*\b[^\n`]*}],
+  ['sets an image registry in a chart value' => qr{`[\w.]*registry[\w.]*`\s+to\s+`[^`\n]+`}i],
 );
 # A command continued over several lines with a trailing backslash is read as
 # one line, so `helm install name \` with the chart on the next line, or
@@ -266,15 +276,37 @@ $text = join '', map {
       elsif (exists $dirs{$path}) { "]($repo/tree/v$version/$path$slash)" }
       else                        { $& }
     }ge;
+    # A guide or skill this plugin does not ship is named by the plugin that
+    # carries it, never linked: a link would have Claude read instructions from
+    # GitHub, which the directory policy does not allow (section 2.F). Example
+    # files keep their link, for the user to compare with.
+    my @elsewhere;
     $line =~ s{(?<![\w/\$.\-\}])((?:examples|references|skills)/[A-Za-z0-9_./-]+)}{
       my $path = $1;
       my $tail = '';
       $tail = $1 if $path =~ s{([./]+)\z}{};
       if    (exists $ship{$path}) { "$path$tail" }
+      elsif ($path =~ m{^(?:references|skills)/} && (exists $all{$path} || exists $dirs{$path})) {
+        push @elsewhere, $path;
+        "$path$tail";
+      }
       elsif (exists $all{$path})  { "$repo/blob/v$version/$path$tail" }
       elsif (exists $dirs{$path}) { "$repo/tree/v$version/$path$tail" }
       else                        { "$path$tail" }
     }ge;
+    my %said;
+    for my $path (grep { !$said{$_}++ } @elsewhere) {
+      my $at = index($line, $path);
+      next if $at < 0;
+      my $end = $at + length $path;
+      my $ticks = () = substr($line, 0, $end) =~ /`/g;
+      if ($ticks % 2) {
+        my $close = index($line, '`', $end);
+        $end = $close + 1 if $close >= 0;
+      }
+      my $where = $owner{$path} ? "in the $owner{$path} plugin" : 'in the full platform-skills plugin';
+      substr($line, $end, 0) = " ($where)";
+    }
     while ($line =~ m{/platform-skills:([a-z0-9][a-z0-9-]*)}g) {
       next unless exists $excluded{$1};
       my $end = pos($line);
@@ -290,6 +322,11 @@ $text = join '', map {
   $line;
 } split /^/, $text;
 
+# Section 2.F of the directory policy: no instructions pulled from an outside
+# source. A guide or skill linked on GitHub would be one.
+while ($text =~ m{\Q$repo\E/(?:blob|tree)/[^/\s]+/((?:references|skills)/[^\s)`]+)}g) {
+  push @errors, "links to $1 on GitHub; name the plugin that ships it instead";
+}
 
 print $text;
 if (@errors) {
@@ -300,18 +337,29 @@ PERL
 
 failed=0
 mkdir "$work/out"
+
+# What each plugin ships, worked out for all of them first, so a guide that
+# another plugin carries can be named by that plugin (see the path rewrite).
+: > "$work/owner"
+while IFS=$'\t' read -r name title; do
+  awk -F'\t' -v p="$name" '$2 == p { print $1 }' "$work/skillmap" > "$work/skills-$name"
+  sed 's|.*|skills/&/SKILL.md|' "$work/skills-$name" > "$work/ship-$name"
+  # A guide named only inside a full-plugin-only block is not shipped: the
+  # block is dropped below, and nothing else in this edition points to it.
+  tr '\n' '\0' < "$work/ship-$name" \
+    | xargs -0 perl -0777 -ne 's{^\[//\]: # \(full-plugin-only\)[ \t]*\n.*?^\[//\]: # \(/full-plugin-only\)[ \t]*\n}{}gms; print' \
+    | grep -oE 'references/[A-Za-z0-9_.-]+\.md' \
+    | sort -u | comm -12 - "$work/all" >> "$work/ship-$name" || true
+  { cat "$work/ship-$name"; sed 's|.*|skills/&|' "$work/skills-$name"; } \
+    | awk -v t="$title" '{ print $0 "\t" t }' >> "$work/owner"
+done < <(jq -r '.plugins[] | "\(.name)\t\(.title)"' "$MAP")
+
 while IFS=$'\t' read -r name title; do
   stage="$work/out/$name"
   mkdir -p "$stage/.claude-plugin"
 
-  awk -F'\t' -v p="$name" '$2 == p { print $1 }' "$work/skillmap" > "$work/skills"
-  sed 's|.*|skills/&/SKILL.md|' "$work/skills" > "$work/ship"
-  # A guide named only inside a full-plugin-only block is not shipped: the
-  # block is dropped below, and nothing else in this edition points to it.
-  tr '\n' '\0' < "$work/ship" \
-    | xargs -0 perl -0777 -ne 's{^\[//\]: # \(full-plugin-only\)[ \t]*\n.*?^\[//\]: # \(/full-plugin-only\)[ \t]*\n}{}gms; print' \
-    | grep -oE 'references/[A-Za-z0-9_.-]+\.md' \
-    | sort -u | comm -12 - "$work/all" >> "$work/ship" || true
+  cp "$work/skills-$name" "$work/skills"
+  cp "$work/ship-$name" "$work/ship"
   # What the path rewrite leaves alone: shipped files and shipped skill folders.
   { cat "$work/ship"; sed 's|.*|skills/&|' "$work/skills"; } > "$work/shipset"
 

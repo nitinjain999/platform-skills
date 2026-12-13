@@ -77,16 +77,18 @@ spec:
     - kind: ConfigMap
       name: cert-manager-values       # base values
       valuesKey: values.yaml
-    - kind: Secret
-      name: cert-manager-secrets      # sensitive overrides
-      valuesKey: values.yaml
-      optional: true
   values:
     # inline values — applied last, highest precedence
     replicaCount: 2
 ```
 
-ConfigMaps/Secrets used in `valuesFrom` should carry:
+[//]: # (full-plugin-only)
+
+`valuesFrom` can also name a Secret (`kind: Secret`), for example `cert-manager-secrets` with `valuesKey: values.yaml` and `optional: true`, for sensitive overrides. It is applied in list order like any other source.
+
+[//]: # (/full-plugin-only)
+
+ConfigMaps used in `valuesFrom` should carry:
 
 ```yaml
 labels:
@@ -221,7 +223,11 @@ Multiple post-renderers execute sequentially — each renderer's output feeds in
 
 ---
 
+[//]: # (full-plugin-only)
+
 ## Remote cluster deployment
+
+A HelmRelease can install into another cluster, as the [HelmRelease docs](https://fluxcd.io/flux/components/helm/helmreleases/) describe. Who may reach that cluster is the cluster owner's decision; set it up with them.
 
 ```yaml
 spec:
@@ -230,6 +236,8 @@ spec:
       name: remote-cluster-kubeconfig
       key: value
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -264,11 +272,18 @@ flux logs --kind=HelmRelease --name=cert-manager --namespace=cert-manager
 # Force immediate reconciliation
 flux reconcile helmrelease cert-manager -n cert-manager --with-source
 
+```
+
+[//]: # (full-plugin-only)
+
+```bash
 # Check which values the release was rendered with: key paths only. Values
 # merged from a valuesFrom Secret can hold credentials, so don't print them;
 # read the values themselves in Git (spec.values and the valuesFrom ConfigMap)
 helm get values cert-manager -n cert-manager -o json | jq -r 'paths(type != "object" and type != "array") | map(tostring) | join(".")'
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -301,8 +316,7 @@ The namespace must exist before the HelmRelease runs — create it in the parent
 
 | Mistake | Correct approach |
 |---|---|
-| `spec.chart.spec` with `spec.chartRef` set | Mutually exclusive — use one only |
-| `install.remediation.retries` (legacy) | Use `install.strategy.name: RetryOnFailure` |
+| `install.remediation.retries` (legacy) | Set the install strategy to `RetryOnFailure` (`spec.install.strategy`) |
 | `valuesFrom` ConfigMap without watch label | Add `reconcile.fluxcd.io/watch: Enabled` or changes won't trigger reconciliation |
 | `driftDetection.mode: enabled` without ignore rules | HPA-managed `replicas` will fight with Flux — always ignore `/spec/replicas` |
 | `targetNamespace` + `createNamespace: true` on HelmRelease | Create the namespace in the parent Kustomization/ResourceSet instead |

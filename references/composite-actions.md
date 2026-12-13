@@ -1916,7 +1916,18 @@ echo "body=$(cat NOTES.md)" >> "$GITHUB_OUTPUT"
 
 **Cause:** The release workflow `git push --force` failed, or the `release.yml` was not triggered (wrong tag pattern).
 
-**Check:**
+**Check:** ask the user whether the latest run on the release workflow's page, `https://github.com/<owner>/<repo>/actions/workflows/release.yml`, ran for the `v1.2.0` tag and passed. Then compare the commits the two tags point to:
+
+```bash
+git ls-remote https://github.com/<owner>/<repo> \
+  'refs/tags/v1' 'refs/tags/v1^{}' 'refs/tags/v1.2.0' 'refs/tags/v1.2.0^{}'
+# A tag's commit is its ^{} line when it has one (annotated tag), else its plain line.
+# Both tags should point to the same commit after a successful release
+```
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, check the runs and both tags from the terminal instead:
 
 ```bash
 gh run list --workflow release.yml --limit 5
@@ -1924,6 +1935,8 @@ gh api repos/{owner}/{repo}/git/refs/tags/v1 | jq .object.sha
 gh api repos/{owner}/{repo}/git/refs/tags/v1.2.0 | jq .object.sha
 # Both should return the same SHA after a successful release
 ```
+
+[//]: # (/full-plugin-only)
 
 **Fix manually** (print for the maintainer's own terminal; do not run it: the force push moves `v1` for every consumer):
 

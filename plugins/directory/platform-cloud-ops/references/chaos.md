@@ -24,7 +24,7 @@ Both installs take their Helm values from `$PLATFORM_SKILLS_HOME/examples/chaos`
 
 ### Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.3 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.4 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 Install Litmus Chaos with the Helm chart from the [Litmus installation guide](https://docs.litmuschaos.io/docs/getting-started/installation): chart `litmus` pinned to version 3.9.0, release `chaos`, namespace `litmus` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/litmus-install-values.yaml`.
 
@@ -40,7 +40,7 @@ kubectl get pods -n litmus
 
 Install Chaos Mesh with the Helm chart from its [installation guide](https://chaos-mesh.org/docs/production-installation-using-helm/): chart `chaos-mesh` pinned to version 2.8.9, release `chaos-mesh`, namespace `chaos-mesh` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml` (`$PLATFORM_SKILLS_HOME/` as set in "Where the example files come from" above).
 
-From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
+Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`, and the notes say where the images now come from, which matters on a cluster that pulls only from approved image sources.
 
 Verify:
 ```bash

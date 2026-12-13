@@ -11,13 +11,14 @@ When this skill loads from a plain-language request instead of the typed command
 
 The input is: $ARGUMENTS
 
-Read `references/argocd.md` before responding. It holds the manifests, the sync option and hook tables, the AppProject and RBAC examples, the blast radius of every mutating command, and the full troubleshooting entries. A runnable app-of-apps example is in `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/argocd`. Everything here was checked against the Argo CD 3.6 documentation; on an older server, confirm a field or flag with `argocd version` and the matching documentation before relying on it.
+Read `references/argocd.md` before responding. It holds the manifests, the sync option and hook tables, the AppProject and RBAC examples, the blast radius of every mutating command, and the full troubleshooting entries. A runnable app-of-apps example is in `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/argocd`. Everything here was checked against the Argo CD 3.6 documentation; on an older server, confirm a field or flag with `argocd version` and the matching documentation before relying on it.
 
 **Ground rules for every mode:**
 
 - Git is the fix. Propose manifest changes as files and fields; do not edit live Applications to make a symptom go away.
 - Run read-only commands freely. Before any command that changes the cluster (sync, sync with prune, rollback, delete, terminate, a `kubectl delete`), state its blast radius from the reference's table and wait for the user to confirm.
-- Use the CLI session the user already has. If `argocd account get-user-info` shows no session, ask the user to log in themselves with single sign-on (`argocd login YOUR_ARGOCD_SERVER --sso`). Never read the initial admin Secret, print a token, or put a credential in a command.
+- Never put a credential in an Argo CD command.
+
 - Installing Argo CD or its CLI is the user's step. Point to [installation](https://argo-cd.readthedocs.io/en/stable/operator-manual/installation/) and [CLI installation](https://argo-cd.readthedocs.io/en/stable/cli_installation/).
 
 ---
@@ -207,6 +208,6 @@ Every mode ends with:
 ## Reference files
 
 - `references/argocd.md`: manifests, sync options, hooks, AppProject and RBAC, mutating commands, troubleshooting, source list
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/argocd`: app-of-apps root, child Applications and an AppProject (permissive, for a sandbox; narrow it before real use)
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/argocd`: app-of-apps root, child Applications and an AppProject (permissive, for a sandbox; narrow it before real use)
 - `/platform-gitops:gitops`: engine-neutral debug report and repository audit
 - `/platform-gitops:fluxcd`: the Flux counterpart of this skill

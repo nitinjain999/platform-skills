@@ -34,6 +34,8 @@ Steps:
    - **Incident triggered** (PagerDuty/OpsGenie webhook): push `dora_incident_start_timestamp`
    - **Incident resolved**: push `dora_incident_duration_seconds` and `dora_incident_caused_by_deploy`
 
+   The incident steps run when the team's incident tool reports an incident. The user connects that tool to the workflow in the tool's own settings, as its docs describe: [PagerDuty webhooks](https://docs.pagerduty.com/integrations/webhooks), [OpsGenie webhook integration](https://support.atlassian.com/opsgenie/docs/integrate-opsgenie-with-webhook/). This skill does not create the webhook or call either tool's API.
+
 4. Output: exact YAML to append to the existing workflow, using the Pushgateway job name convention `job/dora/instance/<repo-owner_repo-name>`. Sanitize `owner/repo` → `owner_repo` to avoid breaking Pushgateway path segments.
 
    Example deploy event step:
@@ -100,7 +102,11 @@ Steps:
 
    Each panel includes DORA performance band overlays as threshold regions (Elite/High/Medium/Low). A time range selector provides 30/60/90 day views.
 
-3. Import the complete dashboard. Copy `$PLATFORM_SKILLS_HOME/examples/dora/grafana-dashboard.json` (set as described under "Where the scripts come from" below) into the user's own repository as `grafana-dashboard.json`, so the dashboard they import is a reviewed, versioned file. Then import their copy, either in the Grafana UI (**Dashboards → New → Import**, upload the file) or through the HTTP API. `POST /api/dashboards/db` takes the dashboard wrapped in a `dashboard` field, with `id` set to null for a new dashboard:
+3. Import the complete dashboard. Copy `$PLATFORM_SKILLS_HOME/examples/dora/grafana-dashboard.json` (set as described under "Where the scripts come from" below) into the user's own repository as `grafana-dashboard.json`, so the dashboard they import is a reviewed, versioned file. Then the user imports their copy in the Grafana UI: **Dashboards → New → Import**, then upload the file, as Grafana's [Import dashboards](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/import-dashboards/) page shows.
+
+[//]: # (full-plugin-only)
+
+   Or import it through the HTTP API. `POST /api/dashboards/db` takes the dashboard wrapped in a `dashboard` field, with `id` set to null for a new dashboard:
    ```bash
    # Wrap the dashboard model in the request body the API expects
    jq '{dashboard: (. + {id: null}), overwrite: true, message: "DORA dashboard"}' \
@@ -115,6 +121,8 @@ Steps:
      -d @dora-dashboard-request.json
    ```
    A successful response has `"status": "success"` and the dashboard `uid` (`dora-metrics`). Grafana 12 and later also offer the newer `/apis/dashboard.grafana.app` dashboard API, which replaces the legacy `/api/dashboards/*` endpoints.
+
+[//]: # (/full-plugin-only)
 
 4. Threshold values for each performance tier are embedded directly in the panel JSON as threshold bands. Update them in the panel `thresholds` field if your organisation uses different band definitions.
 
@@ -211,7 +219,7 @@ Steps:
    | What you see | Why | How to check | What to do |
    |---|---|---|---|
    | Every series carries the Pushgateway's own `instance`, with `exported_job` and `exported_instance` beside it | The scrape job lacks `honor_labels: true`, so Prometheus renames the pushed `job` and `instance` labels | Run the `dora_deployment_timestamp` Prometheus query from **Validation** under Mode: instrument, and look for `exported_instance` | Set `honor_labels: true` in the scrape config for the Pushgateway |
-   | Deployment Frequency is lower than the pipeline's run count | Pushgateway holds one value per metric and group, and `changes()` sees only scraped samples: two deploys of one repository inside one scrape interval count once | Compare `changes(dora_deployment_timestamp{env="production"}[30d])` with the successful runs in the same window: `gh run list --workflow deploy.yml --status success --limit 200 --json createdAt` | Say so beside the number, or count deploys from the pipeline's own records for a service that deploys many times an hour |
+   | Deployment Frequency is lower than the pipeline's run count | Pushgateway holds one value per metric and group, and `changes()` sees only scraped samples: two deploys of one repository inside one scrape interval count once | Compare `changes(dora_deployment_timestamp{env="production"}[30d])` with the successful runs of the deploy workflow in the same window, which that workflow's page under the repository's **Actions** tab lists when filtered by status | Say so beside the number, or count deploys from the pipeline's own records for a service that deploys many times an hour |
    | Lead time is 0 for every deploy | The workflow runs on a push to main, where `origin/main..HEAD` is empty, and `actions/checkout` fetches a single commit by default. The example step then falls back to the deploy time | Add `git log --oneline origin/main..HEAD` to the job: it prints nothing | Set `fetch-depth: 0` on checkout and measure from the commit of the previous production deploy: `git log --reverse --format=%ct <previous-deploy-sha>..HEAD` |
    | A push with a raw `owner/repo` in the URL path does not work | A `/` inside a label value breaks the grouping key in the URL path | Read the URL the step pushes to | Keep the `owner_repo` form the example uses, or suffix the label name with `@base64` and send the URL-safe base64 of the value |
 

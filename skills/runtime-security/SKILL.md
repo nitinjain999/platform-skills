@@ -1,6 +1,6 @@
 ---
 name: runtime-security
-description: "Detect threats inside running containers at the syscall level with Falco: install, write rules, route alerts. Use when asked to set up runtime threat detection, write a Falco rule, send Falco alerts to Slack, or debug a Falco rule that is not firing."
+description: "Detect threats inside running containers at the syscall level with Falco: install, write rules, route alerts. Use when asked to set up runtime threat detection, write a Falco rule, route Falco alerts, or debug a Falco rule that is not firing."
 argument-hint: "[install|rules|alerts|debug|harden] [description or symptom]"
 title: "Runtime Security Command"
 sidebar_label: "runtime-security"
@@ -22,7 +22,7 @@ When invoked with no arguments, ask before proceeding:
 What do you need?
   1. install  — deploy Falco on Kubernetes (EKS or GKE) with eBPF driver
   2. rules    — write and test a custom Falco rule
-  3. alerts   — configure Falcosidekick to route alerts (Slack, webhook, etc.)
+  3. alerts   — turn on Falcosidekick and its web UI to route alerts
   4. debug    — diagnose why a Falco rule is not firing
   5. harden   — map runtime Falco alerts to Kyverno admission policies
 
@@ -37,7 +37,7 @@ Before `install`, check for another eBPF agent: `kubectl get ds -A | grep -iE 'n
 **Q2 — Context** (after mode selected, one at a time):
 - **install**: `Which cloud platform? EKS / GKE / other (specify node OS if known):`
 - **rules**: `Describe the behaviour to detect (e.g. "shell spawned in a container", "unexpected outbound connection"):`
-- **alerts**: `Which output destination? Slack / webhook / PagerDuty / other:`
+- **alerts**: `Is Falcosidekick already running in the falco namespace? (yes / no):`
 - **debug**: `Describe the symptom — which rule is not firing, and what event should trigger it?`
 - **harden**: `Which Falco alert or rule output should block re-admission? (paste the alert or rule name):`
 
@@ -143,7 +143,7 @@ Steps:
 
 ## Mode: alerts
 
-Configure Falcosidekick to route Falco alerts to Slack, webhooks, or other outputs.
+Turn on Falcosidekick, which routes Falco alerts to the outputs its values name, and its web UI.
 
 Steps:
 1. Ask before upgrading the release, then install Falcosidekick alongside Falco: upgrade the `falco` release with the same chart and version (8.0.5) as in install mode, set `falcosidekick.enabled=true` and `falcosidekick.webui.enabled=true`, and pass both `$PLATFORM_SKILLS_HOME/examples/runtime-security/falco-values.yaml` and `$PLATFORM_SKILLS_HOME/examples/runtime-security/falcosidekick-values.yaml`.
@@ -165,7 +165,16 @@ helm upgrade --install falco falcosecurity/falco \
 
 [//]: # (/full-plugin-only)
 
-2. Configure Slack output in Falcosidekick values:
+2. Verify alerts reach Falcosidekick:
+   ```bash
+   kubectl port-forward -n falco svc/falco-falcosidekick-ui 2802:2802
+   # Open http://localhost:2802 — events appear in the UI
+   ```
+3. An output outside the cluster, such as a chat channel, a paging service or a webhook, sends every alert to that service and is reached with a URL or key the user keeps in their own secret store. The user adds it to the Falcosidekick values, as the [Falcosidekick README](https://github.com/falcosecurity/falcosidekick) describes. Never ask for that URL or key in the session.
+
+[//]: # (full-plugin-only)
+
+4. Example: a Slack output in the Falcosidekick values, with the webhook URL taken from the user's secret store:
    ```yaml
    falcosidekick:
      config:
@@ -177,12 +186,9 @@ helm upgrade --install falco falcosecurity/falco \
            Container: `{{ index .OutputFields "container.name" }}`
            Image: `{{ index .OutputFields "container.image.repository" }}`
    ```
-3. Verify alerts are routing:
-   ```bash
-   kubectl port-forward -n falco svc/falco-falcosidekick-ui 2802:2802
-   # Open http://localhost:2802 — events appear in the UI
-   ```
-4. Deduplication: set `slack.minimumpriority: warning` to suppress DEBUG/INFO noise
+5. Deduplication: set `slack.minimumpriority: warning` to suppress DEBUG/INFO noise
+
+[//]: # (/full-plugin-only)
 
 ## Mode: debug
 
@@ -210,7 +216,7 @@ Checklist (work through in order):
    ```bash
    kubectl run test --image=falcosecurity/event-generator:0.13.0 --restart=Never --rm -it -- run syscall
    ```
-5. **Is the priority too low?** If `falcosidekick.config.slack.minimumpriority: error`, rules with `priority: WARNING` are silently dropped. Adjust priority or threshold.
+5. **Is the priority too low?** An output whose `minimumpriority` is `error` silently drops rules with `priority: WARNING`. Adjust the priority or the threshold.
 6. **Is there a macro override?** Check if a built-in macro like `never_true` is shadowing your condition:
    ```bash
    kubectl exec -n falco daemonset/falco -- cat /etc/falco/falco_rules.yaml | grep -A3 "macro: <macro name>"
@@ -223,7 +229,7 @@ Map Falco runtime alerts to Kyverno admission policies to prevent redeployment o
 
 Steps:
 1. Explain the bridge pattern: Falco detects a runtime violation → alert metadata is added as a label/annotation to the offending Pod or Deployment → Kyverno admission policy blocks future admission of workloads with that label
-2. Ask before labelling, then label the offending workload (from an alert webhook handler or manual response):
+2. Ask before labelling, then label the offending workload (by hand, or from the team's own alert handler):
    ```bash
    kubectl label deployment <name> -n <namespace> \
      security.platform/falco-alert=critical
