@@ -1,0 +1,10 @@
+{
+  "hook_event_name": "PreToolUse",
+  "timestamp": "2026-12-13T08:00:00.000Z",
+  "session_id": "00000000-0000-0000-0000-000000000003",
+  "cwd": "__ROOT__",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "__ROOT__/plugins/directory/platform-cicd/README.md"
+  }
+}
