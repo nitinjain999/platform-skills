@@ -101,16 +101,14 @@ This ensures kustomize-controller merges fields rather than replacing the whole 
 
 ## Sync authentication
 
-The bootstrap Job applies the Secret the sync source signs in with on every run, taking it from `managed_resources.secrets_yaml`. Match the Secret name to `spec.sync.pullSecret` (defaults to `flux-system`). For a private OCI registry, the Secret holds a read-only registry token passed in through a Terraform variable.
+The bootstrap Job applies the Secret the sync source signs in with on every run, taking it from `managed_resources.secrets_yaml`. The Secret's name must match the one the `FluxInstance` sync settings reference.
 
-**Auth options:**
+**Auth options for a Git source:**
 
 | Method | Contents |
 |---|---|
 | Git PAT | `username`, `password` in `stringData` |
 | GitHub App | `githubAppID`, `githubAppInstallationOwner`, `githubAppPrivateKey` — preferred over PATs |
-
-> For OCI secrets embedded in YAML heredocs: single quotes inside JSON must be escaped — `replace(var.secret, "'", "''")`.
 
 > Secret values never appear in Terraform state — only a SHA-256 hash is persisted.
 
@@ -210,7 +208,7 @@ kubectl get fluxreport flux -n flux-system -o yaml
 
 ## Full example
 
-The module reads no kubeconfig: configure the `helm` and `kubernetes` providers in the calling root module, for example from your cluster module's outputs. Pin the module version; the [module README](https://github.com/controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap) lists the current release and inputs.
+The module does not configure its own providers: configure the `helm` and `kubernetes` providers in the calling root module, for example from your cluster module's outputs. Pin the module version; the [module README](https://github.com/controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap) lists the current release and inputs.
 
 ```hcl
 module "flux_bootstrap" {
@@ -235,5 +233,5 @@ module "flux_bootstrap" {
 }
 ```
 
-With a private sync registry, `managed_resources` also carries `secrets_yaml`, as in "Sync authentication" above.
+A sync source that signs in also needs `secrets_yaml` in `managed_resources`, as in "Sync authentication" above.
 

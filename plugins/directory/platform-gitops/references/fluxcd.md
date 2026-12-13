@@ -101,7 +101,7 @@ Separate repos for platform and application teams. A fleet repo orchestrates via
 
 ### Multi-repo (OCI-based / Gitless)
 
-Most advanced. `FluxInstance` syncs from an OCI registry. `ResourceSet` templates generate per-tenant resources. OCI artifacts are immutable, Cosign-signable, and require no Git credentials on clusters.
+Most advanced. `FluxInstance` syncs from an OCI registry. `ResourceSet` templates generate per-tenant resources. OCI artifacts are immutable, Cosign-signable, and clusters need no access to Git.
 
 Tag promotion strategy: `latest` → staging, `latest-stable` → production.
 
@@ -189,8 +189,8 @@ spec:
 ## Safety rules
 
 - Do not patch resources manually in-cluster and call that the deployed state.
-- Keep secrets out of plain Git unless encrypted and operationally justified.
-- Ensure controllers that need cloud access use workload identity rather than static keys where possible.
+- Keep sensitive values out of plain Git unless encrypted and operationally justified.
+- Give controllers that need cloud access a workload identity.
 - Treat Flux as the last-mile reconciler, not as the place to invent environment-specific business logic.
 
 ## Flux Operator and FluxInstance
@@ -203,24 +203,7 @@ The Flux Operator manages the full lifecycle of Flux controllers via a `FluxInst
 
 ### FluxInstance with gitless OCI sync (recommended)
 
-```yaml
-apiVersion: fluxcd.controlplane.io/v1
-kind: FluxInstance
-metadata:
-  name: flux
-  namespace: flux-system
-spec:
-  distribution:
-    version: "2.x"
-    registry: "ghcr.io/fluxcd"
-  sync:
-    kind: OCIRepository
-    url: "oci://ghcr.io/my-org/fleet-manifests"
-    ref: "latest"
-    path: "clusters/production"
-```
-
-A private registry also needs `spec.sync.pullSecret`, naming the Secret Flux pulls the artifact with; "Registry authentication" below covers where that Secret comes from.
+A gitless `FluxInstance` sets the Flux version to run (a semver range such as `2.x`), the registry the Flux controller images come from, and a sync source of kind `OCIRepository` with the artifact URL, the tag to follow, and the path to reconcile. Every field is in the [FluxInstance reference](https://fluxoperator.dev/docs/crd/fluxinstance/).
 
 ### Check FluxReport health
 
@@ -280,15 +263,13 @@ spec:
     semver: "1.x"
 ```
 
-A private registry also needs `spec.secretRef`, naming the registry's pull Secret (see "Registry authentication" below).
-
 ## Gitless (OCI-based) delivery
 
-The gitless model pushes manifests as OCI artifacts to a container registry. Flux pulls from the registry — no Git credentials on clusters, artifacts are immutable and can be signed.
+The gitless model pushes manifests as OCI artifacts to a container registry. Flux pulls from the registry, so clusters need no access to Git; artifacts are immutable and can be signed.
 
 **Why prefer gitless for Flux Operator deployments:**
 - No Git polling lag
-- No bot credentials on clusters
+- Clusters never write to Git
 - Artifacts are immutable and signable (Cosign)
 - Works natively with `FluxInstance.spec.sync.kind: OCIRepository`
 
@@ -310,8 +291,6 @@ spec:
   ref:
     tag: latest
 ```
-
-A private registry also needs `spec.secretRef`, naming the registry's pull Secret; a cloud registry uses `spec.provider` instead (see "Registry authentication" below).
 
 ### HelmRelease from OCI (recommended over HTTPS)
 
@@ -348,7 +327,7 @@ spec:
 
 ## Reactivity: reconcile.fluxcd.io/watch
 
-Adding the label `reconcile.fluxcd.io/watch: Enabled` to a ConfigMap or Secret causes any Kustomization or HelmRelease that references it via `substituteFrom` or `valuesFrom` to reconcile immediately when that resource changes — bypassing the normal poll interval.
+Adding the label `reconcile.fluxcd.io/watch: Enabled` to a ConfigMap causes any Kustomization or HelmRelease that references it via `substituteFrom` or `valuesFrom` to reconcile immediately when that resource changes — bypassing the normal poll interval.
 
 ```yaml
 apiVersion: v1
@@ -362,16 +341,16 @@ data:
   APP_VERSION: "1.4.2"
 ```
 
-Use this label on every ConfigMap or Secret referenced in `substituteFrom` or `valuesFrom`.
+Use this label on every ConfigMap referenced in `substituteFrom` or `valuesFrom`.
 
 ## Common mistakes
 
 | Mistake | Correct approach |
 |---|---|
 | Using `{{ inputs.field }}` in ResourceSet templates | Use `<< inputs.field >>` |
-| Setting both `spec.chart.spec` and `spec.chartRef` on a HelmRelease | These are mutually exclusive — use `spec.chartRef` for OCI, `spec.chart.spec` for HTTPS |
+| A HelmRelease with both `spec.chart.spec` and `spec.chartRef` | Keep one: `spec.chartRef` for OCI, `spec.chart.spec` for HTTPS |
 | Multiple `FluxInstance` resources in a cluster | Only one, must be named `flux` |
-| Using `RemediateOnFailure` or `install.remediation.retries` | Use `install.strategy.name: RetryOnFailure` |
+| Using `RemediateOnFailure` or `install.remediation.retries` | Set the install strategy to `RetryOnFailure` (`spec.install.strategy`) |
 | `OCIRepository` for a Helm chart without `layerSelector` | Set `layerSelector.mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip` |
 | Missing `reconcile.fluxcd.io/watch: Enabled` on `substituteFrom`/`valuesFrom` ConfigMaps | Add the label so changes trigger immediate reconciliation |
 | `gotk-sync.yaml` in repo root | Indicates `flux bootstrap` install — migrate to Flux Operator for lifecycle management |
@@ -385,7 +364,7 @@ Flux supports two image automation models. Use the gitless model for Flux Operat
 | Dimension | Git-based | Gitless (OCIArtifactTag) |
 |---|---|---|
 | How version flows | Flux commits updated tag back to Git | CI pushes new OCI artifact tag; Flux ResourceSet reads it |
-| Git credentials on cluster | Yes (deploy key with write access) | No |
+| Cluster writes to Git | Yes (needs write access to the repository) | No |
 | Audit trail | Git commit history | OCI registry tag history |
 | PR approval | Supported (push to branch, open PR) | Not applicable — version is the artifact tag |
 | Recommended for | Flux bootstrap installs, PR-gated promotion | Flux Operator deployments, fleet management |
@@ -456,8 +435,6 @@ spec:
     strategy: Setters
 ```
 
-A private registry also needs `spec.secretRef` on the `ImageRepository`, naming the registry's pull Secret (see "Registry authentication" below).
-
 Mark the image field in the deployment manifest:
 
 ```yaml
@@ -468,7 +445,7 @@ containers:
 
 ### Gitless image automation
 
-CI publishes a new OCI artifact tag. A `ResourceSetInputProvider` of type `OCIArtifactTag` polls the registry and feeds the selected tag into a `ResourceSet`, which generates the Kustomization or HelmRelease with the new version — no Git commit, no bot credentials.
+CI publishes a new OCI artifact tag. A `ResourceSetInputProvider` of type `OCIArtifactTag` polls the registry and feeds the selected tag into a `ResourceSet`, which generates the Kustomization or HelmRelease with the new version. Nothing is committed to Git.
 
 ```yaml
 apiVersion: fluxcd.controlplane.io/v1
@@ -510,39 +487,9 @@ spec:
             APP_IMAGE_TAG: "<< inputs.tag >>"
 ```
 
-A private registry also needs `spec.secretRef` on the `ResourceSetInputProvider`, naming the registry's pull Secret (see "Registry authentication" below).
-
 ### Registry authentication
 
-**Cloud registries (ECR, ACR, GAR): no Secret.** Set `spec.provider` and give `image-reflector-controller` a cloud identity. The controller then fetches short-lived registry tokens itself, so nobody creates, stores or refreshes a registry Secret.
-
-```yaml
-apiVersion: image.toolkit.fluxcd.io/v1
-kind: ImageRepository
-metadata:
-  name: my-app
-  namespace: flux-system
-spec:
-  image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/my-app
-  interval: 5m
-  provider: aws   # aws | azure | gcp; no secretRef, the controller's workload identity pulls
-```
-
-`OCIRepository` takes the same `spec.provider`, with the identity on source-controller. For gitless automation, the `ECRArtifactTag`, `ACRArtifactTag` and `GARArtifactTag` input provider types authenticate without a Secret. Identity setup per cloud: [Flux integrations](https://fluxcd.io/flux/integrations/).
-
-**Other private registries (GHCR, Docker Hub):** `secretRef` names a pull Secret holding a read-only token. The real token lives in your secret store; deliver the Secret with External Secrets Operator or as a SOPS-encrypted manifest, never as plain YAML in Git.
-
-**Registry-specific notes:**
-
-| Registry | Authentication | Token lifetime |
-|---|---|---|
-| AWS ECR | `provider: aws`; EKS Pod Identity or IRSA on the controller's service account, with `AmazonEC2ContainerRegistryReadOnly` or a repository-scoped policy | Short-lived; the controller requests new tokens itself |
-| Azure Container Registry (ACR) | `provider: azure`; Workload Identity with the `AcrPull` role | Short-lived; the controller requests new tokens itself |
-| Google Artifact Registry (GAR) | `provider: gcp`; Workload Identity with Artifact Registry Reader | Short-lived; the controller requests new tokens itself |
-| GitHub Container Registry (GHCR) | `secretRef`; PAT with `read:packages` only, or a GitHub App token | PATs follow your expiry policy; App tokens expire, so automate refresh |
-| Docker Hub | `secretRef`; access token | No expiry; rate limiting applies to anonymous pulls, so always authenticate |
-
-After adding an IRSA or Workload Identity annotation to the controller's service account, restart the controller so it picks up the role.
+A source that pulls from a private or cloud registry needs sign-in settings. Prefer a workload identity on the controller to a stored registry token; [Flux integrations](https://fluxcd.io/flux/integrations/) covers the setup for each cloud.
 
 ### Troubleshooting image automation
 
@@ -565,14 +512,15 @@ kubectl -n flux-system describe imageupdateautomation flux-system
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ImageRepository` not ready, auth error | Cloud identity missing, or registry Secret missing, wrong, or expired | ECR/ACR/GAR: check `spec.provider`, the controller service account's identity annotation and its registry role. Other registries: rotate the token in your secret store and let ESO or SOPS update the registry Secret |
 | `ImagePolicy` shows no `latestImage` | No tags match the policy range | Verify pushed tags conform to the semver range; check with `crane ls <image>` |
 | No Git commit despite policy selecting a tag | Marker comment absent or malformed in manifest | Confirm the `# {"$imagepolicy": "..."}` comment is on the same line as `image:` |
-| `ImageUpdateAutomation` failing to push | Deploy key lacks write access to the branch | Rotate the deploy key with write permission; or use a GitHub App token |
+| `ImageUpdateAutomation` failing to push | The automation has no write access to the branch | Give it write access to that branch, through a deploy key that allows writes or a GitHub App |
+
+An `ImageRepository` that is not ready with an auth error can't sign in to its registry; see "Registry authentication" above.
 
 ### Safety rules for image automation
 
 - Set `push.branch` to a staging branch for staging clusters. For production, prefer committing to a release branch and merging via PR rather than direct `main` pushes.
-- Restrict the automation's Git credentials to the specific path it manages — do not reuse the bootstrap deploy key.
+- Give the automation its own write access, separate from the access Flux uses to read the repository.
 - Use `semver` ranges rather than `latest` or `alphabetical` unless the registry enforces a reliable tag convention.
-- For cloud registries, use `spec.provider` with workload identity instead of a registry Secret, so no long-lived or hand-refreshed registry token exists.
+

@@ -36,7 +36,7 @@ Each skill keeps only `name` and `description` in its frontmatter here, so no ar
 - `/platform-gitops:fluxcd`: Flux CD entry point: routes a Flux problem to a live debug trace, a repo audit or a Helm chart review.
 - `/platform-gitops:gitops`: Debug live GitOps failures in Flux CD or Argo CD and audit a GitOps repository read-only.
 - `/platform-gitops:progressive-delivery`: Canary releases with Flagger on Flux: shift traffic in steps, gate on metrics, promote or roll back automatically.
-- `/platform-gitops:renovate`: Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it.
+- `/platform-gitops:renovate`: Generate renovate.json for the dependency files in a repo, plus a CI workflow that validates it.
 - `/platform-gitops:terraform`: Review Terraform code or a plan for validation failures, blast radius, IAM risk and state impact.
 
 ## The other plugins
