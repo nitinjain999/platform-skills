@@ -322,6 +322,12 @@ Checked against the official docs on 2026-12-13:
 - **Context7 in the agent:** the agent lists `mcp__context7__resolve-library-id` and `mcp__context7__query-docs`, for a server added under the name `context7`. VS Code and the Copilot CLI ignore tools they don't have. Claude Code launched the agent with both names unresolved.
 - **Turning hooks off:** `disableAllHooks` in `.claude/settings.local.json` (Claude Code), `chat.useHooks` in User settings (VS Code), and `disableAllHooks` in a repository settings file or in `.github/hooks/platform-skills.json` (Copilot CLI and cloud agent, for everyone). See `CONTRIBUTING.md`.
 - **A repository reached through a symlink:** a path is matched against the root as the hook sees it, the root's physical path, and the physical path of the nearest existing folder.
+- **Which calls count:** only the edit tools, even under a wiring without a matcher. `str_replace_editor`'s `view` is a read. Patch headers count only in `apply_patch`, so a file whose text shows a patch isn't taken for one.
+
+Still open, and on the PR's checklist:
+
+- **Real Copilot payloads.** The Copilot fixtures in `tests/fixtures/hooks/` follow the docs and were written by hand. Nothing has been recorded from VS Code or the Copilot CLI yet. If a field name differs, the guard and the scan do nothing in those tools: they fail open.
+- **Duplicate runs.** Whether Copilot sends `transcript_path` when it runs the `.claude/settings.json` wiring is unchecked.
 
 ## Calls made after the design review
 

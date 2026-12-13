@@ -10,7 +10,7 @@ The Claude plugin directory scans each version of a submitted directory plugin (
 
 ## Probes run on the real submissions
 
-There are no separate test listings. To probe a plugin, the maintainer points that plugin's real submission at a probe branch in the directory's publisher portal. By convention the branch is `directory/<plugin>-probe`. Submission IDs are never committed to this repository.
+There are no separate test listings. To probe a plugin, the maintainer points that plugin's real submission at a probe branch in the directory's publisher portal. The branch names are short, such as `directory/cicd-probe` for `platform-cicd` (`git branch -r | grep directory/` lists them). Ask the maintainer which branch the submission tracks, and use exactly that name: a push to any other branch reaches no submission. Submission IDs are never committed to this repository.
 
 So a probe version can be published or appealed. Two hard rules follow:
 
@@ -53,7 +53,7 @@ This writes only git objects and a temporary index. It creates no branch and cha
 
 ```bash
 set -euo pipefail
-plugin=platform-cicd               # the directory plugin being probed
+plugin=platform-cicd               # the folder under plugins/directory/ being probed
 work=/tmp/tmp.XXXXXXXX             # the folder from step 1
 message="probe(platform-cicd): <what this version tests>"
 
@@ -90,8 +90,9 @@ diff -r "$check/plugins/directory/<plugin>" "<work>/build/<plugin>" && echo "byt
 Ask whether the submission has an open appeal. If it has, stop. Otherwise ask for a yes, naming the submission (plugin and branch), the files the version adds (the probe copies, or "none: the clean candidate"), and saying that the push replaces the version the directory is scanning. Then:
 
 ```bash
+branch=directory/cicd-probe   # exactly the branch the submission tracks, as the maintainer named it
 git fetch origin
-git push --force-with-lease origin <commit>:refs/heads/directory/<plugin>-probe
+git push --force-with-lease origin <commit>:refs/heads/$branch
 ```
 
 ## 5. Get the result

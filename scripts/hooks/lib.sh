@@ -33,8 +33,9 @@ hook_init() {
   done
   HOOK_ROOT="$(cd "$HOOK_LIB_DIR/../.." 2>/dev/null && pwd)" || HOOK_ROOT=""
   HOOK_ROOT_PHYS="$(cd "$HOOK_LIB_DIR/../.." 2>/dev/null && pwd -P)" || HOOK_ROOT_PHYS=""
-  # A bash builtin, not cat: nothing before the jq check needs another program.
-  IFS= read -r -d '' HOOK_PAYLOAD || true
+  # cat, not read -d '': from a pipe, read takes one byte per system call, and
+  # a large Write would use up the guard's time limit before any check.
+  HOOK_PAYLOAD="$(cat)"
 
   if [ -n "${PLATFORM_SKILLS_HOOK_LOG:-}" ]; then
     { printf '%s' "$HOOK_PAYLOAD" | tr '\r\n' '  '; printf '\n'; } >> "$PLATFORM_SKILLS_HOOK_LOG" 2>/dev/null \
@@ -65,21 +66,33 @@ hook_init() {
   fi
 }
 
-# The absolute, lexically normalised path of every file the call names: no
+# The absolute, lexically normalised path of every file an edit call names: no
 # symlink resolution, "." and ".." collapsed, relative paths taken from cwd.
+# Only the edit tools count, even if a wiring has no matcher, and
+# str_replace_editor's "view" is a read. Patch headers count only in apply_patch,
+# so a file whose text shows a patch is not taken for one. A path with a
+# newline in it is dropped: it can't be printed one per line.
 HOOK_JQ_PATHS='
 def args: (.toolArgs // .tool_input // {}) | if type == "string" then (try fromjson catch {}) else . end;
 def norm: split("/") | reduce .[] as $s ([]; if $s == "" or $s == "." then . elif $s == ".." then .[:-1] else . + [$s] end) | "/" + join("/");
-(if (.cwd | type) == "string" and (.cwd | startswith("/")) then .cwd
- elif (.cwd | type) == "string" then $root + "/" + .cwd
- else $root end) as $cwd
-| [ (.tool_input | objects | .file_path, .notebook_path),
-    (args | objects | .path, .file_path, .filePath),
-    (args | objects | .. | strings | split("\n")[]
-       | capture("^\\*\\*\\* (?:(?:Add|Update|Delete) File|Move to): (?<p>.+)$")? | .p) ]
-| map(select(type == "string" and length > 0)
-      | if startswith("/") then . else $cwd + "/" + . end | norm)
-| unique | .[]
+def edit_tools: ["Edit", "Write", "MultiEdit", "NotebookEdit", "edit", "create", "apply_patch", "str_replace_editor"];
+((.tool_name // .toolName // "") | if type == "string" then . else "" end) as $tool
+| if $tool != "" and (any(edit_tools[]; . == $tool) | not) then empty
+  elif (args | if type == "object" then .command else null end) == "view" then empty
+  else
+    (if (.cwd | type) == "string" and (.cwd | startswith("/")) then .cwd
+     elif (.cwd | type) == "string" then $root + "/" + .cwd
+     else $root end) as $cwd
+    | [ (.tool_input | objects | .file_path, .notebook_path),
+        (args | objects | .path, .file_path, .filePath),
+        (if $tool == "apply_patch" then
+           ((.toolArgs, .tool_input, args) | .. | strings | split("\n")[]
+            | capture("^\\*\\*\\* (?:(?:Add|Update|Delete) File|Move to): (?<p>.+)$")? | .p)
+         else empty end) ]
+    | map(select(type == "string" and length > 0 and (contains("\n") | not))
+          | if startswith("/") then . else $cwd + "/" + . end | norm)
+    | unique | .[]
+  end
 '
 
 # hook__relative ABS: print ABS relative to the repository root, or fail when
@@ -87,15 +100,21 @@ def norm: split("/") | reduce .[] as $s ([]; if $s == "" or $s == "." then . eli
 # then the physical form of the path's nearest existing folder, so a
 # repository reached through a symlink still matches.
 hook__relative() {
-  local abs="$1" dir rest="" phys
+  local abs="$1" dir rest="" phys up
+  case "$abs" in
+    /*) ;;
+    *) return 1 ;;
+  esac
   case "$abs" in
     "$HOOK_ROOT"/*) printf '%s\n' "${abs#"$HOOK_ROOT"/}"; return 0 ;;
     "$HOOK_ROOT_PHYS"/*) printf '%s\n' "${abs#"$HOOK_ROOT_PHYS"/}"; return 0 ;;
   esac
   dir="$abs"
   while [ -n "$dir" ] && [ ! -d "$dir" ]; do
+    up="${dir%/*}"
+    [ "$up" != "$dir" ] || return 1
     rest="/${dir##*/}$rest"
-    dir="${dir%/*}"
+    dir="$up"
   done
   phys="$(cd "${dir:-/}" 2>/dev/null && pwd -P)" || return 1
   phys="${phys%/}$rest"

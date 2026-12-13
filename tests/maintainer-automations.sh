@@ -9,11 +9,13 @@
 #   Copilot denies a call whose hook crashes, so a crash would block all edits.
 # - No hook ever prints an allow decision: that would skip the person's prompts.
 #
-# Payloads are in tests/fixtures/hooks/; __ROOT__ becomes the test root.
+# Payloads are in tests/fixtures/hooks/; __ROOT__ becomes the test root. The
+# Copilot ones follow the docs and were written by hand: replace them with
+# payloads recorded through PLATFORM_SKILLS_HOOK_LOG (CONTRIBUTING.md).
 # Run from the repository root: bash tests/maintainer-automations.sh
 set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT_DIR"
+cd "$ROOT_DIR" || exit 1
 FIX="$ROOT_DIR/tests/fixtures/hooks"
 BASH_BIN="$(command -v bash)"
 ERRORS=0
@@ -79,8 +81,8 @@ G=guard-generated.sh
 run_hook $G claude claude-edit-generated
 if [ "$RC" -eq 0 ] && [ "$(decision claude)" = deny ] \
    && [ "$(jq -r .hookSpecificOutput.hookEventName <<<"$OUT")" = PreToolUse ] \
-   && jq -r .hookSpecificOutput.permissionDecisionReason <<<"$OUT" | grep -q 'scripts/build-directory-plugins.sh' \
-   && jq -r .hookSpecificOutput.permissionDecisionReason <<<"$OUT" | grep -q 'through the shell'; then
+   && grep -q 'scripts/build-directory-plugins.sh' <<<"$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$OUT")" \
+   && grep -q 'through the shell' <<<"$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$OUT")"; then
   pass "guard: claude deny"
 else
   fail "guard: claude deny (rc=$RC, out=$OUT, err=$ERR)"
@@ -96,6 +98,45 @@ expect_silent "guard: look-alike prefix (platform-skills-extra)"
 run_hook $G claude claude-edit-outside;       expect_silent "guard: outside repo"
 run_hook $G claude claude-edit-skill;         expect_silent "guard: source file"
 run_hook $G claude copilot-pascal;            expect_silent "guard: Copilot reading .claude/settings.json"
+
+# Only edit tools count, and a view is not an edit, even with a matcher-less wiring.
+run_raw $G copilot "$(payload copilot-edit-object | jq -c '.toolName = "str_replace_editor" | .toolArgs.command = "view"')"
+expect_silent "guard: str_replace_editor view"
+run_raw $G copilot "$(payload copilot-edit-object | jq -c '.toolName = "str_replace_editor" | .toolArgs.command = "str_replace"')"
+expect_deny "guard: str_replace_editor str_replace" copilot
+run_raw $G copilot "$(payload copilot-edit-object | jq -c '.toolName = "view"')"
+expect_silent "guard: copilot read tool"
+run_raw $G claude "$(payload claude-edit-generated | jq -c '.tool_name = "Read"')"
+expect_silent "guard: claude read tool"
+# Patch headers count only in apply_patch: a file that shows one doesn't edit it.
+run_raw $G claude "$(payload claude-edit-skill | jq -c '.tool_name = "Write" | .tool_input.content = "Example:\n*** Update File: plugins/directory/platform-cicd/README.md\n"')"
+expect_silent "guard: patch text inside a Write"
+
+# A path with a newline in it must not make a hook loop until its timeout.
+if command -v timeout >/dev/null 2>&1; then
+  nl_payload="$(jq -nc --arg r "$R" '{cwd: $r, toolName: "edit", toolArgs: {path: "skills/a.md\nb.md"}}')"
+  for h in guard-generated.sh scan-on-edit.sh; do
+    OUT="$(timeout 5 "$BASH_BIN" "$R/scripts/hooks/$h" --platform=copilot <<<"$nl_payload" 2>"$TMP/err")"
+    RC=$?
+    ERR="$(<"$TMP/err")"
+    expect_silent "$h: a path with a newline returns at once"
+  done
+else
+  echo "  SKIP: timeout not installed (a path with a newline)"
+fi
+
+# The tools send the payload through a pipe. A large Write must not use up the
+# guard's 10 seconds just being read.
+head -c 4000000 /dev/zero | tr '\0' a > "$TMP/big.txt"
+payload claude-edit-generated | jq -c --rawfile c "$TMP/big.txt" '.tool_name = "Write" | .tool_input.content = $c' > "$TMP/big.json"
+started=$SECONDS
+# shellcheck disable=SC2002 # the pipe is the point: a file on stdin reads fast either way
+OUT="$(cat "$TMP/big.json" | "$BASH_BIN" "$R/scripts/hooks/$G" --platform=claude 2>"$TMP/err")"
+RC=$?
+ERR="$(<"$TMP/err")"
+took=$((SECONDS - started))
+if [ "$RC" -eq 0 ] && [ "$(decision claude)" = deny ] && [ "$took" -le 3 ]; then pass "guard: 4 MB Write through a pipe (${took}s)"
+else fail "guard: 4 MB Write through a pipe took ${took}s, want at most 3 (rc=$RC, err=$ERR)"; fi
 
 S="$TMP/repo with space"
 make_root "$S"
@@ -114,7 +155,7 @@ expect_silent "guard: override"
 # Every command the hooks use, except jq.
 NOJQ="$TMP/nojq-bin"
 mkdir -p "$NOJQ"
-for c in tr sort grep sed head wc; do
+for c in cat tr sort grep sed head wc; do
   p="$(command -v "$c")" && ln -s "$p" "$NOJQ/$c"
 done
 PATH="$NOJQ" run_hook $G claude claude-edit-generated
@@ -186,6 +227,11 @@ if [ "$RC" -eq 0 ] && [ "$bytes" -le 10240 ] && [ "$(claude_ctx | tail -n 1)" = 
 else
   fail "scan: oversized claude report should fit 10240 bytes and end with [truncated] (rc=$RC, bytes=$bytes, err=$ERR)"
 fi
+
+printf '%s\nexport X=$GITHUB_TOKEN\n' "$CLEAN_SKILL" > "$S/skills/demo/SKILL.md"
+run_hook $SC copilot copilot-post-skill "$S" "$S"
+if [ "$RC" -eq 0 ] && grep -q credential <<<"$(copilot_ctx)"; then pass "scan: root with a space"
+else fail "scan: root with a space (rc=$RC, out=$OUT, err=$ERR)"; fi
 
 # The scanner's own failure (exit 2) is the hook's problem, not a finding.
 set_skill "$CLEAN_SKILL
@@ -373,9 +419,10 @@ if [ "$files_ok" -eq 1 ]; then pass "files: skill frontmatter"; fi
 
 # files: release skill, files: probe skill
 files_body_names "files: release skill" .claude/skills/release/SKILL.md \
-  scripts/pin-release.sh tests/release-consistency.sh tests/marketplace-pins.sh
+  scripts/pin-release.sh tests/release-consistency.sh tests/marketplace-pins.sh \
+  "Is any directory submission's appeal open?"
 files_body_names "files: probe skill" .claude/skills/directory-probe/SKILL.md \
-  --out --force-with-lease GIT_INDEX_FILE appeal
+  --out --force-with-lease GIT_INDEX_FILE appeal "which branch the submission tracks" 'refs/heads/$branch'
 
 # files: agent read-only. An agent with no tools line gets every tool, edits and
 # shell included, so an empty list fails too.
@@ -417,9 +464,13 @@ files_log="$TMP/files-build.log"
 if bash scripts/build-plugin.sh --out "$TMP/p" > "$files_log" 2>&1 \
   && bash scripts/build-directory-plugins.sh --out "$TMP/d" >> "$files_log" 2>&1; then
   files_ok=1
-  files_hits="$(cd "$TMP" && find p d | grep -E '(^|/)\.claude(/|$)|scripts/hooks|pin-release' || true)"
+  files_hits="$(cd "$TMP" && find p d | grep -E '(^|/)\.claude(/|$)|scripts/hooks|\.github/hooks|pin-release' || true)"
   if [ -n "$files_hits" ]; then
     fail "files: builds stay clean: maintainer files reached a build: $(printf '%s\n' "$files_hits" | sed -n '1,5p' | tr '\n' ' ')"; files_ok=0
+  fi
+  # The Tessl tile publishes the repository root, minus tile.json's exclude list.
+  if ! jq -e '.exclude | index(".claude/**")' tile.json >/dev/null 2>&1; then
+    fail "files: builds stay clean: tile.json doesn't exclude .claude/**, so tessl tile publish would ship it"; files_ok=0
   fi
   if grep -Eq 'directory-probe|command-fact-checker' COMMANDS.md; then
     fail "files: builds stay clean: COMMANDS.md names directory-probe or command-fact-checker"; files_ok=0

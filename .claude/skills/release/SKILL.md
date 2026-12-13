@@ -15,6 +15,7 @@ A release has three stop points: the content PR, the pin PR and the tag.
 
 - **Stop for the maintainer's yes before each outward step:** every commit and push, every PR you open, every merge and the tag. Say exactly what you will run: the branch, the commit message, the PR title, the merge or the tag. A yes covers that one step only. If the answer is no, or a change, stop and do what the maintainer asks.
 - **Merge only after green CI and the maintainer's agreement.** Wait until every check on the PR passes (`gh pr checks <number> --watch`). If the maintainer wants to merge it themselves, wait for that.
+- **Ask about directory appeals before every merge.** The directory plugins follow `main`, and the content PR rebuilds `plugins/directory/`, so a merge can publish a new version under scan, and a new version closes an open appeal. Before each merge, ask: "Is any directory submission's appeal open?" If the answer is yes, or the maintainer isn't sure, stop and wait.
 - **No AI co-author trailer on release commits.** No `Co-Authored-By` line for Claude, Copilot or any other AI, even if your tool adds one by default.
 - **Never hand-edit `plugins/platform-skills/` or `plugins/directory/`.** Their build scripts rebuild them in the content PR, and nowhere else. If a check fails on them, fix the source in `skills/`, `references/` or `examples/` and rebuild.
 - **Run `bash tests/handbook-consistency.sh` before every push**, the tag push included.
@@ -75,7 +76,7 @@ git push -u origin release/<version>
 gh pr create --base main --title "release: <version>, <one-line summary>" --body "<the new CHANGELOG section>"
 ```
 
-Watch CI with `gh pr checks <number> --watch`. When every check is green, ask for a yes to merge. Merge the way recent release PRs were merged (squash: `gh pr merge <number> --squash`), or wait while the maintainer merges it. Then read the content merge commit:
+Watch CI with `gh pr checks <number> --watch`. When every check is green, ask: "Is any directory submission's appeal open?" If it is, stop. Otherwise ask for a yes to merge. Merge the way recent release PRs were merged (squash: `gh pr merge <number> --squash`), or wait while the maintainer merges it. Then read the content merge commit:
 
 ```bash
 gh pr view <number> --json mergeCommit --jq .mergeCommit.oid
@@ -102,7 +103,7 @@ git push -u origin release/pin-<version>
 gh pr create --base main --title "chore(release): pin marketplace to the <version> content merge" --body "Sets every plugin's source.sha to <content merge commit>, the merge of #<content PR number>."
 ```
 
-Watch CI and ask for a yes to merge, as in step 3.
+Watch CI. As in step 3, ask whether any directory submission's appeal is open, then ask for a yes to merge.
 
 ## 5. Tag (stop)
 

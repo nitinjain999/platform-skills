@@ -324,6 +324,8 @@ This repository has hooks, two skills and an agent for the people who work on it
 - For a deliberate hand edit of a generated file, start the tool with `PLATFORM_SKILLS_ALLOW_GENERATED_EDITS=1` in its environment. Agents never set it.
 - To record what a tool sends its hooks, start it with `PLATFORM_SKILLS_HOOK_LOG=/tmp/hook-payloads.jsonl`. Each payload is appended as one line. Use these to refresh `tests/fixtures/hooks/`, after removing tokens and personal values.
 
+**Before you pull this change:** `.claude/` used to be ignored as a whole, and git replaces an ignored file without asking. If you keep your own `.claude/settings.json`, or a skill or agent under `.claude/skills/release/`, `.claude/skills/directory-probe/` or `.claude/agents/command-fact-checker.md`, move your settings to `.claude/settings.local.json` and rename your files first.
+
 **Requirements and trust:**
 - The hooks need `bash`, `git` and `jq`. Without `jq`, each hook prints one warning and checks nothing.
 - On Windows, work in WSL. On native Windows the Copilot hooks run `exit 0` in PowerShell: they check nothing, and they never block an edit.
