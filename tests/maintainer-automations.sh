@@ -298,7 +298,137 @@ for p in .claude/settings.local.json .claude/worktrees/x; do
 done
 [ "$gi_ok" = 1 ] && pass "wiring: gitignore"
 
-# --- files section (Task 5) ---
+# --- Skill and agent files ---------------------------------------------------
+# The maintainer skills (.claude/skills/) and the fact-checker agent
+# (.claude/agents/) are read by Claude Code, VS Code and the Copilot CLI. Only a
+# person starts the skills, the agent can't edit or run a shell, and no build
+# ships any of it. Frontmatter is read with sed and grep, so no yq is needed.
+# Uses pass, fail and $TMP from the caller; runs from the repository root.
+echo "=== Skill and agent files ==="
+
+# The YAML frontmatter: the lines between the `---` on line 1 and the next
+# `---`. Prints nothing when the file has none.
+files_frontmatter() {
+  [ "$(sed -n '1p' "$1")" = "---" ] || return 0
+  [ "$(grep -c '^---$' "$1")" -ge 2 ] || return 0
+  sed -n '2,/^---$/p' "$1" | sed '$d'
+}
+# The value of one top-level frontmatter key, without surrounding quotes or
+# trailing blanks. Prints nothing when the key is absent.
+files_fm_value() {
+  files_frontmatter "$1" | sed -n "s/^$2:[[:space:]]*//p" | sed -n '1p' \
+    | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+# Everything after the frontmatter.
+files_body() {
+  if [ -n "$(files_frontmatter "$1")" ]; then sed '1,/^---$/d' "$1"; else cat "$1"; fi
+}
+# Fails "<name>: <file> does not contain <needle>" for each needle missing from
+# the file's body, and passes <name> when none is. Usage: files_body_names
+# <name> <file> <needle>...
+files_body_names() {
+  local name="$1" file="$2" text needle ok=1
+  shift 2
+  if [ ! -f "$file" ]; then fail "$name: $file is missing"; return 0; fi
+  text="$(files_body "$file")"
+  for needle in "$@"; do
+    case "$text" in
+      *"$needle"*) ;;
+      *) fail "$name: $file does not contain $needle"; ok=0 ;;
+    esac
+  done
+  if [ "$ok" -eq 1 ]; then pass "$name"; fi
+}
+
+# files: skill frontmatter
+files_ok=1
+for files_skill in release directory-probe; do
+  if [ ! -d ".claude/skills/$files_skill" ]; then
+    fail "files: skill frontmatter: .claude/skills/$files_skill/ is missing"; files_ok=0
+  fi
+done
+for files_dir in .claude/skills/*/; do
+  [ -d "$files_dir" ] || continue  # the glob matched nothing
+  files_dir="${files_dir%/}"
+  files_skill="${files_dir##*/}"
+  files_md="$files_dir/SKILL.md"
+  if [ ! -f "$files_md" ]; then
+    fail "files: skill frontmatter: $files_md is missing"; files_ok=0; continue
+  fi
+  files_name="$(files_fm_value "$files_md" name)"
+  if [ "$files_name" != "$files_skill" ]; then
+    fail "files: skill frontmatter: $files_md has name '$files_name', want the folder name '$files_skill'"; files_ok=0
+  fi
+  if ! grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' <<< "$files_name"; then
+    fail "files: skill frontmatter: $files_md name '$files_name' must be lowercase letters and digits joined by single hyphens"; files_ok=0
+  fi
+  if [ -z "$(files_fm_value "$files_md" description)" ]; then
+    fail "files: skill frontmatter: $files_md has no description"; files_ok=0
+  fi
+  if [ "$(files_fm_value "$files_md" disable-model-invocation)" != "true" ]; then
+    fail "files: skill frontmatter: $files_md must set disable-model-invocation: true (only a person starts it)"; files_ok=0
+  fi
+done
+if [ "$files_ok" -eq 1 ]; then pass "files: skill frontmatter"; fi
+
+# files: release skill, files: probe skill
+files_body_names "files: release skill" .claude/skills/release/SKILL.md \
+  scripts/pin-release.sh tests/release-consistency.sh tests/marketplace-pins.sh
+files_body_names "files: probe skill" .claude/skills/directory-probe/SKILL.md \
+  --out --force-with-lease GIT_INDEX_FILE appeal
+
+# files: agent read-only. An agent with no tools line gets every tool, edits and
+# shell included, so an empty list fails too.
+files_ok=1
+files_count=0
+for files_md in .claude/agents/*.md; do
+  [ -f "$files_md" ] || continue  # the glob matched nothing
+  files_count=$((files_count + 1))
+  files_agent="$(basename "$files_md" .md)"
+  files_name="$(files_fm_value "$files_md" name)"
+  if [ "$files_name" != "$files_agent" ]; then
+    fail "files: agent read-only: $files_md has name '$files_name', want the file name '$files_agent'"; files_ok=0
+  fi
+  files_tools="$(files_fm_value "$files_md" tools)"
+  files_tools="${files_tools#\[}"; files_tools="${files_tools%\]}"  # a [a, b] list reads the same
+  if [ -z "$files_tools" ]; then
+    fail "files: agent read-only: $files_md lists no tools, so it would get every tool"; files_ok=0
+  fi
+  while IFS= read -r files_tool; do
+    case "$files_tool" in
+      "") ;;
+      Edit|Write|MultiEdit|NotebookEdit|Bash*)
+        fail "files: agent read-only: $files_md lists $files_tool, an edit or shell tool"; files_ok=0 ;;
+      Read|Grep|Glob|WebFetch|WebSearch|mcp__context7__*) ;;
+      *)
+        fail "files: agent read-only: $files_md lists $files_tool; allowed: Read, Grep, Glob, WebFetch, WebSearch, mcp__context7__*"; files_ok=0 ;;
+    esac
+  done <<< "$(printf '%s\n' "$files_tools" | tr ',' '\n' \
+    | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e "s/^[\"']//" -e "s/[\"']\$//")"
+done
+if [ "$files_count" -eq 0 ]; then
+  fail "files: agent read-only: no agent in .claude/agents/*.md"; files_ok=0
+fi
+if [ "$files_ok" -eq 1 ]; then pass "files: agent read-only"; fi
+
+# files: builds stay clean. `.claude` is matched as a whole path part: every
+# plugin ships .claude-plugin/.
+files_log="$TMP/files-build.log"
+if bash scripts/build-plugin.sh --out "$TMP/p" > "$files_log" 2>&1 \
+  && bash scripts/build-directory-plugins.sh --out "$TMP/d" >> "$files_log" 2>&1; then
+  files_ok=1
+  files_hits="$(cd "$TMP" && find p d | grep -E '(^|/)\.claude(/|$)|scripts/hooks|pin-release' || true)"
+  if [ -n "$files_hits" ]; then
+    fail "files: builds stay clean: maintainer files reached a build: $(printf '%s\n' "$files_hits" | sed -n '1,5p' | tr '\n' ' ')"; files_ok=0
+  fi
+  if grep -Eq 'directory-probe|command-fact-checker' COMMANDS.md; then
+    fail "files: builds stay clean: COMMANDS.md names directory-probe or command-fact-checker"; files_ok=0
+  fi
+  if [ "$files_ok" -eq 1 ]; then pass "files: builds stay clean"; fi
+else
+  fail "files: builds stay clean: a build failed; the end of its output:"
+  tail -n 20 "$files_log" | sed 's/^/    /'
+fi
 
 echo
 if [ "$ERRORS" -gt 0 ]; then
