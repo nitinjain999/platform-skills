@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # scripts/hooks/lib.sh: shared code for the maintainer hooks. Sourced, not run.
 #
 # Reads one hook payload from Claude Code or Copilot, finds the files the tool

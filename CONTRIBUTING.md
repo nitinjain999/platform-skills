@@ -308,6 +308,47 @@ Use absolute links for external resources:
 See [AWS IAM docs](https://docs.aws.amazon.com/iam/) for reference.
 ```
 
+## Maintainer tooling
+
+This repository has hooks, two skills and an agent for the people who work on it, in Claude Code and GitHub Copilot. None of it reaches plugin users: the builds leave `.claude/`, `.github/hooks/` and `scripts/hooks/` out, and `tests/maintainer-automations.sh` checks that. The design is in `docs/specs/2026-12-13-maintainer-automations-design.md`.
+
+| What | Files | Claude Code | VS Code (Copilot), Copilot CLI | Copilot cloud agent |
+|---|---|---|---|---|
+| Guard and scan hooks | `scripts/hooks/`, wired from `.claude/settings.json` and `.github/hooks/platform-skills.json` | Yes | Yes | Yes, from the default branch |
+| `/release`, `/directory-probe` | `.claude/skills/` | Yes | Yes | No |
+| `command-fact-checker` agent | `.claude/agents/` | Yes | Yes | No: it can't fetch web pages there |
+
+**What the hooks do:**
+- **Guard:** an agent's edit under `plugins/platform-skills/` or `plugins/directory/` is refused. The reason tells it to edit the source in `skills/`, `references/` or `examples/`. The guard stops mistakes but is not a security boundary: a shell command can still write there, and CI's `--strict` folder tests catch that.
+- **Scan:** after an agent edits Markdown under `skills/` or `references/`, `scripts/directory-scan.sh` runs on that file, and any finding goes straight back to the agent with the fix.
+- For a deliberate hand edit of a generated file, start the tool with `PLATFORM_SKILLS_ALLOW_GENERATED_EDITS=1` in its environment. Agents never set it.
+- To record what a tool sends its hooks, start it with `PLATFORM_SKILLS_HOOK_LOG=/tmp/hook-payloads.jsonl`. Each payload is appended as one line. Use these to refresh `tests/fixtures/hooks/`, after removing tokens and personal values.
+
+**Requirements and trust:**
+- The hooks need `bash`, `git` and `jq`. Without `jq`, each hook prints one warning and checks nothing.
+- On Windows, work in WSL. On native Windows the Copilot hooks run `exit 0` in PowerShell: they check nothing, and they never block an edit.
+- VS Code runs repository hooks only in a trusted workspace, and only while the `chat.useHooks` user setting is on (the default).
+- The cloud agent reads `.github/hooks/` from the default branch only, so a hook change reaches it after merge.
+
+**Turning the hooks off:**
+
+| Tool | How |
+|---|---|
+| Claude Code | `"disableAllHooks": true` in `.claude/settings.local.json`, which is not committed. For one run: `claude --settings '{"disableAllHooks": true}'`. |
+| VS Code | Set `chat.useHooks` to `false` in your User settings. It stops repository and custom-agent hooks. |
+| Copilot CLI | No per-person switch is documented. `"disableAllHooks": true` at the top level of the repository settings file turns repository hooks off for everyone ([hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)). |
+| Copilot cloud agent | `"disableAllHooks": true` in `.github/hooks/platform-skills.json`, which also turns them off for everyone. |
+
+**Skills and agent:**
+- `/release <version>` walks the [Release Process](#release-process) and stops for your yes before each push, merge and tag. For the pin commit it runs `bash scripts/pin-release.sh <content merge commit>`, which commits locally and never pushes.
+- `/directory-probe` is the method for finding the text the Claude plugin directory flags: probe versions are pushed to the branch a submission tracks, and the scan is read. Read its rules before the first push: a new version closes an open appeal.
+- The `command-fact-checker` agent is read-only. Before a PR that adds or changes commands, flags, API or CRD fields, configuration keys, environment variables or version pairings, give it the diff or a list of files. It checks each against official docs and reports verified, wrong or not found, with the URL it used.
+
+**Context7 (optional).** The fact-checker uses Context7's documentation tools when your session has them, and official web pages otherwise. Context7 is an outside service, so nothing here turns it on. To add it ([Context7 client setup](https://context7.com/docs/resources/all-clients); an API key is optional and raises rate limits):
+- **Claude Code:** `claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp`. Keep the name `context7`: the agent lists the tools as `mcp__context7__resolve-library-id` and `mcp__context7__query-docs`.
+- **VS Code:** install the Context7 extension (`Upstash.context7-mcp`).
+- **Copilot CLI:** `copilot plugin marketplace add upstash/context7`, then `copilot plugin install context7@context7-marketplace`.
+
 ## Development Setup
 
 Before contributing, read `CLAUDE.md` for the design philosophy and writing principles that all patterns in this repository follow. The repository layout is in the "How it works" section of `README.md`.

@@ -1,7 +1,7 @@
 # Maintainer automations for Claude Code and Copilot: design
 
 **Date:** 2026-12-13
-**Status:** Draft, waiting for the maintainer's approval
+**Status:** Approved
 
 ---
 
@@ -103,7 +103,7 @@ The maintainer chose A on 2026-12-12. The facts above change two details of A as
 | `tests/maintainer-automations.sh`, `tests/pin-release.sh`, `tests/fixtures/hooks/*.json` | Tests and recorded payloads |
 | `.gitignore` | `.claude/` becomes `.claude/*` plus `!.claude/settings.json`, `!.claude/skills/` and `!.claude/agents/`. `settings.local.json` and everything else in `.claude/` stays ignored. |
 | `.github/workflows/validate.yml` | Runs the two new tests |
-| `CONTRIBUTING.md`, `CLAUDE.md`, `.github/copilot-instructions.md` | A maintainer section, and one line each |
+| `CONTRIBUTING.md`, `CLAUDE.md`, `.github/instructions/maintainer-tooling.instructions.md` | A maintainer section, a line, and a short Copilot instruction |
 
 ### Hook scripts
 
@@ -273,7 +273,7 @@ There is no committed `.mcp.json`. Context7 is an outside service, so turning it
 - the two skills and the agent;
 - the Context7 setup.
 
-**`CLAUDE.md` and `.github/copilot-instructions.md`** each get one line: the guard and the scan run as hooks, and the skills and the agent exist.
+**`CLAUDE.md` and `.github/instructions/maintainer-tooling.instructions.md`** (`applyTo: "**"`) each say that the guard and the scan run as hooks, that agents never set the override, and that the skills and the agent exist. Not `.github/copilot-instructions.md`: `install.sh --copilot` copies that file into users' projects.
 
 **`CHANGELOG.md`:** no entry in this PR. The file has no Unreleased section, and nothing here reaches plugin users. The next release's section gets a line.
 
@@ -312,6 +312,16 @@ There is no committed `.mcp.json`. Context7 is an outside service, so turning it
 - **Whether `/release` clashes with a built-in command in any of the tools.** If it does, rename it `platform-release`.
 - **Which shell Copilot uses for a `command` on native Windows.** If it is PowerShell, the wiring above is safe. If it is `cmd.exe`, find a form that every shell parses. If there is none, say so in `CONTRIBUTING.md`, and tell native-Windows Copilot users to turn repository hooks off.
 - The wording of the skills and of `CONTRIBUTING.md`, and how the tests are structured.
+
+## Settled during the build
+
+Checked against the official docs on 2026-12-13:
+
+- **Windows shell:** Copilot copies a hook's `command` to its `powershell` field when that is absent, so it runs in PowerShell, never `cmd.exe`. Claude Code runs hooks in Git Bash, or in PowerShell when Git Bash is missing. The `; exit 0` wiring holds in both. CI runs the PowerShell check.
+- **`/release`:** none of the tools has a built-in `/release`. The nearest is `/changelog`, alias `/release-notes`. The name stays.
+- **Context7 in the agent:** the agent lists `mcp__context7__resolve-library-id` and `mcp__context7__query-docs`, for a server added under the name `context7`. VS Code and the Copilot CLI ignore tools they don't have. Claude Code launched the agent with both names unresolved.
+- **Turning hooks off:** `disableAllHooks` in `.claude/settings.local.json` (Claude Code), `chat.useHooks` in User settings (VS Code), and `disableAllHooks` in a repository settings file or in `.github/hooks/platform-skills.json` (Copilot CLI and cloud agent, for everyone). See `CONTRIBUTING.md`.
+- **A repository reached through a symlink:** a path is matched against the root as the hook sees it, the root's physical path, and the physical path of the nearest existing folder.
 
 ## Calls made after the design review
 

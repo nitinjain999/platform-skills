@@ -217,7 +217,7 @@ done
 [ "$parsed" = 1 ] && pass "wiring: parses"
 
 if jq -e --arg pre "$(claude_cmd guard-generated.sh)" --arg post "$(claude_cmd scan-on-edit.sh)" '
-     (.hooks | keys) == ["PostToolUse", "PreToolUse"]
+     (.hooks | length) == 2
      and .hooks.PreToolUse == [{matcher: "Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", timeout: 10, command: $pre}]}]
      and .hooks.PostToolUse == [{matcher: "Edit|Write|MultiEdit", hooks: [{type: "command", timeout: 30, command: $post}]}]' "$CS" >/dev/null 2>&1; then
   pass "wiring: claude matchers, timeouts and commands"
@@ -226,7 +226,7 @@ else
 fi
 
 if jq -e --arg m "$COPILOT_MATCH" '
-     .version == 1 and (.hooks | keys) == ["postToolUse", "preToolUse"]
+     .version == 1 and (.hooks | length) == 2
      and .hooks.preToolUse == [{type: "command", matcher: $m, bash: "bash scripts/hooks/guard-generated.sh --platform=copilot; exit 0", powershell: "exit 0", cwd: ".", timeoutSec: 10}]
      and .hooks.postToolUse == [{type: "command", matcher: $m, bash: "bash scripts/hooks/scan-on-edit.sh --platform=copilot; exit 0", powershell: "exit 0", cwd: ".", timeoutSec: 30}]' "$CH" >/dev/null 2>&1; then
   pass "wiring: copilot entries"
