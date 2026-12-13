@@ -487,7 +487,7 @@ A new project starts with `zensical new .`, which writes `docs/index.md`, `docs/
 npm install @example/orders-sdk
 
 ## Quick Start
-// The client reads its key from the ORDERS_API_KEY environment variable.
+// The client reads its key from an environment variable; see Authentication.
 // Keep the key in a secret store; never put it in source code.
 const client = new OrdersClient();
 const order = await client.orders.create({ productId: "prod-1", quantity: 1 });

@@ -78,7 +78,11 @@ helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
 
 [//]: # (/full-plugin-only)
 
-From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
+Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`, and the notes say where the images now come from, which matters on a cluster that pulls only from approved image sources.
+
+[//]: # (full-plugin-only)
+From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`.
+[//]: # (/full-plugin-only)
 
 Verify:
 ```bash

@@ -7,7 +7,7 @@ Run Kubescape inside the cluster: posture that updates itself, CVEs ranked by wh
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-Read `references/kubescape-operator.md` before responding. It holds the preflight, the capability matrix and install profiles, the scanner image override, result commands, runtime and NetworkPolicy details, exceptions, metrics and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/kubescape-operator`.
+Read `references/kubescape-operator.md` before responding. It holds the preflight, the capability matrix and install profiles, the scanner image override, result commands, runtime and NetworkPolicy details, exceptions, metrics and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/kubescape-operator`.
 
 If the organisation's GitOps engine is not known, detect Flux (`kubectl get crd helmreleases.helm.toolkit.fluxcd.io`) or Argo CD (`kubectl get crd applications.argoproj.io`), or ask.
 
@@ -44,7 +44,7 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, or
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.3 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.4 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 Four modes need it, each for files under `$PLATFORM_SKILLS_HOME/examples/kubescape-operator`: `install` copies `flux/`, `runtime` the opt-in `ci-runners/`, `exceptions` the template `security-exception.yaml`, and `metrics` the alert rules in `prometheusrule.yaml`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
 
@@ -113,7 +113,7 @@ State why the recommended one fits, in one line. Never offer a node-agent profil
 - **Overlap** (detected Falco or Trivy Operator): "Turn off Kubescape's <runtime alerts | CVE scanning> so each signal has one owner? [Y]".
 - **Learning period** (`runtime`): "Profiles learn for 24h before anomaly rules fire. Keep 24h? [Y]" Shorter means more false alerts.
 - **Cluster name** (`install`): "Name this cluster in reports? [<context name>]". The chart default `cluster` makes clusters indistinguishable.
-- **Alert destination** (`runtime`): logs only (default), Alertmanager or syslog. HTTP only with a Kubescape backend configured (`server` plus credentials); the chart ignores the HTTP URL otherwise.
+- **Alert destination** (`runtime`): logs only (default), Alertmanager or syslog.
 
 ## Status card (every mode ends with this)
 
@@ -156,7 +156,7 @@ Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the 
 2. `capabilities.runtimeDetection: enable`, `alertCRD.installDefault: true`; one node pool first.
 3. Learning: list `containerprofiles` with `kubescape.io/status` and `kubescape.io/completion`; explain `ready` = still learning, `completed` = active.
 4. Bindings: keep `all-rules-all-pods`. On chart 1.42.0 it lists three rules under names they no longer have, so R1000 and R1015 are not bound: run the reference's check and add a binding by `ruleID`. A binding cannot reach a namespace in `excludeNamespaces` (node-agent never traces it). To narrow a noisy namespace (CI runners) to signature rules, copy the opt-in `$PLATFORM_SKILLS_HOME/examples/kubescape-operator/ci-runners/` into the GitOps repository, point `resources` in the copy's `release/kustomization.yaml` at the user's copy of the install, and roll it out in two steps: first its binding (after the operator is Ready; Flux `dependsOn`), then switch the operator's Kustomization to the copy's `release/`, which adds the post-renderer that removes the namespace from the default binding. Never the other way round, and never in the base install.
-5. Alerts: logs, Alertmanager or syslog exporter values (HTTP needs backend submission; see the reference).
+5. Alerts: logs, Alertmanager or syslog exporter values.
 6. Prove it: after `completed`, `kubectl exec` into a test pod and show the R2000/R0001 alert in `kubectl -n kubescape logs ds/node-agent`.
 
 ## Mode: netpol

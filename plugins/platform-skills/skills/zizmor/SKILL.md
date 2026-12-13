@@ -148,7 +148,7 @@ Ask these only when the situation triggers them:
 | `ci` mode, repo already has a zizmor workflow | "`.github/workflows/<name>.yml` already runs zizmor. Update it in place, or add a second workflow?" |
 | Findings suppressed with no justification found | "N existing suppressions have no reason string. Add justifications now?" |
 
-Two things have a fixed answer, so the wizard has no question for them: output format (default `plain`, `sarif` only in CI), and re-auditing after `fix` (always re-audit). Installing zizmor is not a step of this command at all: when it is missing, stop and link the installation page (Layer 2). Never check for saved GitHub logins or token variables (no `gh auth status`, no inspecting `GH_TOKEN`): every scan this command runs passes `--offline`, so the result does not depend on whether a token happens to be set.
+Two things have a fixed answer, so the wizard has no question for them: output format (default `plain`, `sarif` only in CI), and re-auditing after `fix` (always re-audit). Installing zizmor is not a step of this command at all: when it is missing, stop and link the installation page (Layer 2). Never check for saved GitHub logins or token variables (no GitHub CLI login status check, no inspecting `GH_TOKEN`): every scan this command runs passes `--offline`, so the result does not depend on whether a token happens to be set.
 
 ---
 

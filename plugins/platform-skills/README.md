@@ -74,7 +74,7 @@ Configure service authentication in the selected CLI or tool before using its wo
 - `/platform-skills:preflight`: Production-readiness check of a folder, repository or file before merge or deploy.
 - `/platform-skills:product`: Product thinking for platform work: friction audits, RFCs, ADRs, incident updates, postmortems, capacity and cost.
 - `/platform-skills:progressive-delivery`: Canary releases with Flagger on Flux: shift traffic in steps, gate on metrics, promote or roll back automatically.
-- `/platform-skills:renovate`: Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it.
+- `/platform-skills:renovate`: Generate renovate.json for the dependency files in a repo, plus a CI workflow that validates it.
 - `/platform-skills:runtime-security`: Detect threats inside running containers at the syscall level with Falco: install, write rules, route alerts.
 - `/platform-skills:secrets`: Set up, debug, rotate and audit Kubernetes secrets with External Secrets or Sealed Secrets.
 - `/platform-skills:self-improve`: Set up and run a .learnings/ workspace and its capture hook: log errors and lessons, recall them, promote them to rules.

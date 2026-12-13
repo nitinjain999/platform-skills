@@ -5,7 +5,7 @@
 Covers Karpenter **v1.x** (`karpenter.sh/v1` API) on Amazon EKS. Resources: `NodePool`, `EC2NodeClass`, `NodeClaim`. The v0.x `Provisioner`/`AWSNodeTemplate` API was removed in v1.0.
 
 > **Version baseline**
-> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
+> This guide targets Karpenter **v1.12.1** (the version `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/karpenter` pins; the latest release is 1.15.4 as of December 2026, and Kubernetes 1.36 and later need a newer Karpenter, see the compatibility table) with EKS 1.29+. Pod Identity is the preferred auth method (EKS 1.24+). IRSA is fully supported for older clusters. All APIs use `karpenter.sh/v1` and `karpenter.k8s.aws/v1`.
 
 ---
 
@@ -1125,23 +1125,15 @@ kubectl describe nodeclaim <name>
 # Common message: "InvalidParameterValue: subnet" → subnet tags missing
 ```
 
-For IAM errors:
-```bash
-# Test from inside the karpenter namespace (image pinned by digest)
-kubectl run -it --rm iamtest \
-  --image=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd \
-  --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"karpenter"}}' \
-  --namespace=karpenter \
-  -- ec2 describe-instance-types --region eu-north-1 --max-items 1
-```
+For IAM errors, compare the call that failed with the controller policy in the IAM section above. To see which instance types the region offers, ask the user to run `aws ec2 describe-instance-types --region <region>` with their own AWS profile and paste the output, or read them from the [Amazon EC2 instance types](https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.html) list.
 
 #### Node registers but immediately goes NotReady
 
 Bootstrap failure — the node joined the cluster but kubelet or CNI failed.
 
+Read the node's cloud-init and kubelet logs on the node itself. The user opens the shell there (with Session Manager when the SSM agent runs on the node), runs these and pastes the output:
+
 ```bash
-# Get the node's cloud-init logs via SSM (if SSM agent is running)
-aws ssm start-session --target <instance-id>
 sudo journalctl -u cloud-init -n 200
 sudo journalctl -u kubelet -n 200
 ```
@@ -1256,7 +1248,7 @@ spec:
 
 ### Argo CD ordering
 
-Karpenter CRDs must exist before NodePool/EC2NodeClass are applied. Use `syncWave` annotations to enforce ordering. The Application for the Karpenter Helm chart gets `argocd.argoproj.io/sync-wave: "-1"`, so it installs the CRDs first: its source is the Karpenter OCI chart at a pinned `targetRevision`, with `settings.clusterName` and `settings.interruptionQueue` in its Helm values, and it syncs with `CreateNamespace=true` and `ServerSideApply=true` (required for the Karpenter CRDs). The Application for the NodePool and EC2NodeClass manifests gets wave `"0"`, so it syncs after them:
+Karpenter CRDs must exist before NodePool/EC2NodeClass are applied. Sync waves order the two Applications only when both are children of one app-of-apps parent, and only once the Application health check is restored in `argocd-cm`: without it, Argo CD starts wave 0 without waiting for wave -1 to be healthy (see the app-of-apps notes in `references/argocd.md` (in the Platform GitOps plugin)). With both in place, `argocd.argoproj.io/sync-wave` annotations enforce the order. The Application for the Karpenter Helm chart gets `argocd.argoproj.io/sync-wave: "-1"`, so it installs the CRDs first: its source is the Karpenter OCI chart at a pinned `targetRevision`, with `settings.clusterName` and `settings.interruptionQueue` in its Helm values, and it syncs with `CreateNamespace=true` and `ServerSideApply=true` (required for the Karpenter CRDs). The Application for the NodePool and EC2NodeClass manifests gets wave `"0"`, so it syncs after them:
 
 ```yaml
 # Application: karpenter-config (NodePool + EC2NodeClass, wave 0 — after CRDs)

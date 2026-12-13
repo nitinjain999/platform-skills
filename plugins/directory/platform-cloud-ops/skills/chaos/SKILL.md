@@ -40,7 +40,7 @@ Then proceed into the relevant mode below.
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.3 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.4 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode: install
 
@@ -55,7 +55,7 @@ Steps:
 
 3. Install Chaos Mesh with the Helm chart from its [installation guide](https://chaos-mesh.org/docs/production-installation-using-helm/): chart `chaos-mesh` pinned to version 2.8.9, release `chaos-mesh`, namespace `chaos-mesh` (created if missing), values from `$PLATFORM_SKILLS_HOME/examples/chaos/chaos-mesh-install-values.yaml`.
 
-   From chart 2.8.9 the images are pulled from `cr.chaos-mesh.dev` by default. Where only GitHub Container Registry is allowed, set the chart value `images.registry` to `ghcr.io`. Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`.
+   Before upgrading an existing release, read the [2.8.9 upgrade notes](https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.9): the CRDs are applied before `helm upgrade`, and the notes say where the images now come from, which matters on a cluster that pulls only from approved image sources.
 
 4. Verify:
    ```bash
@@ -82,7 +82,7 @@ Steps:
    - `PODS_AFFECTED_PERC: "50"` for initial runs (safe); increase to 100% for full resilience test
 4. Output: experiment YAML + `kubectl apply` command + expected ChaosResult verdict
 
-See `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/chaos/pod-delete-experiment.yaml` and `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/chaos/network-loss-experiment.yaml` for complete examples.
+See `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/chaos/pod-delete-experiment.yaml` and `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/chaos/network-loss-experiment.yaml` for complete examples.
 
 ## Mode: schedule
 

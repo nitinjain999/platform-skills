@@ -7,19 +7,21 @@ Make cost visible before a change merges, attributable after it runs, and imposs
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost workflow and CLI, OpenCost configuration, and rollback. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/finops`.
+Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost pull-request workflow, OpenCost configuration, and rollback. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/finops`.
+
+Infracost runs in the user's CI, through the Infracost action in that workflow, which reads its API key from a repository secret. Never ask for, read or print the Infracost API key.
 
 If the required tag keys are not known, ask; if nobody knows, use `owner, cost-center, environment` and say so.
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.3 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.4 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 ## Mode dispatch
 
 | Mode | What it does |
 |---|---|
-| `estimate` | Monthly cost difference of a Terraform change with Infracost; the PR workflow from `$PLATFORM_SKILLS_HOME/examples/finops/workflows/infracost.yml` |
+| `estimate` | Monthly cost difference of a Terraform change, which Infracost posts on the pull request from the workflow in `$PLATFORM_SKILLS_HOME/examples/finops/workflows/infracost.yml` |
 | `allocate` | OpenCost via Flux, pointed at the user's Prometheus, with a per-cluster ID |
 | `tags` | The four-layer tag enforcement for the user's keys: provider `default_tags` and validation, the Conftest policy and its tests, the AWS Config rule, the Kyverno policy (Audit first) |
 | `audit` | Find untagged resources and unowned namespaces now: AWS Config compliance for `REQUIRED_TAGS`, namespaces missing cost labels, OpenCost's idle and unallocated cost |
@@ -49,5 +51,6 @@ Every mode ends with:
 
 - **Changes**, as exact files and fields
 - **Blast radius**, in one line
-- **Validation**, as commands (`opa test`, `conftest test`, `kubeconform`, `infracost diff`)
+- **Validation**, as commands (`opa test`, `conftest test`, `kubeconform`); for a cost change, the Infracost comment on the pull request
 - **Rollback**
+

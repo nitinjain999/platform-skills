@@ -69,16 +69,7 @@ Set up keyless image signing with Cosign using Sigstore/Rekor (no key management
 
 Steps:
 1. Confirm the image registry (ECR, GHCR, Docker Hub) and CI platform (GitHub Actions assumed)
-2. Generate the signing workflow step:
-   ```yaml
-   - name: Install Cosign
-     uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
-
-   - name: Sign image
-     run: |
-       cosign sign --yes \
-         ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
-   ```
+2. Add the signing step to the workflow, after the push: install Cosign with `sigstore/cosign-installer` pinned to a full SHA, then sign the image by digest. The [cosign-installer README](https://github.com/sigstore/cosign-installer) shows the current steps
 3. Explain the keyless flow: GitHub Actions OIDC token → Fulcio CA → Rekor transparency log
 4. Show verification command:
    ```bash
@@ -95,6 +86,22 @@ Key rules:
 - `cosign-installer` v4 installs Cosign v3, which by default stores the signature as an OCI 1.1 referring artifact in the Sigstore bundle format. Test whatever verifies the image (the `enforce` policy included) against a newly signed image before relying on it
 - Pin `cosign-installer` to a full SHA, e.g.: `sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab`
 
+[//]: # (full-plugin-only)
+
+The signing step:
+
+```yaml
+- name: Install Cosign
+  uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+- name: Sign image
+  run: |
+    cosign sign --yes \
+      ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+```
+
+[//]: # (/full-plugin-only)
+
 Reference: `references/supply-chain.md` → Keyless signing, Rekor transparency log
 
 ## Mode: sbom
@@ -110,21 +117,30 @@ Steps:
        image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
        format: spdx-json
        output-file: sbom.spdx.json
-
-   - name: Attest SBOM
-     run: |
-       cosign attest --yes \
-         --predicate sbom.spdx.json \
-         --type spdxjson \
-         ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
    ```
-2. Show how to retrieve the SBOM attestation:
+2. Attest the SBOM to the image digest with `cosign attest` (`--type spdxjson`). It signs keylessly the same way as the `sign` mode; the [Sigstore attestation documentation](https://docs.sigstore.dev/cosign/verifying/attestation/) covers the command
+3. Show how to retrieve the SBOM attestation:
    ```bash
    cosign download attestation \
      --predicate-type https://spdx.dev/Document \
      ghcr.io/<org>/<image>@<digest> | jq '(.dsseEnvelope.payload // .payload) | @base64d | fromjson'
    ```
-3. Note: use `spdx-json` format for broadest tooling compatibility; `cyclonedx-json` is an alternative
+4. Note: use `spdx-json` format for broadest tooling compatibility; `cyclonedx-json` is an alternative
+
+[//]: # (full-plugin-only)
+
+The attest step:
+
+```yaml
+- name: Attest SBOM
+  run: |
+    cosign attest --yes \
+      --predicate sbom.spdx.json \
+      --type spdxjson \
+      ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+```
+
+[//]: # (/full-plugin-only)
 
 Reference: `references/supply-chain.md` → SBOM formats, Syft, Attestation
 

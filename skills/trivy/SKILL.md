@@ -91,7 +91,7 @@ A few quick settings (press Enter to accept the recommended value):
 ```
 
 Detected-only prompts (ask silently, only if needed):
-- Private registry: if the image ref contains a private host, never ask for a password or token. Ask the user to sign in to the registry in their own terminal; Trivy reads the stored login. In CI, map the token through `env:` (see `references/trivy.md` → Private registries).
+- Private registry: if the image ref contains a private host, never ask for a password or token. The user needs access to the registry already (see `references/trivy.md` → Private registries).
 - Large image warning: if `docker inspect` shows > 2 GB, warn before pulling.
 
 [//]: # (full-plugin-only)
@@ -240,7 +240,7 @@ Before asking any question, classify from the user's free-text request:
 | `image` mode, image ref not provided | "Which image? (e.g. ghcr.io/org/image:tag or digest)" |
 | `sbom` mode, file path not provided | "Path to the SBOM file? (e.g. sbom.spdx.json)" |
 | `k8s` mode, goal (b) vs (c) not clear | "CI one-shot scan or deploy the Trivy Operator for continuous monitoring?" |
-| Private registry detected | "Are you signed in to this registry? If not, sign in from your own terminal; don't paste a password or token here." |
+| Private registry detected | "Can you already pull from this registry? Don't paste a password or token here." |
 | `.trivyignore` has entries without expiry | "These suppressions have no expiry date — add one? (y/N)" |
 | A VEX statement is requested | "Why is the product not affected? Your answer becomes the justification in the file." |
 
@@ -250,12 +250,11 @@ These have a fixed answer, so the wizard has no question for them: output format
 
 ## Corner cases
 
-Situations where the normal path gives a wrong or confusing result. Commands for the first five: `references/trivy.md` → Vulnerability database: mirrors, caching and air-gapped runs.
+Situations where the normal path gives a wrong or confusing result. Commands for the first three: `references/trivy.md` → Vulnerability database: mirrors, caching and air-gapped runs.
 
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | `FATAL failed to download vulnerability DB` in CI or behind a proxy | Trivy pulls its databases as OCI images, first from `mirror.gcr.io/aquasec`, then from `ghcr.io/aquasecurity`. Both are public free infrastructure and can be blocked or rate limited | `trivy image --download-db-only` runs the download alone, so the failure is isolated from the scan | Add an internal mirror with `--db-repository`, or download once and scan with `--skip-db-update` from a cached `--cache-dir` |
-| Rate limiting continues after a GitHub token was added | Trivy's documentation states that `GITHUB_TOKEN` does not help with the database rate limit. It only raises the GitHub API limit used by `--vex repo` | The error text: `API rate limit exceeded` is the GitHub API, a failed DB download is the registry | Use a mirror or a cached database as above |
 | The internal mirror is down and the scan fails with no fallback | `--db-repository` replaces the default locations, it does not add to them | The scan command lists only the mirror | Repeat the flag: the mirror first, then `mirror.gcr.io/aquasec/trivy-db` and `ghcr.io/aquasecurity/trivy-db`. Trivy falls back in that order on 429 and 5xx responses |
 | An air-gapped scan still reaches for the network although `--skip-db-update` is set | That flag covers one database. The Java index, the checks bundle, Maven Central, the version check and telemetry are separate | Which of the flags in the next column the command passes | Add `--skip-java-db-update`, `--skip-check-update`, `--offline-scan`, `--skip-version-check` and `--disable-telemetry` |
 | `analyze error: timeout: context deadline exceeded` | The scan timeout defaults to 5 minutes, and Java-heavy images take longer | The image holds many JAR files | Raise it, for example `--timeout 15m` |

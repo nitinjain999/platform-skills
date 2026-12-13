@@ -381,10 +381,9 @@ LOW:      <count>
 
 ## Mode: security
 
-If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest. If dependencies are not vendored, show the commands that build them and run them only after a yes; otherwise scan without subcharts and say so. Helm builds a dependency from an `https://` repository only once that repository is in the local Helm repository list, so check that each one in `Chart.yaml` is listed (`helm repo list`) and, after a yes, add any that is missing before the build. Stop on build errors:
+If `kubescape` is installed, run it on the rendered chart first and use the tables below to explain and fix what it reports. Since v4.0.17 it does not build chart dependencies: it scans only what is vendored under `charts/` and warns about the rest. Building them downloads each one from the repository `Chart.yaml` names, so if dependencies are not vendored, the user builds them in their own terminal (`helm dependency build <chart>/`) before the scan; otherwise scan without subcharts and say so.
 
 ```bash
-helm dependency build <chart>/                       # after a yes: only if dependencies are not vendored
 kubescape scan framework nsa <chart>/ --kube-version <target-k8s-version> -v
 ```
 
@@ -611,17 +610,12 @@ helm dependency list <chart>/
 **Add a dependency** — ask:
 ```
 Dependency name? (e.g. postgresql, redis)
-Repository URL? (the https:// or oci:// address the chart's own docs give)
+Repository URL? (the address the chart's own docs give)
 Version constraint? (e.g. 13.x.x)
 Alias? (optional — useful if adding same chart twice)
 ```
 
-Then add to `Chart.yaml` under `dependencies:` and run:
-
-```bash
-helm dependency update <chart>/
-helm dependency build <chart>/
-```
+Then add it to `Chart.yaml` under `dependencies:`. Downloading it is the user's step: `helm dependency update <chart>/` fetches the chart from that repository into `charts/` and writes `Chart.lock`, so show the command for their own terminal and continue once they paste its output.
 
 **Verify integrity:**
 
@@ -630,11 +624,7 @@ helm dependency list <chart>/
 # All entries should show "ok" in the Status column
 ```
 
-**Update all to latest matching constraint:**
-
-```bash
-helm dependency update <chart>/
-```
+**Update all to latest matching constraint:** `helm dependency update <chart>/` again, run the same way as above.
 
 After any dependency change, re-run lint:
 

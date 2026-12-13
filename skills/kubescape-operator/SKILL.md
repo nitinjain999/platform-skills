@@ -127,7 +127,7 @@ State why the recommended one fits, in one line. Never offer a node-agent profil
 - **Overlap** (detected Falco or Trivy Operator): "Turn off Kubescape's <runtime alerts | CVE scanning> so each signal has one owner? [Y]".
 - **Learning period** (`runtime`): "Profiles learn for 24h before anomaly rules fire. Keep 24h? [Y]" Shorter means more false alerts.
 - **Cluster name** (`install`): "Name this cluster in reports? [<context name>]". The chart default `cluster` makes clusters indistinguishable.
-- **Alert destination** (`runtime`): logs only (default), Alertmanager or syslog. HTTP only with a Kubescape backend configured (`server` plus credentials); the chart ignores the HTTP URL otherwise.
+- **Alert destination** (`runtime`): logs only (default), Alertmanager or syslog.
 
 ## Status card (every mode ends with this)
 
@@ -170,7 +170,7 @@ Upgrade: bump `version` and the scanner tag in one PR; read the chart's and the 
 2. `capabilities.runtimeDetection: enable`, `alertCRD.installDefault: true`; one node pool first.
 3. Learning: list `containerprofiles` with `kubescape.io/status` and `kubescape.io/completion`; explain `ready` = still learning, `completed` = active.
 4. Bindings: keep `all-rules-all-pods`. On chart 1.42.0 it lists three rules under names they no longer have, so R1000 and R1015 are not bound: run the reference's check and add a binding by `ruleID`. A binding cannot reach a namespace in `excludeNamespaces` (node-agent never traces it). To narrow a noisy namespace (CI runners) to signature rules, copy the opt-in `$PLATFORM_SKILLS_HOME/examples/kubescape-operator/ci-runners/` into the GitOps repository, point `resources` in the copy's `release/kustomization.yaml` at the user's copy of the install, and roll it out in two steps: first its binding (after the operator is Ready; Flux `dependsOn`), then switch the operator's Kustomization to the copy's `release/`, which adds the post-renderer that removes the namespace from the default binding. Never the other way round, and never in the base install.
-5. Alerts: logs, Alertmanager or syslog exporter values (HTTP needs backend submission; see the reference).
+5. Alerts: logs, Alertmanager or syslog exporter values.
 6. Prove it: after `completed`, `kubectl exec` into a test pod and show the R2000/R0001 alert in `kubectl -n kubescape logs ds/node-agent`.
 
 ## Mode: netpol

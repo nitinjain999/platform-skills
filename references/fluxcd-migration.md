@@ -41,10 +41,19 @@ All `v1beta2` versions were removed:
 | In `v1beta3` | In `v1` |
 |---|---|
 | `Alert.spec.summary` | Use `eventMetadata.summary` |
+| `Provider.spec.interval` | Dropped; the field was already deprecated |
+
+Provider connection settings also change; the [Provider docs](https://fluxcd.io/flux/components/notification/providers/) list the `v1` fields.
+
+[//]: # (full-plugin-only)
+
+| In `v1beta3` | In `v1` |
+|---|---|
 | TLS configuration in `Provider.spec.secretRef` | Use `certSecretRef` |
 | Proxy configuration in `Provider.spec.secretRef` | Use `proxySecretRef` |
-| `Provider.spec.interval` | Dropped; the field was already deprecated |
 | Static JWT token for Azure Event Hub | Dropped |
+
+[//]: # (/full-plugin-only)
 
 Two more breaking changes in the same release, from its upgrade procedure:
 
@@ -128,7 +137,7 @@ flux reconcile ks flux-system --with-source
 ### Step 2 — Migrate in-cluster resources
 
 ```bash
-# Update resources already stored in etcd, in the current kubeconfig context
+# Update resources already stored in etcd, in the current kube context
 # (needs cluster-admin). Safe to run multiple times — idempotent
 flux migrate
 
@@ -138,7 +147,15 @@ flux migrate --context my-cluster
 
 ### Step 3 — Upgrade Flux components
 
-Upgrade the Flux CLI to the target version from the [official install docs](https://fluxcd.io/flux/installation/#install-the-flux-cli) and confirm it with `flux --version`. Then regenerate the components manifest in Git, the Git-based path in the [Flux upgrade guide](https://fluxcd.io/flux/installation/upgrade/). Re-running your original `flux bootstrap` command with the new CLI also works; that guide covers it.
+The Flux CLI must be at the target version; `flux --version` shows it. Then regenerate the components manifest in Git, the Git-based path in the [Flux upgrade guide](https://fluxcd.io/flux/installation/upgrade/).
+
+[//]: # (full-plugin-only)
+
+Re-running your original `flux bootstrap` command with the new CLI also works; that guide covers it.
+
+[//]: # (/full-plugin-only)
+
+[//]: # (full-plugin-only)
 
 ```bash
 # In the bootstrap repo checkout. If you bootstrapped extra controllers, pass them too:
@@ -155,6 +172,8 @@ flux reconcile ks flux-system --with-source
 flux check
 ```
 
+[//]: # (/full-plugin-only)
+
 ---
 
 ## Migration path — Flux Operator-based (3 steps)
@@ -163,7 +182,7 @@ Use when managing Flux via `FluxInstance`. As in the CLI path, show each command
 
 ### Step 1 — Upgrade Flux Operator
 
-Upgrade the `flux-operator` Helm release in `flux-system` to an exact chart version, 0.43.0 or later; the [operator install guide](https://fluxoperator.dev/docs/guides/install/) lists the current release. If a Flux `HelmRelease` or `ResourceSet` manages the operator, as that guide recommends, bump the version in Git instead.
+Set the `flux-operator` chart in `flux-system` to an exact version, 0.43.0 or later; the [Flux Operator documentation](https://fluxoperator.dev/docs/guides/install/) lists the current release. If a Flux `HelmRelease` or `ResourceSet` manages the operator, as that documentation recommends, change the version in Git.
 
 [//]: # (full-plugin-only)
 
@@ -243,7 +262,7 @@ Add to your GitHub Actions workflow:
     fi
 ```
 
-The step needs the Flux CLI on the runner; see the [install docs](https://fluxcd.io/flux/installation/#install-the-flux-cli).
+The runner needs the Flux CLI; the [Flux documentation](https://fluxcd.io/flux/installation/#install-the-flux-cli) shows how to get it.
 
 ---
 

@@ -43,7 +43,15 @@ Derive the action name from the description (kebab-case, under 30 chars). Confir
 > 1. **New dedicated repo** — best for shared/public actions (Marketplace-publishable)
 > 2. **Existing repo** — internal action, placed under `.github/actions/<name>/` or `actions/<name>/`
 
-If **existing repo**: ask for `owner/repo`. Verify it exists with `gh repo view owner/repo`. Then ask:
+If **existing repo**: ask for `owner/repo` and for the path of the user's own checkout of it (`<checkout>`, where PR creation below works). Check that the checkout is that repository: `git -C <checkout> remote get-url origin` names `owner/repo`.
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, also verify the repository exists on GitHub with `gh repo view owner/repo`.
+
+[//]: # (/full-plugin-only)
+
+Then ask:
 > Which subdirectory? (default: `.github/actions/<action-name>`)
 
 If the repo exists and is accessible, the action is created on a branch in the user's own checkout; the commit and the push are each asked first (see PR creation).
@@ -53,7 +61,13 @@ If the repo exists and is accessible, the action is created on a branch in the u
 > 1. **SHA pinning** *(recommended — supply chain secure, immutable)*
 > 2. **Semver floating tag** *(e.g. `@v4` — easier to maintain, lower security)*
 
-Resolve SHAs for all external actions used via `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'` if SHA pinning is chosen. Write the action's owner and repository out: `gh api` replaces a literal `{owner}` or `{repo}` with the current repository. This route returns the commit for annotated tags too.
+If SHA pinning is chosen, resolve every external action's tag to its commit SHA with `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`, the action's owner and repository written out. It reads the public repository and needs no GitHub login. A lightweight tag prints one line, the commit. An annotated tag prints a second line ending in `^{}`: pin that SHA, the commit, not the first line's tag object.
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, resolve them via `gh api repos/<owner>/<repo>/commits/<tag> --jq '.sha'` instead. Write the action's owner and repository out: `gh api` replaces a literal `{owner}` or `{repo}` with the current repository. This route returns the commit for annotated tags too.
+
+[//]: # (/full-plugin-only)
 
 **Step 4 — Inputs**
 > What inputs does this action need? For each input, collect:
@@ -300,10 +314,10 @@ After the push, show the branch, the PR title and the body. The user opens the p
 
 [//]: # (full-plugin-only)
 
-With the command below, open it from here instead, on the same yes as the push. Save the body above to a file first:
+To open it from here instead, ask first, separately from the push: show the title and body and ask whether to open the pull request now. The yes to the push does not cover it. On a no, stop and leave the branch for the user. On a yes, save the body above to a file and run:
 
 ```bash
-# Open PR (after question 3)
+# Open PR (only after its own yes)
 gh pr create \
   --repo owner/repo \
   --title "feat(actions): add <action-name> composite action" \
@@ -396,7 +410,7 @@ Report format:
 
 Fix an existing `action.yml` in place. Apply all CRITICAL and WARNING fixes automatically:
 
-1. **Resolve SHA pins** — for each `uses:` with a mutable tag, call `gh api` to resolve to the current SHA and add the version as a comment
+1. **Resolve SHA pins** — for each `uses:` with a mutable tag, resolve the tag to its current commit SHA as generate mode's Step 3 (pinning strategy) does, and add the version as a comment
 2. **Add `shell: bash`** — to every `run:` step missing it
 3. **Move inputs to `env:` blocks** — replace `${{ inputs.* }}` in `run:` with env variable references
 4. **Add `::add-mask::`** — on every step that reads a secret input
@@ -553,11 +567,17 @@ git tag -f v1
 git push origin v1 --force
 ```
 
-Once the user has pushed, you may check that the release workflow ran (action.yml check and SHA pinning check); this only reads:
+Once the user has pushed, ask them whether the release workflow ran and passed (the action.yml check and the SHA pinning check): its latest runs are listed at `https://github.com/<owner>/<repo>/actions/workflows/release.yml`.
+
+[//]: # (full-plugin-only)
+
+With the GitHub CLI signed in, you may check that yourself instead; this only reads:
 
 ```bash
 gh run list --workflow release.yml --limit 5
 ```
+
+[//]: # (/full-plugin-only)
 
 ### Step 4 — Submit to Marketplace
 

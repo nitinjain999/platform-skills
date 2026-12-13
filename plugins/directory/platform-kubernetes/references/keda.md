@@ -241,26 +241,6 @@ spec:
 
 Stores credentials for scalers. Supports Kubernetes Secrets, Pod Identity (IRSA, Workload Identity, Azure AD), HashiCorp Vault, and environment variables.
 
-### Kubernetes Secret reference
-
-```yaml
-apiVersion: keda.sh/v1alpha1
-kind: TriggerAuthentication
-metadata:
-  name: keda-sqs-auth
-  namespace: orders
-spec:
-  secretTargetRef:
-    - parameter: awsAccessKeyID
-      name: keda-aws-credentials
-      key: AWS_ACCESS_KEY_ID
-    - parameter: awsSecretAccessKey
-      name: keda-aws-credentials
-      key: AWS_SECRET_ACCESS_KEY
-```
-
-> **Prefer Pod Identity over static credentials.** Static AWS keys require rotation and grant cluster-wide access if the Secret is over-permissioned. Pod Identity scopes credentials to the specific pod SA.
-
 ### IRSA (AWS IAM Roles for Service Accounts)
 
 No static credentials needed. KEDA assumes an IAM role via OIDC federation.
@@ -273,7 +253,7 @@ metadata:
   namespace: orders
 spec:
   podIdentity:
-    provider: aws                   # aws | azure | gcp | aws-eks
+    provider: aws                   # none | azure-workload | aws | aws-eks (deprecated) | gcp
 ```
 
 Prerequisites:
@@ -389,23 +369,7 @@ triggers:
       name: keda-kafka-auth
 ```
 
-TriggerAuthentication for SASL/TLS:
-```yaml
-spec:
-  secretTargetRef:
-    - parameter: sasl
-      name: kafka-credentials
-      key: sasl                    # plaintext | scram_sha256 | scram_sha512
-    - parameter: username
-      name: kafka-credentials
-      key: username
-    - parameter: password
-      name: kafka-credentials
-      key: password
-    - parameter: tls
-      name: kafka-credentials
-      key: tls                     # enable | disable
-```
+A broker that needs SASL or TLS gets its settings from that TriggerAuthentication. The parameters it takes are listed under Authentication Parameters in the [Kafka scaler docs](https://keda.sh/docs/latest/scalers/apache-kafka/).
 
 ### Redis (List)
 
@@ -488,7 +452,7 @@ When no cron window is active, KEDA scales back to `minReplicaCount`. If other t
   │                             │────── cron inactive: back to minReplicaCount: 1 ────
 ```
 
-See [https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/keda/scaledobject-cron.yaml](https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/keda/scaledobject-cron.yaml) for a full working example with weekday/weekend windows, a Prometheus safety-net trigger, and a PodDisruptionBudget.
+See [https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/keda/scaledobject-cron.yaml](https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/keda/scaledobject-cron.yaml) for a full working example with weekday/weekend windows, a Prometheus safety-net trigger, and a PodDisruptionBudget.
 
 ### Azure Service Bus
 
@@ -644,22 +608,7 @@ spec:
 
 ### Storing TriggerAuthentication in Git safely
 
-Store the TriggerAuthentication manifest without the Secret data. Pair it with an ExternalSecret that creates the Kubernetes Secret:
-
-```yaml
-# The TriggerAuthentication references a Secret by name — commit this
-apiVersion: keda.sh/v1alpha1
-kind: TriggerAuthentication
-metadata:
-  name: keda-sqs-auth
-spec:
-  secretTargetRef:
-    - parameter: awsAccessKeyID
-      name: keda-aws-credentials    # Created by ExternalSecret
-      key: AWS_ACCESS_KEY_ID
-```
-
-The Secret itself is never committed — it's rendered by External Secrets Operator at runtime.
+Store the TriggerAuthentication manifest without the Secret data. With pod identity there is nothing else to store. When a TriggerAuthentication references a Secret, commit only the TriggerAuthentication: the Secret itself is never committed, because an ExternalSecret has External Secrets Operator render it at runtime.
 
 ---
 

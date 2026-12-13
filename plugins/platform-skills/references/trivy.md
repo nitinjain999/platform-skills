@@ -107,7 +107,7 @@ jobs:
       contents: read
       security-events: write   # upload SARIF to code scanning
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: Run Trivy image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
@@ -137,11 +137,13 @@ The scan step writes `trivy-results.sarif` in the job's workspace. To show the f
 
 ### Private registries
 
+A private image needs access the user already has. Never ask for, paste or handle a registry password or token. Trivy's [private registry docs](https://trivy.dev/docs/latest/advanced/private-registries/) cover each registry.
+
+[//]: # (full-plugin-only)
+
 Trivy reads registry logins on its own, so no command here handles a password or token. Never paste a registry password or token into the chat.
 
 Any registry, on your own machine: sign in to the registry once in your own terminal with Docker's sign-in command. It prompts for the password, so the password stays out of shell history, and with a Docker credential helper it is kept in the OS keychain. Trivy reads Docker's stored logins (Trivy's own registry sign-in writes to the same store), so the scan needs no extra flag: `trivy image registry.example.com/image:tag`.
-
-[//]: # (full-plugin-only)
 
 ```bash
 # Any registry, on your own machine: log in once. docker login prompts for the password
@@ -150,8 +152,6 @@ Any registry, on your own machine: sign in to the registry once in your own term
 docker login registry.example.com --username YOUR_REGISTRY_USER
 trivy image registry.example.com/image:tag
 ```
-
-[//]: # (/full-plugin-only)
 
 ```bash
 # ECR: Trivy uses the AWS SDK credential chain and takes the region from the registry host.
@@ -170,6 +170,8 @@ In GitHub Actions, map the token through `env:` and let Trivy read it. For `ghcr
 ```
 
 For another registry in CI, log in with that registry's login action first; Trivy reads the login it stores. `TRIVY_USERNAME` / `TRIVY_PASSWORD` also work, but Trivy then offers them to every registry the scan touches, so its docs recommend a stored login instead.
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -214,13 +216,15 @@ trivy repo \
   https://github.com/org/repo
 ```
 
-### Private repo auth
+### Private repositories
 
-On your own machine, scan a local clone instead: git's credential helper already fetched it, and Trivy needs no token for a directory. Clone the repository with git as you normally do, then point Trivy at the folder:
+Scan a local clone of a private repository: Trivy reads a directory without any access of its own. Clone the repository with git as you normally do, then point Trivy at the folder:
 
 ```bash
 trivy fs --scanners vuln,secret,license ./private-repo
 ```
+
+[//]: # (full-plugin-only)
 
 In CI, `trivy repo` reads `GITHUB_TOKEN` (`GITLAB_TOKEN` for GitLab) from the environment; map it through `env:`:
 
@@ -230,6 +234,8 @@ In CI, `trivy repo` reads `GITHUB_TOKEN` (`GITLAB_TOKEN` for GitLab) from the en
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # reaches this repository only; for another repo pass a GitHub App token
   run: trivy repo https://github.com/org/private-repo
 ```
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -607,7 +613,13 @@ trivy image \
   ghcr.io/acme/payments-api:1.8.2
 ```
 
-`--java-db-repository` works the same way for the Java index. `GITHUB_TOKEN` does not raise the limit for database downloads; Trivy's documentation says so explicitly.
+`--java-db-repository` works the same way for the Java index.
+
+[//]: # (full-plugin-only)
+
+`GITHUB_TOKEN` does not raise the limit for database downloads; Trivy's documentation says so explicitly.
+
+[//]: # (/full-plugin-only)
 
 **Air-gapped runner.** Each external call has its own switch, and `--skip-db-update` covers only the first:
 
@@ -652,13 +664,21 @@ Sources: [databases](https://github.com/aquasecurity/trivy/blob/main/docs/guide/
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `FATAL image pull failed` | Not signed in to the registry | Sign in to the registry in your own terminal (see Private registries); in CI map the token through `env:` (`GITHUB_TOKEN` for `ghcr.io`) |
+| `FATAL image pull failed` | No access to the registry from this machine | The user checks their access to the registry; see Private registries |
 | `FATAL failed to analyze` | Corrupted layer cache | `trivy clean --scan-cache` then re-run (`trivy image` no longer has `--clear-cache`) |
 | `FATAL failed to download vulnerability DB` | Network or proxy blocks `mirror.gcr.io` and `ghcr.io`, or the registry rate limits the runner | Point `--db-repository` at a mirror, or scan with `--skip-db-update` and a database downloaded earlier (see Vulnerability database above). `--offline-scan` does not skip the download |
-| `DENIED: denied` on a `ghcr.io/token` URL that names `aquasecurity/trivy-db` | A stored GHCR login or token on the machine has expired, so even the public database pull is refused | The user runs `docker logout ghcr.io` in their own terminal, then scans again |
 | Scan very slow on large images | Full image pull | Use `--skip-dirs` to exclude known-clean paths, or scope with `--image-config-scanners` |
 | False-positive secrets | Test fixtures, example files | Add to `.trivyignore` with expiry and justification |
 | VulnerabilityReport CRDs empty after Operator install | Operator not yet reconciled | `kubectl rollout status deploy/trivy-operator -n trivy-system`; check `kubectl logs` |
+
+[//]: # (full-plugin-only)
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `FATAL image pull failed` | Not signed in to the registry | Sign in to the registry in your own terminal (see Private registries); in CI map the token through `env:` (`GITHUB_TOKEN` for `ghcr.io`) |
+| `DENIED: denied` on a `ghcr.io/token` URL that names `aquasecurity/trivy-db` | A stored GHCR login or token on the machine has expired, so even the public database pull is refused | The user runs `docker logout ghcr.io` in their own terminal, then scans again |
+
+[//]: # (/full-plugin-only)
 
 ---
 

@@ -39,6 +39,10 @@ spec:
 | `sparseCheckout` | Fetch only listed paths — reduces artifact size |
 | `recurseSubmodules` | Include Git submodules |
 
+A private repository needs access set up on the source; the [GitRepository docs](https://fluxcd.io/flux/components/source/gitrepositories/) list the options.
+
+[//]: # (full-plugin-only)
+
 **Auth options:**
 
 | Method | Secret contents |
@@ -48,6 +52,8 @@ spec:
 | GitHub App | `githubAppID`, `githubAppInstallationOwner`, `githubAppPrivateKey` |
 
 > SSH scp-style syntax (`git@host:repo`) is **not** supported — use `ssh://git@host/repo`.
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -84,7 +90,13 @@ spec:
 | `verify.provider` | `cosign` or `notation` |
 | `verify.matchOIDCIdentity` | OIDC issuer + subject for keyless Cosign verification |
 
+A private or cloud registry needs sign-in settings on the source; the [OCIRepository docs](https://fluxcd.io/flux/components/source/ocirepositories/) cover them, and [Flux integrations](https://fluxcd.io/flux/integrations/) covers workload identity per cloud.
+
+[//]: # (full-plugin-only)
+
 **Cloud auth (keyless OIDC):** Set `provider: aws`, `azure`, or `gcp` in `spec.provider` — no static credentials needed.
+
+[//]: # (/full-plugin-only)
 
 For Helm charts, prefer `OCIRepository` + `spec.chartRef` over `HelmRepository` — it supports Cosign verification and is more flexible.
 

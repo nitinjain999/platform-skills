@@ -11,9 +11,13 @@ Make cost visible before a change merges, attributable after it runs, and imposs
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost workflow and CLI, OpenCost configuration, and rollback. The working files are in `examples/finops`.
+Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost pull-request workflow, OpenCost configuration, and rollback. The working files are in `examples/finops`.
+
+Infracost runs in the user's CI, through the Infracost action in that workflow, which reads its API key from a repository secret. Never ask for, read or print the Infracost API key.
 
 [//]: # (full-plugin-only)
+
+The reference also covers the Infracost CLI, for a cost estimate on the user's machine before a push. The user signs in to the CLI themselves, and the CLI keeps its own key.
 
 The required tag keys for this organisation are `${user_config.required_tag_keys}`. If that reads as a literal placeholder or is empty, it is not configured.
 
@@ -33,7 +37,7 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 
 | Mode | What it does |
 |---|---|
-| `estimate` | Monthly cost difference of a Terraform change with Infracost; the PR workflow from `$PLATFORM_SKILLS_HOME/examples/finops/workflows/infracost.yml` |
+| `estimate` | Monthly cost difference of a Terraform change, which Infracost posts on the pull request from the workflow in `$PLATFORM_SKILLS_HOME/examples/finops/workflows/infracost.yml` |
 | `allocate` | OpenCost via Flux, pointed at the user's Prometheus, with a per-cluster ID |
 | `tags` | The four-layer tag enforcement for the user's keys: provider `default_tags` and validation, the Conftest policy and its tests, the AWS Config rule, the Kyverno policy (Audit first) |
 | `audit` | Find untagged resources and unowned namespaces now: AWS Config compliance for `REQUIRED_TAGS`, namespaces missing cost labels, OpenCost's idle and unallocated cost |
@@ -63,5 +67,11 @@ Every mode ends with:
 
 - **Changes**, as exact files and fields
 - **Blast radius**, in one line
-- **Validation**, as commands (`opa test`, `conftest test`, `kubeconform`, `infracost diff`)
+- **Validation**, as commands (`opa test`, `conftest test`, `kubeconform`); for a cost change, the Infracost comment on the pull request
 - **Rollback**
+
+[//]: # (full-plugin-only)
+
+A cost change can also be checked locally with `infracost diff`, once the user has signed in to the Infracost CLI (`references/finops.md` → Cost on pull requests).
+
+[//]: # (/full-plugin-only)

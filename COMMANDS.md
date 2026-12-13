@@ -47,7 +47,7 @@ Also published on its own as the `platform-gitops` plugin, where each command ru
 | [`/platform-skills:gitops`](skills/gitops/SKILL.md) | Debug live GitOps failures in Flux CD or Argo CD and audit a GitOps repository read-only. | `debug [describe symptom or paste flux/argocd output] \| audit [repo path or paste directory listing]` |
 | [`/platform-skills:argocd`](skills/argocd/SKILL.md) | Preview: design, secure, debug and roll back Argo CD Applications, AppProjects and ApplicationSets. | `[design\|sync\|access\|debug\|rollback] [application, project, or symptom]` |
 | [`/platform-skills:progressive-delivery`](skills/progressive-delivery/SKILL.md) | Canary releases with Flagger on Flux: shift traffic in steps, gate on metrics, promote or roll back automatically. | `[install\|canary\|metrics\|debug\|rollback] [app or namespace]` |
-| [`/platform-skills:renovate`](skills/renovate/SKILL.md) | Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it. | `[generate\|workflow\|precommit\|all]` |
+| [`/platform-skills:renovate`](skills/renovate/SKILL.md) | Generate renovate.json for the dependency files in a repo, plus a CI workflow that validates it. | `[generate\|workflow\|precommit\|all]` |
 | [`/platform-skills:terraform`](skills/terraform/SKILL.md) | Review Terraform code or a plan for validation failures, blast radius, IAM risk and state impact. | `[paste terraform code, plan output, or describe the change]` |
 | [`/platform-skills:commit`](skills/commit/SKILL.md) | Write Conventional Commits messages from a git diff or staged changes that explain why the change was made. | `[analyze\|generate\|stage\|validate] [optional: type/scope override or description]` |
 

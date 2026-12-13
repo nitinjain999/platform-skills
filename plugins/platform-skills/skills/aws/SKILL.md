@@ -75,7 +75,7 @@ Steps:
 2. Check for the common footguns:
    - WAF for CloudFront **must** be `CLOUDFRONT` scope in `us-east-1`
    - OAC not OAI — OAI is legacy; new distributions must use OAC
-   - Lambda@Edge must use numbered version ARN (`qualified_arn`), not `$LATEST`
+   - Lambda@Edge must use numbered version ARN (`qualified_arn`), not the unpublished latest version (the dollar-sign `LATEST` qualifier)
    - ACM certificate for custom domains must be in `us-east-1`
 
 3. Provide: problem diagnosis, Terraform snippet, validation steps, rollback plan.
@@ -167,7 +167,7 @@ Dynamic origin routing?            → Lambda@Edge origin-request
 - [ ] IAM trust includes `edgelambda.amazonaws.com` AND `lambda.amazonaws.com`
 - [ ] No VPC attachment
 - [ ] No environment variables (use KeyValueStore for config)
-- [ ] No `$LATEST` version reference
+- [ ] No reference to the unpublished latest version (the dollar-sign `LATEST` qualifier)
 - [ ] Log group pre-created in `us-east-1`
 
 ---
@@ -386,7 +386,7 @@ Sources: Amazon CloudFront Developer Guide, [Restrict access to an Amazon S3 ori
 
 - **WAF scope in wrong region** — `CLOUDFRONT` scope WebACLs must be created in `us-east-1`. Any other region returns `WAFInvalidParameterException`. Use a provider alias `aws.us_east_1` explicitly
 - **OAI instead of OAC** — OAI (Origin Access Identity) is legacy. New distributions must use OAC (`aws_cloudfront_origin_access_control`). OAI does not support non-S3 origins or newer signing protocols
-- **Lambda@Edge using `$LATEST`** — `$LATEST` is not a publishable version and cannot be associated with CloudFront. Set `publish = true` in the resource and reference `aws_lambda_function.this.qualified_arn`
+- **Lambda@Edge using the unpublished latest version** — the dollar-sign `LATEST` qualifier is not a publishable version and cannot be associated with CloudFront. Set `publish = true` in the resource and reference `aws_lambda_function.this.qualified_arn`
 - **ACM certificate not in us-east-1** — CloudFront only accepts ACM certificates created in `us-east-1`, regardless of where the distribution serves traffic
 - **SCP accidentally blocking the management account** — SCPs do not apply to the management account. Policies intended to restrict member accounts work correctly; don't expect them to constrain root
 - **Attaching WAF rules directly in Block mode** — always Count first for 24–48h before switching to Block. A misconfigured rule in Block mode silently drops legitimate traffic

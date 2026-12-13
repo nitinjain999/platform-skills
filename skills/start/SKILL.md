@@ -22,11 +22,20 @@ Input: `$ARGUMENTS` — an optional path to look at (default: the repository roo
 ```bash
 git ls-files | wc -l                 # size of the repository
 git ls-files -- '*.tf' '*.terraform.lock.hcl' '*Chart.yaml' '*kustomization.yaml' \
-  '.github/*' '*action.yml' '*action.yaml' '*Dockerfile*' '*renovate.json*' '*.rego' \
-  '.claude/*' '.cursor/*' '*AGENTS.md' '*CLAUDE.md' '*.mcp.json'
+  '.github/*' '*action.yml' '*action.yaml' '*Dockerfile*' '*renovate.json*' '*.rego'
 git ls-files -- '*.yaml' '*.yml'     # manifests to classify by apiVersion and kind
 git ls-files -m                      # uncommitted work, for the commit row
 ```
+
+[//]: # (full-plugin-only)
+
+For the rows that only the full plugin carries (Step 2), also list the agent and MCP configuration files:
+
+```bash
+git ls-files -- '.claude/*' '.cursor/*' '*AGENTS.md' '*CLAUDE.md' '*.mcp.json'
+```
+
+[//]: # (/full-plugin-only)
 
 Add the path from `$ARGUMENTS` after `--` to narrow the scan. Then read `apiVersion` and `kind` in the tracked YAML with your file search or by opening files, never with a cluster command. Above a few hundred YAML files, read two per directory and say that you sampled. In a folder that is not a git repository, list files with your file tools instead, skip `.git/`, `node_modules/`, `vendor/` and `.terraform/`, and say that untracked files are included.
 
@@ -75,17 +84,13 @@ Tier decides the order: **check** reviews, lints or scans files already in the r
 | `.gitlab-ci.yml` | `/platform-skills:gitlab-ci review <path>` (`secure`) | Reviews rules, needs, cache and deploy jobs; `secure` checks keyless cloud access and protected variables | check |
 | `action.yml` or `action.yaml` with `using: composite` | `/platform-skills:composite-actions review <action.yml>` | Reviews inputs, shell safety, pinning and secrets handling | check |
 | Workflows, composite actions, `.github/dependabot.yml` or `.pre-commit-config.yaml` | `/platform-skills:zizmor scan` | Audits them for template injection, credential persistence and unpinned `uses:` | check |
-| Any repository with history, more so with `.env*` files, `*.tfvars` or deploy workflows | `/platform-skills:kingfisher scan .` | Finds leaked secrets and tests whether each is still live | check |
 | The developer has bot or reviewer comments waiting on a pull request | `/platform-skills:triage --all <PR number> --dry-run` | Classifies each comment and drafts the fix without publishing | live |
 | **Cloud and operations** | | | |
 | Terraform with `aws_cloudfront_distribution`, `aws_wafv2_web_acl`, Lambda@Edge or `aws_iam_role` | `/platform-skills:aws review <path>` | Production-readiness review of CloudFront, WAF and IAM patterns | check |
 | Terraform with `azurerm_*` or `azuread_*` resources | `/platform-skills:azure review <path>` | Production-readiness review: identity, tagging, AKS, RBAC scope | check |
 | Terraform with `google_*` resources (`google_container_cluster`, `google_service_account`) | `/platform-skills:gcp gke <path>` (`identity`, `iam`) | Checks the GKE choices: Autopilot or Standard, release channel, node pools, private control plane | check |
-| `.mcp.json`, `.vscode/mcp.json` or an MCP SDK dependency | `/platform-skills:mcp review` | Reviews tools, schemas, auth and protocol compliance | check |
 | `*.tf` with an AWS provider and no `default_tags`, or `infracost.yml` | `/platform-skills:finops tags <path>` (`estimate` for a Terraform change) | Enforces required cost tags in four layers, or estimates the monthly cost difference | write |
 | `PrometheusRule` or `ServiceMonitor` (`monitoring.coreos.com`), Grafana dashboard JSON, OpenTelemetry Collector or `prometheus.yml` config | `/platform-skills:observability alert <service>` (`instrument`, `dashboard`, `slo`) | Writes alerting rules for a service | write |
-| `DatadogAgent` (`datadoghq.com`), `datadog` Helm values, `datadog_*` Terraform resources | `/platform-skills:datadog monitor <service>` (`setup` when the Agent is absent) | Builds monitors on the Datadog setup already in Git | write |
-| `DynaKube` (`dynatrace.com`), `dynatrace_*` Terraform resources | `/platform-skills:dynatrace monitor <service>` (`setup` for the Operator) | Builds anomaly detection and alerting on the Dynatrace setup in Git | write |
 | Deploy or release workflows that record no deployment event | `/platform-skills:dora instrument` | Adds DORA metric instrumentation to the deploy workflows | write |
 | Litmus `ChaosEngine` (`litmuschaos.io`) or Chaos Mesh kinds (`chaos-mesh.org`) | `/platform-skills:chaos experiment` | Designs a fault experiment with a steady-state hypothesis and abort conditions | write |
 | The developer says production is down or an incident is open | `/platform-skills:incident-response start <what is happening>` (`postmortem` afterwards) | Opens the incident with severity, roles and a UTC timeline, and puts mitigation before root cause | live |
@@ -98,10 +103,14 @@ Tier decides the order: **check** reviews, lints or scans files already in the r
 
 [//]: # (full-plugin-only)
 
-Rows for agent setup and AWS profiles:
+Rows for commands that only the full plugin carries: agent setup, MCP servers, AWS profiles, live secret validation, Datadog and Dynatrace:
 
 | Evidence in tracked files | Propose | What it does | Tier |
 |---|---|---|---|
+| Any repository with history, more so with `.env*` files, `*.tfvars` or deploy workflows | `/platform-skills:kingfisher scan .` | Finds leaked secrets and tests whether each is still live | check |
+| `.mcp.json`, `.vscode/mcp.json` or an MCP SDK dependency | `/platform-skills:mcp review` | Reviews tools, schemas, auth and protocol compliance | check |
+| `DatadogAgent` (`datadoghq.com`), `datadog` Helm values, `datadog_*` Terraform resources | `/platform-skills:datadog monitor <service>` (`setup` when the Agent is absent) | Builds monitors on the Datadog setup already in Git | write |
+| `DynaKube` (`dynatrace.com`), `dynatrace_*` Terraform resources | `/platform-skills:dynatrace monitor <service>` (`setup` for the Operator) | Builds anomaly detection and alerting on the Dynatrace setup in Git | write |
 | MCP or Terraform configuration that names several AWS profiles or accounts | `/platform-skills:aws-profile discover` | Lists the AWS profiles configured on the developer's machine and checks sign-in | live |
 | `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/` or `.windsurfrules` | `/platform-skills:setup-agents review` (`generate` when none exists) | Quality check of the agent files on six dimensions, no writes | check |
 | `.ai-governance.yaml`, `.claude/settings.json` or `.github/hooks/`; or agent files with no policy gate | `/platform-skills:ai-governance explain` (`generate` when there is no policy) | Explains the current policy in plain English, or generates session hooks and a merge-time backstop | check |
@@ -126,7 +135,7 @@ Found in this repository (312 tracked files):
   Terraform        14 files under infra/, .terraform.lock.hcl present
   Flux CD          clusters/production/, 9 Kustomizations, 6 HelmReleases
   GitHub Actions   5 workflows, 1 composite action
-Not found: Helm charts, policies, agent configuration.
+Not found: Helm charts, policies, Dockerfiles.
 
 Run these first:
   1. /platform-skills:preflight infra/

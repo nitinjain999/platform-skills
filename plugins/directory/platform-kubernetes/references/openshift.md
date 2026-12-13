@@ -225,14 +225,11 @@ oc logs -n openshift-ingress \
 # Verify the service selector matches the pod labels
 oc get endpoints <service-name> -n <namespace>
 
-# Test connectivity from inside the cluster (throwaway pod, image pinned by digest)
-oc run curl-test --restart=Never --rm -it \
-  --image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c -- \
-  curl -v http://<service-name>.<namespace>.svc.cluster.local:<port>
-
 # Check IngressController status
 oc get ingresscontroller default -n openshift-ingress-operator -o yaml
 ```
+
+To test connectivity from inside the cluster, open a shell in a running pod of the namespace that has an HTTP client (`oc rsh -n <namespace> <pod-name>`) and request `http://<service-name>.<namespace>.svc.cluster.local:<port>` from it. This starts no new pod and pulls no image.
 
 **Common Route failures:**
 

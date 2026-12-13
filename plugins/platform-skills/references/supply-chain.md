@@ -39,6 +39,10 @@ GitHub Actions OIDC token
 
 ### Sign in CI
 
+The signing job installs Cosign and signs the image digest. The [cosign-installer README](https://github.com/sigstore/cosign-installer) shows the steps and the job permissions they need.
+
+[//]: # (full-plugin-only)
+
 ```yaml
 # Job-level permissions required for keyless signing
 permissions:
@@ -53,6 +57,8 @@ permissions:
     cosign sign --yes \
       ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
 ```
+
+[//]: # (/full-plugin-only)
 
 **Always sign the digest, not the tag.** Tags are mutable; a digest is immutable.
 
@@ -82,17 +88,23 @@ An SBOM (Software Bill of Materials) lists every package inside the image. Attes
 ### Generate and attest
 
 ```yaml
-# Job-level permissions required for cosign attest
-permissions:
-  id-token: write   # required for Cosign OIDC token exchange with Fulcio
-  packages: write   # required to push attestation to GHCR
-
 - name: Generate SBOM
   uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
   with:
     image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
     format: spdx-json
     output-file: sbom.spdx.json
+```
+
+The attest step signs keylessly like the signing job; the [Sigstore attestation documentation](https://docs.sigstore.dev/cosign/verifying/attestation/) covers `cosign attest`.
+
+[//]: # (full-plugin-only)
+
+```yaml
+# Job-level permissions required for cosign attest
+permissions:
+  id-token: write   # required for Cosign OIDC token exchange with Fulcio
+  packages: write   # required to push attestation to GHCR
 
 - name: Attest SBOM
   run: |
@@ -101,6 +113,8 @@ permissions:
       --type spdxjson \
       ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
 ```
+
+[//]: # (/full-plugin-only)
 
 ### SBOM formats
 
@@ -188,7 +202,7 @@ jobs:
       packages: write
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: Build and push
         id: build
@@ -204,8 +218,6 @@ jobs:
       id-token: write
       packages: write
     uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0  # upstream requires a full tag here, a SHA fails
-    # Pin to a specific release SHA for production. Get SHA via:
-    # gh api repos/slsa-framework/slsa-github-generator/git/ref/tags/v2.0.0
     with:
       image: ghcr.io/<org>/<image>
       digest: ${{ needs.build.outputs.digest }}

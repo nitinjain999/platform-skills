@@ -761,7 +761,7 @@ jobs:
           persist-credentials: false
 
       - name: Run zizmor
-        uses: zizmorcore/zizmor-action@3dc1ecc9bcb9e94e9b2c709687979e1298497054  # v0.6.2
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
 ```
 
 Full input surface (v0.6.2):
@@ -789,7 +789,7 @@ Output: `output-file` — path to the generated SARIF.
 1. **`annotations: true` requires `advanced-security: false`.** Setting both is a configuration error, not a merge. If you want inline PR annotations instead of Security-tab alerts, set both explicitly:
 
    ```yaml
-   - uses: zizmorcore/zizmor-action@3dc1ecc9bcb9e94e9b2c709687979e1298497054  # v0.6.2
+   - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
      with:
        advanced-security: false
        annotations: true
@@ -802,7 +802,7 @@ Output: `output-file` — path to the generated SARIF.
 Pin `version` for reproducibility:
 
 ```yaml
-      - uses: zizmorcore/zizmor-action@3dc1ecc9bcb9e94e9b2c709687979e1298497054  # v0.6.2
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
         with:
           version: 1.29.0
           config: .github/zizmor.yml
@@ -827,7 +827,7 @@ Parse that and you own the threshold, in one place, without a second audit.
 ```yaml
       - name: Run zizmor
         id: zizmor
-        uses: zizmorcore/zizmor-action@3dc1ecc9bcb9e94e9b2c709687979e1298497054  # v0.6.2
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
         with:
           version: 1.29.0
           inputs: .

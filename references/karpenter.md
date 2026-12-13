@@ -1179,7 +1179,11 @@ kubectl describe nodeclaim <name>
 # Common message: "InvalidParameterValue: subnet" → subnet tags missing
 ```
 
-For IAM errors:
+For IAM errors, compare the call that failed with the controller policy in the IAM section above. To see which instance types the region offers, ask the user to run `aws ec2 describe-instance-types --region <region>` with their own AWS profile and paste the output, or read them from the [Amazon EC2 instance types](https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.html) list.
+
+[//]: # (full-plugin-only)
+
+To test the call under the controller's own identity instead, start a pod under its ServiceAccount; show the command and let the user run it:
 ```bash
 # Test from inside the karpenter namespace (image pinned by digest)
 kubectl run -it --rm iamtest \
@@ -1189,13 +1193,24 @@ kubectl run -it --rm iamtest \
   -- ec2 describe-instance-types --region eu-north-1 --max-items 1
 ```
 
+[//]: # (/full-plugin-only)
+
 #### Node registers but immediately goes NotReady
 
 Bootstrap failure — the node joined the cluster but kubelet or CNI failed.
 
+[//]: # (full-plugin-only)
+
 ```bash
 # Get the node's cloud-init logs via SSM (if SSM agent is running)
 aws ssm start-session --target <instance-id>
+```
+
+[//]: # (/full-plugin-only)
+
+Read the node's cloud-init and kubelet logs on the node itself. The user opens the shell there (with Session Manager when the SSM agent runs on the node), runs these and pastes the output:
+
+```bash
 sudo journalctl -u cloud-init -n 200
 sudo journalctl -u kubelet -n 200
 ```

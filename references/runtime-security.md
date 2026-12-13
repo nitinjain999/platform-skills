@@ -259,6 +259,10 @@ helm upgrade --install falco falcosecurity/falco \
 
 Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
 
+Outputs outside the cluster, such as a chat channel, a paging service, Amazon SNS or a webhook, send every alert to that service and are reached with a URL or key from the user's own secret store. The user configures them as the [Falcosidekick README](https://github.com/falcosecurity/falcosidekick) describes.
+
+[//]: # (full-plugin-only)
+
 ### Slack configuration
 
 ```yaml
@@ -283,6 +287,8 @@ falcosidekick:
 | Webhook | `webhook.address` | Custom handler or SIEM |
 | AWS SNS | `aws.sns.topicarn` | AWS-native alert pipeline |
 | PagerDuty | `pagerduty.routingkey` | On-call escalation |
+
+[//]: # (/full-plugin-only)
 
 ---
 

@@ -157,7 +157,11 @@ Diagnose why pods are stuck Pending or nodes are not provisioning.
    | `Pods evicted unexpectedly` | Consolidation, drift or expiration | `DisruptionTerminating` events on the Node and NodeClaim; the message names the reason |
    | Private cluster: `node never registers` | Karpenter cannot reach EC2/SQS APIs | VPC endpoints: EC2, SQS, ECR, SSM, S3 |
 
-3. For IAM errors — test the exact API calls Karpenter makes. This starts a pod under the controller's ServiceAccount, so show the command and let the user run it:
+3. For IAM errors, find the call that failed (`UnauthorizedOperation` in the controller logs or the NodeClaim conditions) and compare it with the controller policy in `references/karpenter.md` → IAM. To see which instance types the region offers, ask the user to run `aws ec2 describe-instance-types --region <region>` with their own AWS profile and paste the output, or read them from the [Amazon EC2 instance types](https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.html) list.
+
+[//]: # (full-plugin-only)
+
+   To test the exact API calls Karpenter makes under the controller's own identity, start a pod under the controller's ServiceAccount. Show the command and let the user run it:
    ```bash
    # Test from a pod in the karpenter namespace using the controller SA (image pinned by digest)
    kubectl run -it --rm debug \
@@ -165,6 +169,8 @@ Diagnose why pods are stuck Pending or nodes are not provisioning.
      --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"karpenter"}}' -n karpenter -- \
      aws ec2 describe-instance-types --region eu-north-1
    ```
+
+[//]: # (/full-plugin-only)
 
 4. State the most likely root cause with the exact field or annotation to fix. Show the corrected spec section. Show the command to verify the fix worked.
 

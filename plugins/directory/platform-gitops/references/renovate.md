@@ -2,7 +2,7 @@
 
 > Run a command from this guide that changes a cluster, a cloud account, a host, a repository, a pull request or an organization setting only after the user says yes to it, or print it for the user's own terminal.
 
-Companion to `/platform-gitops:renovate`. Deep-dive on managers, presets, security, GitOps integration, private registries, custom regex managers, pre-commit hooks, and troubleshooting.
+Companion to `/platform-gitops:renovate`. Deep-dive on managers, presets, security, GitOps integration, internal Terraform modules, custom regex managers, pre-commit hooks, and troubleshooting.
 
 ---
 
@@ -13,16 +13,10 @@ Companion to `/platform-gitops:renovate`. Deep-dive on managers, presets, securi
 | `github-actions` | `.github/workflows/*.yml` | Always `pinDigests: true` — commit SHA instead of tag |
 | `terraform` | `*.tf`, `*.tfvars` | Covers `required_providers` and `module` blocks |
 | `helmv3` | `Chart.yaml`, `requirements.yaml` | Helm 3 chart dependencies |
-| `gomod` | `go.mod` | Go module dependencies; use `gomodTidy` in `postUpdateOptions` |
-| `npm` | `package.json`, `package-lock.json`, `yarn.lock` | Node packages; use `npmDedupe` in `postUpdateOptions` |
-| `pip_requirements` | `requirements*.txt` | Pinned Python packages |
-| `pip-compile` | `requirements*.in` | pip-tools input files |
-| `pipenv` | `Pipfile`, `Pipfile.lock` | Pipenv-managed projects |
-| `poetry` | `pyproject.toml` (Poetry) | Poetry-managed projects |
 | `dockerfile` | `Dockerfile`, `Dockerfile.*` | `FROM` image tags |
 | `docker-compose` | `docker-compose*.yml` | Service image tags |
 | `kubernetes` | Manifests with `kind: Deployment/StatefulSet/DaemonSet/Job/CronJob` | Container image tags in `spec.containers[].image` |
-| `cargo` | `Cargo.toml` | Rust crate dependencies |
+| `pre-commit` | `.pre-commit-config.yaml` | Hook `rev` pins; disabled by default, so add `:enablePreCommit` to `extends` (section 11) |
 | `custom.regex` | Any file via `managerFilePatterns` | Custom version strings — no native manager support |
 
 ---
@@ -60,11 +54,7 @@ Useful add-ons:
 | `terraform` providers | Minor + patch | Providers are stable; breaking changes follow semver |
 | `terraform` modules | Never | Module updates may change resource topology |
 | `helmv3` | Patch only | Charts may have templating changes in minor |
-| `gomod` | Minor + patch | Go semver is well-respected |
-| `npm` | Minor + patch | With `minimumReleaseAge: "3 days"` to avoid supply chain risk |
-| `pip` | Minor + patch | Same — pin to `minimumReleaseAge` |
 | `docker`/`kubernetes` | Never | Image updates may include breaking app changes |
-| `cargo` | Minor + patch | Cargo semver is well-respected |
 
 ### Grouping recipes
 
@@ -131,10 +121,7 @@ Renovate creates a GitHub Issue titled "Renovate Dependency Dashboard" when `dep
 2. Check the box next to the package you want updated now
 3. Save the issue — Renovate detects the change within minutes and creates the PR
 
-**How to find the dashboard:**
-```bash
-gh issue list --label "renovate" --state open
-```
+**How to find the dashboard:** ask the user to open the repository's **Issues** tab and search the open issues for the dashboard's title, or filter them by the label the config gives it.
 
 **Resetting the dashboard:**
 Close and reopen the issue — Renovate recreates it on the next run.
@@ -163,7 +150,6 @@ Both can update container image references. Running both on the same files cause
 |---|---|
 | Helm chart versions in `HelmRelease` | Renovate (`helmv3` manager) |
 | Terraform provider/module versions | Renovate (`terraform` manager) |
-| Language dep versions (go.mod, package.json) | Renovate |
 | GitHub Actions versions | Renovate (`github-actions` manager) |
 | Running workload image tags (Deployment/StatefulSet) | Flux Image Reflector Controller |
 | OCI artifact digest pinning in FluxInstance | Flux (`ImagePolicy`) |
@@ -235,25 +221,6 @@ Prevents automerging packages published less than N days ago, reducing exposure 
 }
 ```
 
-### `rangeStrategy: pin`
-
-Pin exact versions instead of ranges for reproducibility:
-
-```json
-{
-  "matchManagers": ["npm"],
-  "rangeStrategy": "pin"
-}
-```
-
-Use `"bump"` instead if the project publishes a library (ranges in `peerDependencies` must stay flexible).
-
-### Private registry sign-in
-
-A private registry needs Renovate host settings, set up with the Renovate admin; a committed config never holds the credential itself.
-
-Mend no longer accepts encrypted secrets in the repository config. Store the values in the *Credentials* settings of the Mend Renovate App, or in the self-hosted bot's `secrets` admin option. Section 9, Private Registries, shows both.
-
 ---
 
 ## 7. Regex Managers
@@ -273,26 +240,6 @@ Use `customManagers` (`customType: "regex"`) when no native manager supports the
         "terraform_version:\\s*['\"]?(?<currentValue>[^'\"\\s]+)['\"]?"
       ],
       "depNameTemplate": "hashicorp/terraform",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$"
-    }
-  ]
-}
-```
-
-### Tool version in shell scripts
-
-```json
-{
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Track kubectl version in install scripts",
-      "managerFilePatterns": ["/scripts/.*\\.sh$/"],
-      "matchStrings": [
-        "KUBECTL_VERSION=['\"]?(?<currentValue>[^'\"\\s]+)['\"]?"
-      ],
-      "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
     }
@@ -331,7 +278,7 @@ Use `customManagers` (`customType: "regex"`) when no native manager supports the
 | `Invalid preset: config:base` | Deprecated preset | Change to `config:recommended` |
 | `matchManagers must be array` | Scalar instead of array | `"matchManagers": ["terraform"]` not `"matchManagers": "terraform"` |
 | `Unknown option: pinDigest` | Typo — missing `s` | Use `pinDigests` (plural) |
-| `extends: invalid` | Preset not found | Check preset name at [docs.renovatebot.com/presets](https://docs.renovatebot.com/presets-config/) |
+| `extends: invalid` | Preset not found | Check the preset name in [Renovate's preset docs](https://docs.renovatebot.com/presets-config/) |
 
 ### Coverage scan false positives
 
@@ -362,68 +309,11 @@ Set `prHourlyLimit: 0` to disable hourly cap entirely (use with caution on large
 
 ---
 
-## 9. Private Registries
-
-A private registry needs Renovate host settings, set up with the Renovate admin. `renovate.json` is committed, so it holds a reference, `{{ secrets.NAME }}`, never the value. Renovate replaces the reference at run time and masks the value in its logs.
-
-Where the values live:
-
-| Renovate runs as | Store the value in | Notes |
-|---|---|---|
-| Mend-hosted Renovate App | *Credentials* section of the organization or repository settings at developer.mend.io | Admin rights needed. Org secrets apply to every repository in the org |
-| Self-hosted | The `secrets` admin option (`config.js`, or the `RENOVATE_SECRETS` environment variable as a JSON object) | Fill it from the CI secret store, as below |
-
-Self-hosted with `renovatebot/github-action`: keep the JSON object of name/value pairs in one CI secret and map it onto the step. The action passes every `RENOVATE_*` variable to Renovate:
-
-```yaml
-- uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
-  with:
-    token: ${{ secrets.RENOVATE_TOKEN }}   # set in your CI secrets, never pasted here
-  env:
-    RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}   # set in your CI secrets: {"TF_REGISTRY_TOKEN": "YOUR_TF_REGISTRY_TOKEN", ...}
-```
-
-A `{{ secrets.NAME }}` with no matching secret fails the run with a config validation error. Add the secret before merging the config that references it.
-
-### AWS ECR
-
-**Recommended (self-hosted Renovate):** run Renovate under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and add no host settings for ECR. When no host rule gives a username and password, Renovate calls ECR `GetAuthorizationToken` through the AWS SDK default credential chain, so no key exists to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`) to the action's `env-regex` input so the role's short-lived credentials reach the Renovate container.
-
-**Mend-hosted app:** it runs outside your AWS account, so it has no role to use. Use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it.
-
-Renovate treats a username and password on an ECR host as an access key pair and exchanges it for a registry token itself.
-
-### Google GCR / Artifact Registry
-
-**Recommended (self-hosted Renovate):** Workload Identity or Application Default Credentials, with no username, password or token in the host rule. Renovate then gets a token through ADC. Give the service account `artifactregistry.repositories.downloadArtifacts`.
-
-Otherwise, use a service account key stored as a Renovate secret.
-
-### Azure ACR
-
-Use a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` as Renovate secrets.
-
-### Harbor / self-hosted
-
-On Harbor, use a robot account that can only pull.
-
-### Private Helm — OCI registry
-
-Charts in a private OCI registry need Renovate host settings for the registry host, with an account that can only pull charts.
-
-### Private Helm — HTTP registry
-
-Charts in a private HTTP chart repository need Renovate host settings for its host, with an account that can only pull charts.
-
-### Private Terraform registry
-
-Module sources of the form `<hostname>/<namespace>/<module>/<provider>` with a `version = "..."` attribute are handled natively by the `terraform` manager for *any* hostname (not just `registry.terraform.io`) via the `terraform-module` datasource — no custom manager needed. A private registry host still needs Renovate host settings with a read-only token.
-
-Store `TF_REGISTRY_TOKEN` as a Renovate secret: a Terraform Cloud team token with read access.
+## 9. Internal Terraform Modules
 
 ### Internal GitHub org Terraform modules
 
-Module sources of the form `github.com/<org>/<repo>//<path>?ref=<tag>` are also handled natively by the `terraform` manager, under the `github-tags` datasource with `packageName` set to `<org>/<repo>` — no custom manager needed. Use `packageRules` to group and gate them:
+Module sources of the form `github.com/<org>/<repo>//<path>?ref=<tag>` are handled natively by the `terraform` manager, under the `github-tags` datasource with `packageName` set to `<org>/<repo>` — no custom manager needed. Use `packageRules` to group and gate them:
 
 ```json
 {
@@ -507,14 +397,7 @@ Use `customManagers` (`customType: "regex"`) when a dependency version appears i
 
 ### Debugging regex managers
 
-Test your `matchStrings` pattern against actual file content:
-
-```bash
-# Needs the Renovate CLI already installed: https://docs.renovatebot.com/getting-started/running/
-
-# Dry-run against a single file — prints what Renovate would extract
-LOG_LEVEL=debug renovate --dry-run --print-config 2>&1 | grep -A5 "customManagers"
-```
+Test your `matchStrings` pattern against actual file content before you merge the config.
 
 Common mistakes:
 - Forgetting to double-escape backslashes in JSON strings (`\\s` not `\s`)
@@ -539,25 +422,9 @@ repos:
       - id: renovate-config-validator
 ```
 
-Install and activate:
-
-```bash
-pre-commit install    # needs pre-commit: https://pre-commit.com/#install
-pre-commit run renovate-config-validator --all-files
-```
+pre-commit's [own documentation](https://pre-commit.com/) shows how to turn the hooks on in a checkout.
 
 ### Keeping the rev up to date
 
-The `rev` pin tracks the Renovate release version. Once Renovate is running on the repo, it updates the `rev` automatically via a PR — the same way it updates any other dependency. No manual maintenance needed.
-
-To pin with the digest for maximum supply chain security:
-
-```bash
-pre-commit autoupdate --freeze
-```
-
-This replaces the semver tag with the commit SHA:
-```yaml
-rev: 45.30.3  # frozen: sha256:<digest>
-```
+The `rev` pin tracks the Renovate release version. Renovate updates it through a PR, the same way it updates any other dependency, once its `pre-commit` manager is enabled: that manager is disabled by default, so add `:enablePreCommit` to `extends` in `renovate.json`.
 

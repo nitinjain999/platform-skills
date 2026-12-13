@@ -87,7 +87,7 @@ kubectl logs -n flux-system deploy/helm-controller | tail -50
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Controller pod not running | Resource pressure, image pull failure, missing CRDs | Check `kubectl describe pod`, node conditions, image pull secrets |
+| Controller pod not running | Resource pressure, image pull failure, missing CRDs | Check `kubectl describe pod` and the node conditions; the pod events name the image that failed to pull |
 | Controller `OOMKilled` / crashlooping | Insufficient memory limits | Increase limits via `FluxInstance spec.kustomize.patches` or, after a yes, delete the pod to reset |
 | `spec.suspend: true` on FluxInstance | Intentional pause | Do not flag as error; to resume, after a yes: `kubectl patch fluxinstance flux --type=merge -p '{"spec":{"suspend":false}}'` |
 | `Ready: Unknown` / Progressing | Reconciliation in flight | Wait; check `lastTransitionTime` relative to `interval` |
@@ -107,7 +107,7 @@ kubectl describe ocirepository <name> -n flux-system
 
 | Source | Symptom | Cause | Fix |
 |---|---|---|---|
-| `GitRepository` | `FetchFailed` | Wrong credentials, expired token, wrong SSH key | Check `secretRef`; verify `identity`/`known_hosts` keys; SSH scp-style URLs (`git@host:repo`) are NOT supported — use `ssh://git@host/repo` |
+| `GitRepository` | `FetchFailed` | The source can no longer read the repository, or the URL has the form `git@host:repo` | Check that the Secret named in `secretRef` exists; write the URL as `ssh://git@host/repo`; the [GitRepository docs](https://fluxcd.io/flux/components/source/gitrepositories/) list the access options |
 | `OCIRepository` | `FetchFailed` | The source can't sign in to the cloud registry | Check `spec.provider` for ECR/GCR/ACR; verify workload identity annotation on controller SA |
 | `OCIRepository` | Cosign verify failure | Signature missing or OIDC issuer/subject mismatch | Check `spec.verify.matchOIDCIdentity`; verify signature was pushed by CI |
 | `HelmChart` | Not ready | Referenced `HelmRepository` not ready | Fix the source first — HelmChart inherits source failures |
@@ -130,12 +130,12 @@ kubectl get helmrelease <name> -n <namespace> \
 #   kustomize.toolkit.fluxcd.io/name  → parent Kustomization
 #   resourceset.fluxcd.io/name        → parent ResourceSet
 
-# Step 3: Check valuesFrom ConfigMaps / Secrets (names and keys, never values)
+# Step 3: Check the valuesFrom sources (names and keys, never values)
 kubectl get helmrelease <name> -n <namespace> -o jsonpath='{.spec.valuesFrom}' | jq
 kubectl get configmap -n <namespace>
 ```
 
-For each Secret it names, read its type and key names only. Never print values, and do not use describe here: for a `kubernetes.io/service-account-token` Secret it prints the full token.
+Never print a value from a values source.
 
 ```bash
 # Step 4: Check chart source
@@ -154,7 +154,7 @@ kubectl logs -n <namespace> deploy/<name> | tail -50
 | Symptom | Cause | Fix |
 |---|---|---|
 | `install retries exhausted` | Hook timeout, resource conflict, or values type mismatch | Check `helm-controller` logs; validate values against chart schema |
-| `Remediation exhausted` | Max retries reached — manual intervention needed | Switch to `install.strategy.name: RetryOnFailure`; suspend + manually fix release |
+| `Remediation exhausted` | Max retries reached — manual intervention needed | Set the install strategy to `RetryOnFailure` (`spec.install.strategy`); suspend + manually fix release |
 | `chart not found` | OCIRepository missing `layerSelector.mediaType` | Add `layerSelector.mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip` |
 | `valuesFrom` key missing | ConfigMap lacks `reconcile.fluxcd.io/watch: Enabled` or wrong key | Verify key name and add watch label |
 | `spec.chart.spec` and `spec.chartRef` both set | Mutually exclusive fields | Remove `spec.chart.spec`; use `spec.chartRef` for OCI sources |
@@ -200,7 +200,7 @@ kubectl get all -n <target-namespace>
 | `health check timeout` | `dependsOn` not ready, or workload stuck | Check `dependsOn` chain; inspect dependent resource status |
 | Variable substitution not applied | ConfigMap not watched or `substituteFrom` on wrong Kustomization | Add `reconcile.fluxcd.io/watch: Enabled`; ensure `substituteFrom` is on the Kustomization that owns the manifest, not a sibling |
 | Immutable field conflict | Field cannot be patched in place | Set `spec.force: true` temporarily to recreate; remove after |
-| Missing ConfigMap/Secret | `substituteFrom` references an object that doesn't exist | Create the missing object in the Kustomization's namespace |
+| Missing ConfigMap | `substituteFrom` references an object that doesn't exist | Create the missing object in the Kustomization's namespace |
 
 #### Workflow 4 — ResourceSet trace
 
@@ -410,12 +410,12 @@ grep -rn -A25 "kind: Provider" . --include="*.yaml" | grep -e "-  interval:"
 
 **HelmRelease:**
 - [ ] `spec.chartRef` (OCI) not `spec.chart.spec`
-- [ ] `spec.install.strategy.name: RetryOnFailure` — retries the install without uninstalling between attempts (replaces the older `install.remediation` uninstall-between-retries pattern)
+- [ ] The install strategy is `RetryOnFailure` (`spec.install.strategy`) — retries the install without uninstalling between attempts (replaces the older `install.remediation` uninstall-between-retries pattern)
 - [ ] Drift detection: `spec.driftDetection.mode: enabled`
 - [ ] Chart version is a pinned exact version (e.g. `1.2.3`) — not `:latest`, not a semver range
 
 **Reactivity:**
-- [ ] Every ConfigMap/Secret in `valuesFrom` or `substituteFrom` has `reconcile.fluxcd.io/watch: Enabled`
+- [ ] Every ConfigMap in `valuesFrom` or `substituteFrom` has `reconcile.fluxcd.io/watch: Enabled`
 
 **ResourceSet (if present):**
 - [ ] Template delimiters are `<< inputs.field >>` — not `{{ inputs.field }}`

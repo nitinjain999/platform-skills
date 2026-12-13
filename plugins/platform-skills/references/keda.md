@@ -267,6 +267,8 @@ spec:
 
 Stores credentials for scalers. Supports Kubernetes Secrets, Pod Identity (IRSA, Workload Identity, Azure AD), HashiCorp Vault, and environment variables.
 
+[//]: # (full-plugin-only)
+
 ### Kubernetes Secret reference
 
 ```yaml
@@ -287,6 +289,8 @@ spec:
 
 > **Prefer Pod Identity over static credentials.** Static AWS keys require rotation and grant cluster-wide access if the Secret is over-permissioned. Pod Identity scopes credentials to the specific pod SA.
 
+[//]: # (/full-plugin-only)
+
 ### IRSA (AWS IAM Roles for Service Accounts)
 
 No static credentials needed. KEDA assumes an IAM role via OIDC federation.
@@ -299,7 +303,7 @@ metadata:
   namespace: orders
 spec:
   podIdentity:
-    provider: aws                   # aws | azure | gcp | aws-eks
+    provider: aws                   # none | azure-workload | aws | aws-eks (deprecated) | gcp
 ```
 
 Prerequisites:
@@ -415,6 +419,10 @@ triggers:
       name: keda-kafka-auth
 ```
 
+A broker that needs SASL or TLS gets its settings from that TriggerAuthentication. The parameters it takes are listed under Authentication Parameters in the [Kafka scaler docs](https://keda.sh/docs/latest/scalers/apache-kafka/).
+
+[//]: # (full-plugin-only)
+
 TriggerAuthentication for SASL/TLS:
 ```yaml
 spec:
@@ -432,6 +440,8 @@ spec:
       name: kafka-credentials
       key: tls                     # enable | disable
 ```
+
+[//]: # (/full-plugin-only)
 
 ### Redis (List)
 
@@ -680,7 +690,11 @@ spec:
 
 ### Storing TriggerAuthentication in Git safely
 
-Store the TriggerAuthentication manifest without the Secret data. Pair it with an ExternalSecret that creates the Kubernetes Secret:
+Store the TriggerAuthentication manifest without the Secret data. With pod identity there is nothing else to store. When a TriggerAuthentication references a Secret, commit only the TriggerAuthentication: the Secret itself is never committed, because an ExternalSecret has External Secrets Operator render it at runtime.
+
+[//]: # (full-plugin-only)
+
+For example, a TriggerAuthentication that reads a static AWS key from a Secret the ExternalSecret creates:
 
 ```yaml
 # The TriggerAuthentication references a Secret by name — commit this
@@ -695,7 +709,7 @@ spec:
       key: AWS_ACCESS_KEY_ID
 ```
 
-The Secret itself is never committed — it's rendered by External Secrets Operator at runtime.
+[//]: # (/full-plugin-only)
 
 ---
 

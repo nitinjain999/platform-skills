@@ -30,8 +30,15 @@ From a fresh clone to a working local environment, reproducibly: tool versions, 
 
 - The workflow never installs, downloads or upgrades a tool, and never runs a package manager or a version manager's install or sync command. Commands marked **developer runs** are printed for the developer's own terminal. Only **read-only** commands run without asking.
 - Files are shown in full before they are written, and nothing is committed. A kind cluster is created or deleted only after a yes.
-- `payments-api`, `payments-dev`, port `8080` and the version numbers are example values. `YOUR_PROXY_HOST`, `OWNER/REPO` and `BRANCH` are placeholders: ask for the real values.
-- No secret goes into `devcontainer.json`, `mise.toml`, a kind config or a command line. A proxy URL that carries a user name and password is a secret. Local secrets are the job of `/platform-skills:secrets`.
+- `payments-api`, `payments-dev`, port `8080` and the version numbers are example values.
+- No secret goes into `devcontainer.json`, `mise.toml`, a kind config or a command line. Local secrets are the job of `/platform-skills:secrets`.
+
+[//]: # (full-plugin-only)
+
+- `YOUR_PROXY_HOST`, `OWNER/REPO` and `BRANCH` are placeholders: ask for the real values.
+- A proxy URL that carries a user name and password is a secret too.
+
+[//]: # (/full-plugin-only)
 
 ## Where a repository declares its tools
 
@@ -83,7 +90,7 @@ When a tool is missing, stop and link its install page: it lists the supported m
 
 ## Pinning tools with mise
 
-`mise.toml` in the repository root declares the tools under `[tools]`. Commit it; teammates and CI then get the same versions.
+`mise.toml` in the repository root declares the tools under `[tools]`. Write that section only, and commit the file; teammates and CI then get the same versions.
 
 ```toml
 # mise.toml
@@ -102,7 +109,14 @@ The tool names are the ones the mise registry lists in 2026.12.6: `node`, `go`, 
 |---|---|
 | `"24"` is a prefix, not an exact version | Two machines can resolve it differently. Write the full version |
 | mise also reads `.tool-versions`; when both files declare a tool, `mise.toml` wins | One file per repository, or the second one drifts unnoticed |
+
+[//]: # (full-plugin-only)
+
+| Fact | Consequence |
+|---|---|
 | A `mise.toml` with `[env]`, hooks, templates or settings can run code, so mise loads it only once it is trusted | Write `[tools]` only. For a file from someone else, read it before running `mise trust` |
+
+[//]: # (/full-plugin-only)
 
 | Command | Who runs it | What it does |
 |---|---|---|
@@ -221,7 +235,13 @@ An option left at `latest` installs a different version next month. Set each one
 ### Opening it
 
 - **VS Code.** Needs a running container engine and the Dev Containers extension (`ms-vscode-remote.remote-containers`). Run **Dev Containers: Reopen in Container** from the Command Palette (F1). After changing the file, run **Dev Containers: Rebuild Container**.
-- **GitHub Codespaces.** Push the file. On the repository page click **Code**, then the **Codespaces** tab, and create the codespace; **New with options** lets you choose among several configurations. From a terminal the developer runs `gh codespace create -r OWNER/REPO -b BRANCH --devcontainer-path .devcontainer/devcontainer.json`. In an open codespace, **Rebuild now** applies a changed file. The image must be allowed by any organization image policy.
+- **GitHub Codespaces.** Push the file. On the repository page click **Code**, then the **Codespaces** tab, and create the codespace; **New with options** lets you choose among several configurations. In an open codespace, **Rebuild now** applies a changed file. The image must be allowed by any organization image policy.
+
+[//]: # (full-plugin-only)
+
+From a terminal, the developer can create the codespace with `gh codespace create -r OWNER/REPO -b BRANCH --devcontainer-path .devcontainer/devcontainer.json`.
+
+[//]: # (/full-plugin-only)
 
 **Blast radius:** the file does nothing until opened. Opening pulls the base image and each Feature and starts a container; a codespace is billed compute. **Rollback:** delete `.devcontainer/`, then remove the container and image with the container engine, or delete the codespace.
 
@@ -362,6 +382,12 @@ For asdf: `asdf current` and `asdf which node`.
 
 **Evidence to collect:** the failing step in the build log tells which of three parties lacks the proxy: the daemon (pulling images), the client and build (steps inside the build), or a Feature's own download.
 
+**Fix:** the developer sets the proxy on their own machine; it is machine configuration, not a repository file, and the daemon, the client and builds, a Feature, and kind's nodes each take it separately. Docker's [Daemon proxy configuration](https://docs.docker.com/engine/daemon/proxy/) and [Use a proxy server with the Docker CLI](https://docs.docker.com/engine/cli/proxy/) pages show where. **Validation:** the build passes the step that failed. **Prevention:** document the proxy host, and the hosts that bypass it, in the team's onboarding page. **Rollback:** undo the machine setting that was changed.
+
+[//]: # (full-plugin-only)
+
+Where each one is set:
+
 | Where | Setting | Source |
 |---|---|---|
 | Docker daemon | `proxies` in `daemon.json`, then restart the daemon. Docker Desktop ignores `daemon.json`: use its settings | [Daemon proxy configuration](https://docs.docker.com/engine/daemon/proxy/) |
@@ -379,7 +405,9 @@ For asdf: `asdf current` and `asdf which node`.
 }
 ```
 
-**Fix:** the developer makes the change on their machine; it is machine configuration, not a repository file. Never commit a proxy URL that contains a user name or password. **Validation:** the build passes the step that failed. **Prevention:** document the proxy host and the no-proxy list in the team's onboarding page. **Rollback:** remove the `proxies` block and restart the daemon.
+Never commit a proxy URL that contains a user name or password. To roll back the daemon setting, remove the `proxies` block and restart the daemon.
+
+[//]: # (/full-plugin-only)
 
 ### Problem 6: a pre-commit hook fails on the first run
 
@@ -410,7 +438,7 @@ Do not bypass a failing hook: it is the same check CI will run. **Prevention:** 
 
 - Docker Compose dev containers (`dockerComposeFile`, `service`), prebuilt images, the `devcontainer` CLI and `.vscode/extensions.json`.
 - Podman and nerdctl as the container engine, rootless kind, Windows without WSL 2.
-- Nix, language package installs, and mise tasks, environments, hooks and lockfiles.
+- Nix, language package installs, and mise features other than `[tools]`, such as tasks, environments and lockfiles.
 - minikube, k3d, ingress controllers and a local registry for kind.
 
 ## Versions checked
@@ -438,4 +466,10 @@ Verified against the sources below on 2026-12-12. No dev container was built and
 - [Introduction to dev containers](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/adding-a-dev-container-configuration/introduction-to-dev-containers) in GitHub Codespaces
 - [Developing inside a Container](https://code.visualstudio.com/docs/devcontainers/containers) in VS Code
 - [Docker daemon troubleshooting](https://docs.docker.com/engine/daemon/troubleshoot/) and [multi-platform builds](https://docs.docker.com/build/building/multi-platform/)
-- Related handbook commands: `/platform-skills:start` for which commands to run next, `/platform-skills:setup-agents` for AI agent configuration
+- Related handbook commands: `/platform-skills:start` for which commands to run next
+
+[//]: # (full-plugin-only)
+
+- AI agent configuration: `/platform-skills:setup-agents`
+
+[//]: # (/full-plugin-only)

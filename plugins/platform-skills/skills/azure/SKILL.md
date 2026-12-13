@@ -359,11 +359,13 @@ resource "azurerm_kubernetes_cluster_node_pool" "workload" {
 
 ### Post-provision bootstrap sequence
 
-These steps rewrite the local kubeconfig, push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
+These steps push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
 
-First point kubectl at the new cluster the way your team does (on AKS the Azure CLI writes the kubeconfig entry from the resource group and cluster name) and confirm with `kubectl config current-context`.
+First, access to the new cluster. If this session has a Kubernetes connector (an MCP server the user connected for cluster access), read the cluster through its tools, for example to see that the nodes are Ready. Otherwise the user points kubectl at the cluster themselves, the way their team does, and says which context to use. Either way, `flux bootstrap` runs in the user's terminal against kubectl's current context: check it with `kubectl config current-context` before it runs.
 
 [//]: # (full-plugin-only)
+
+With the user's yes, the Azure CLI sets up kubectl's access from the resource group and cluster name. It writes the cluster's entry into the local kubeconfig, replacing an entry of the same name, and switches the current context to it:
 
 ```bash
 # Get credentials
@@ -378,7 +380,13 @@ az aks get-credentials \
 ```bash
 # Verify nodes are ready
 kubectl get nodes
+```
 
+Then, if the cluster uses GitOps, the user bootstraps Flux from their own terminal with their own Git host credentials, as the [Flux bootstrap](https://fluxcd.io/flux/installation/bootstrap/) docs describe for their Git provider. Bootstrap installs the Flux controllers and pushes the Flux manifests to the GitOps repository, under a path such as `clusters/<cluster-name>`. Never ask for, read or handle the Git host token it uses.
+
+[//]: # (full-plugin-only)
+
+```bash
 # Bootstrap Flux (if using GitOps)
 flux bootstrap github \
   --owner=<org> \
@@ -386,6 +394,8 @@ flux bootstrap github \
   --branch=main \
   --path=clusters/<cluster-name>
 ```
+
+[//]: # (/full-plugin-only)
 
 For Flux patterns → `/platform-skills:gitops`
 For Argo CD → `/platform-skills:argocd`

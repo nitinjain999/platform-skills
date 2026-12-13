@@ -18,7 +18,7 @@ Structured guidance for GKE cluster decisions, keyless identity, least-privilege
 ## Activation
 
 ```
-/platform-skills:gcp gke        # Autopilot or Standard, release channels, upgrades, node pools, control-plane access, kubectl credentials
+/platform-skills:gcp gke        # Autopilot or Standard, release channels, upgrades, node pools, control-plane access, kubectl access
 /platform-skills:gcp identity   # Workload Identity Federation for GKE workloads and for GitHub Actions
 /platform-skills:gcp iam        # least-privilege roles, narrowing over-broad bindings, audit
 /platform-skills:gcp debug      # Workload Identity 403, kubectl auth failure, Autopilot rejection, control-plane timeout
@@ -61,7 +61,7 @@ Enter 1–4 or mode name:
 
 ## Mode: gke
 
-**Triggers:** GKE, Autopilot, Standard, release channel, cluster upgrade, node pool, private cluster, authorized networks, kubectl credentials, kubectl auth plugin
+**Triggers:** GKE, Autopilot, Standard, release channel, cluster upgrade, node pool, private cluster, authorized networks, kubectl access, kubectl auth plugin
 
 ### Autopilot or Standard
 
@@ -130,11 +130,19 @@ gcloud container node-pools create general \
 
 Without authorized networks the external endpoint accepts connections from any external IP address. Changing these flags with `gcloud container clusters update` can cut off every client that relied on the old path: read the current state first, and confirm before running.
 
-### kubectl credentials
+### kubectl access
 
-Point kubectl at the cluster the way your team does: on GKE the gcloud CLI writes the kubeconfig entry (its `--dns-endpoint` or `--internal-ip` flag picks the endpoint), and kubectl then authenticates through Google's kubectl auth plugin, installed from the page in the rules above. Writing the entry switches the current context: say so before doing it, and confirm with `kubectl config current-context`. The caller needs `container.clusters.get`; the least-privileged role with it is `roles/container.clusterViewer`.
+If this session has a Kubernetes connector (an MCP server the user connected for cluster access), read the cluster through its tools. Otherwise the user points kubectl at the cluster themselves, the way their team does, and says which context to use; check it with `kubectl config current-context` before the first kubectl command.
+
+For kubectl to reach a GKE cluster, three things must be true:
+
+- Google's kubectl auth plugin is installed and on PATH (from the page in the rules above); kubectl authenticates through it with the gcloud CLI's active account.
+- kubectl has an entry for the cluster that uses the plugin and points at an endpoint the client can reach: the DNS-based endpoint (`--dns-endpoint`, IAM-governed, needs `container.clusters.connect`), the internal IP for clients inside the VPC (`--internal-ip`), or by default the canonical endpoint (the external IP if enabled). The user creates that entry the way their team does.
+- The caller has `container.clusters.get`; the least-privileged role with it is `roles/container.clusterViewer`.
 
 [//]: # (full-plugin-only)
+
+With the user's yes, set up the entry with the gcloud CLI. `get-credentials` writes one kubeconfig entry and switches the current context to it, so the next kubectl command goes to this cluster: say so before running it on a machine that holds other contexts. Add `--dns-endpoint` or `--internal-ip` to pick the endpoint.
 
 ```bash
 gke-gcloud-auth-plugin --version       # must print a version; if not, install it from Google's page
@@ -142,6 +150,8 @@ gcloud container clusters get-credentials payments-prod \
   --location=europe-west4 --project=YOUR_PROJECT_ID
 kubectl config current-context
 ```
+
+**Rollback:** `kubectl config use-context` with the previous context name; the other entries stay in the kubeconfig.
 
 [//]: # (/full-plugin-only)
 
@@ -216,7 +226,7 @@ steps:
       service_account: YOUR_DEPLOYER_SA_EMAIL
 ```
 
-For kubectl in the same job, a step after `auth` writes the cluster's kubeconfig with Google's GKE credentials action (pinned to a full commit SHA like the steps above, with `cluster_name: payments-prod` and `location: europe-west4`); later steps then run kubectl, for example `kubectl --namespace payments get deployments`.
+For kubectl in the same job, a step after `auth` runs Google's GKE credentials action (pinned to a full commit SHA like the steps above, with `cluster_name: payments-prod` and `location: europe-west4`), which configures kubectl for the steps after it; those then run kubectl, for example `kubectl --namespace payments get deployments`.
 
 [//]: # (full-plugin-only)
 
@@ -254,7 +264,7 @@ gcloud storage buckets add-iam-policy-binding gs://payments-invoices-prod \
 
 | Task | Role | Grant on |
 |---|---|---|
-| Fetch cluster credentials, list clusters | `roles/container.clusterViewer` | Project |
+| Get cluster details for kubectl access, list clusters | `roles/container.clusterViewer` | Project |
 | Read-only view of resources inside clusters | `roles/container.viewer` | Project |
 | Deploy Kubernetes objects | `roles/container.developer`, or `clusterViewer` plus a namespaced RBAC RoleBinding | Project / namespace |
 | Create and upgrade clusters | `roles/container.clusterAdmin` | Project |
@@ -273,9 +283,9 @@ Answer in the handbook's shape: **Problem, Evidence to collect, Common causes, F
 | Symptom | First evidence | Usual cause |
 |---|---|---|
 | Pod gets 403 or cannot authenticate to a Google API | `gcloud container clusters describe ... --format="value(workloadIdentityConfig.workloadPool)"` and the resource's IAM policy | No workload pool, node pool not on `GKE_METADATA`, wrong namespace, ServiceAccount or project number in the principal, or a binding made minutes ago |
-| kubectl reports the GKE auth plugin executable `not found`, or `no Auth Provider found for name "gcp"` | Run the plugin with `--version` | Plugin missing after a gcloud CLI or kubectl change, or a kubeconfig entry written by an older CLI |
+| kubectl reports the GKE auth plugin executable `not found`, or `no Auth Provider found for name "gcp"` | Run the plugin with `--version` | Plugin missing after a gcloud CLI or kubectl change, or kubectl's entry for the cluster still names the old built-in `gcp` provider |
 | `denied by autogke-pod-limit-constraints` | `kubectl describe` on the ReplicaSet or Job | Request above an Autopilot maximum (for example more than 10Gi of ephemeral storage) |
-| `Unable to connect to the server: ... i/o timeout` | The cluster's authorized networks and endpoint configuration | Client IP not in the authorized networks, or the kubeconfig points at an endpoint the client cannot reach |
+| `Unable to connect to the server: ... i/o timeout` | The cluster's authorized networks and endpoint configuration | Client IP not in the authorized networks, or the cluster entry kubectl uses points at an endpoint the client cannot reach |
 
 Anything outside these four: `/platform-skills:debug`; in-cluster symptoms: `/platform-skills:kubernetes debug`.
 

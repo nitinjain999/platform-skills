@@ -25,7 +25,7 @@ Steps:
    - `pollingInterval` and `cooldownPeriod` sized to the workload pattern (see table in `references/keda.md`)
    - Trigger-specific `metadata` with `activationThreshold`/`activationQueueLength` set to avoid flapping on sparse events
    - `authenticationRef` pointing to a `TriggerAuthentication` — never inline credentials in the ScaledObject
-   - For AWS: prefer IRSA (`podIdentity.provider: aws`) over static key/secret pairs
+   - For AWS: use IRSA (`podIdentity.provider: aws`), not static key/secret pairs
 4. Generate the companion `TriggerAuthentication` or `ClusterTriggerAuthentication`
 5. Show validation command: `kubectl describe scaledobject <name> -n <ns>` and the expected `Active: true` condition
 
@@ -104,7 +104,7 @@ Steps:
    - Event source: queue service, stream, metrics, time-based, HTTP?
    - Expected event volume range (min/max per minute)
    - Acceptable cold-start latency (drives min replicas decision)
-   - Cloud provider (for auth pattern: IRSA vs Workload Identity vs static)
+   - Cloud provider (for the auth pattern: IRSA on AWS, Workload Identity on Azure or Google Cloud)
 2. Apply the KEDA vs HPA decision matrix from `references/keda.md`
 3. Recommend the trigger type(s) and explain why
 4. Size `pollingInterval`, `cooldownPeriod`, and `minReplicaCount` based on the workload pattern
