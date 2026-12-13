@@ -516,6 +516,15 @@ jobs:
       - name: Check platform-guardrails plugin
         run: bash tests/guardrails-plugin.sh
 
+      # Maintainer hooks, skills and agent for Claude Code and Copilot
+      # (docs/specs/2026-12-13-maintainer-automations-design.md). pwsh is on
+      # the runner, so the PowerShell safety check runs here.
+      - name: Check maintainer automations
+        run: bash tests/maintainer-automations.sh
+
+      - name: Check the release pin script
+        run: bash tests/pin-release.sh
+
       - name: Freshness report tests
         # Builds its own throwaway repository, so it needs no history from this one.
         run: bash tests/freshness-report.sh

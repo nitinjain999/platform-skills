@@ -1,0 +1,7 @@
+{
+  "timestamp": 1765612800000,
+  "cwd": "__ROOT__",
+  "sessionId": "00000000-0000-0000-0000-000000000002",
+  "toolName": "apply_patch",
+  "toolArgs": { "input": "*** Begin Patch\n*** Update File: skills/demo/SKILL.md\n@@\n-a\n+b\n*** Update File: plugins/directory/platform-gitops/README.md\n@@\n-a\n+b\n*** End Patch" }
+}
