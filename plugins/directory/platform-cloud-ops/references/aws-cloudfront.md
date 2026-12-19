@@ -255,7 +255,7 @@ Lambda@Edge lets you run Node.js or Python code at CloudFront edge locations. Al
 
 ### Common footguns
 
-**Must use numbered version ARN — not `$LATEST`**
+**Must use numbered version ARN — not the unpublished latest version (the dollar-sign `LATEST` qualifier)**
 
 ```hcl
 resource "aws_lambda_function" "edge" {
@@ -596,5 +596,5 @@ Before any distribution goes live:
 - [ ] Geo restriction reviewed — allowlist or blocklist as required by compliance
 - [ ] No wildcard CORS — scope `AllowedOrigins` to specific domains
 - [ ] `default_cache_behavior` has explicit TTLs — not relying on `Cache-Control` from untrusted origins
-- [ ] Lambda@Edge functions using numbered version ARN (not `$LATEST`)
+- [ ] Lambda@Edge functions using numbered version ARN (not the dollar-sign `LATEST` qualifier)
 - [ ] Price class reviewed — `PriceClass_100` for EU/US-only services
