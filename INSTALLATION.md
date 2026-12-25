@@ -80,7 +80,7 @@ Copilot reads [Agent Skills](https://agentskills.io) from a folder in your proje
 
 `--skills` writes `.agents/skills/platform-skills-<name>/SKILL.md` for every skill, with the reference guides, examples and scripts that skill names copied beside it. The names carry a `platform-skills-` prefix because Copilot does not namespace project skills, and a bare `debug` or `commit` could clash with one of yours. A guide that only another guide mentions is not copied; read it in this repository.
 
-`--copilot` writes `.github/copilot-instructions.md`, a short set of baseline rules (least privilege, pinned actions, probes and resource limits) that Copilot applies to every chat in the repository. It is optional. An existing file is saved as `.bak` first.
+`--copilot` writes `.github/copilot-instructions.md`, a short set of baseline rules (least privilege, pinned actions, probes and resource limits) that Copilot applies to every chat in the repository. It is optional. An existing file is saved as `.bak.<random>` first, and earlier backups are kept.
 
 Commit both so your team and the cloud agent get them:
 
