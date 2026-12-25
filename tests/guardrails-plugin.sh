@@ -72,6 +72,14 @@ else
   else
     fail "with .ai-governance.yaml a protected-path write must be denied (rc=$rc, out=$out)"
   fi
+  # Claude Code sends absolute paths, so the same write must be denied that way.
+  abs_payload="{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$proj/.github/workflows/deploy.yml\",\"content\":\"x\"}}"
+  out="$(printf '%s' "$abs_payload" | CLAUDE_PROJECT_DIR="$proj" CLAUDE_PLUGIN_ROOT="$ROOT_DIR/$G" bash "$G/scripts/ai-governance-hook.sh" --event=PreToolUse 2>/dev/null)" && rc=0 || rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; then
+    pass "with .ai-governance.yaml: the same write as an absolute path is denied (exit 2)"
+  else
+    fail "with .ai-governance.yaml an absolute protected path must be denied (rc=$rc, out=$out)"
+  fi
   # A pass prints nothing. An explicit allow decision would skip Claude Code's
   # own permission prompt, so a governance gate would loosen the user's controls.
   pass_payload='{"tool_name":"Write","tool_input":{"file_path":"src/app.py","content":"x"}}'

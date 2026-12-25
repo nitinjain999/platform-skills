@@ -144,9 +144,27 @@ load_policy() {
   done < <(yq eval '.denied_commands[]' "$POLICY_FILE" 2>/dev/null || true)
 }
 
+# project_relative <path> — the path as the patterns see it. Claude Code sends
+# absolute paths; strip the project root, both as given and with symlinks
+# resolved. A path outside the root is printed unchanged.
+project_relative() {
+  local target="$1" root="${CLAUDE_PROJECT_DIR:-$PWD}" r
+  for r in "${root%/}" "$(cd "$root" 2>/dev/null && pwd -P)"; do
+    if [[ -n "$r" && "$target" == "$r"/* ]]; then
+      target="${target#"$r"/}"
+      break
+    fi
+  done
+  printf '%s' "${target#./}"
+}
+
 match_protected_path() {
   local target="$1"
   [[ ${#PROTECTED_PATHS[@]} -eq 0 ]] && return 1
+  # A lexical ".." can point anywhere, so it is refused, not resolved.
+  case "/$target/" in
+    */../*) echo "path contains .."; return 0 ;;
+  esac
   local pattern
   local root_pattern
   for pattern in "${PROTECTED_PATHS[@]}"; do
@@ -339,6 +357,7 @@ run_hook_mode() {
   tool_name="$(echo "$stdin_json" | jq -r '.toolName // .tool_name // empty')"
   path="$(echo "$stdin_json" | jq -r '.toolArgs.path // .toolArgs.file_path // .tool_input.path // .tool_input.file_path // empty')"
   command="$(echo "$stdin_json" | jq -r '.toolArgs.command // .tool_input.command // empty')"
+  path="$(project_relative "$path")"
   has_write_field="$(echo "$stdin_json" | jq -r '
     ((.tool_input // .toolArgs) // {})
     | if type == "object"

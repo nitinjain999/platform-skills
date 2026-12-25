@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Gateway API validator survives a refused schema download.** `examples/gateway-api/gateway-api-validate.sh` runs kubeconform eight times, and each run downloads its schemas again. When raw.githubusercontent.com refused the runner for a few seconds, several checks failed at once and the reason was thrown away (seen on #335 and again on the pull request for this change). The validator now keeps downloaded schemas for the run, tries each check three times, and prints kubeconform's output when all three fail.
 - **A failed domain validator prints its output.** `tests/validate-skill.sh` ran each `examples/<domain>/<domain>-validate.sh` with its output thrown away, so a failure that only happens in CI could not be read from the log. It now prints the last 40 lines under the `FAIL` line.
 
+### Fixed
+
+- **Protected paths match absolute paths.** Claude Code sends absolute paths, and the governance evaluator compared them with patterns relative to the project root, so a protected file could be written. An absolute path under the project root is now made relative first, and a path with a `..` segment is refused. A project that copied the evaluator to `.ai-governance/evaluate.sh` must copy the new one.
+
 ## [2.0.4] - 2026-12-25
 
 All six directory plugins are live at 2.0.4. Anthropic reviewed the appeals and approved each one on Dec 24.

@@ -76,6 +76,8 @@ Copilot's registration is flat by comparison — `.github/hooks/preToolUse.json`
 
 ## `protected_paths` gates writes, not reads
 
+Patterns are relative to the project root (`$CLAUDE_PROJECT_DIR`, or the working directory when it is unset). An absolute path under the root is made relative first. A path with a `..` segment is refused, not resolved. A symlink inside the project that points at a protected file is not resolved either; the merge-time check is the backstop for that.
+
 The evaluator reads `tool_name`/`toolName` and only applies `protected_paths` when the call has write intent. `Read`, `Glob`, `Grep`, and the other read-only names are allowed through against a protected path even under `block`.
 
 This is a deliberate usability decision with a security rationale: denying a read means a developer cannot open `.github/workflows/release.yml` to look at it, and the predictable response to that is to remove the hook — which is strictly worse than allowing the read. Reading a file the agent can already see in the repo is not the threat model; writing to it is.

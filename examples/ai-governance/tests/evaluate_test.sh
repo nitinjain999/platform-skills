@@ -1088,5 +1088,29 @@ test_e2e_ci_pass_prints_nothing() {
 
 test_e2e_ci_pass_prints_nothing
 
+test_hook_mode_absolute_path() {
+  ENFORCEMENT="block"; PLATFORM="claude"
+  PROTECTED_PATHS=(".github/workflows/**")
+  local tmp
+  tmp="$(cd "$(mktemp -d)" && pwd -P)"
+  mkdir -p "$tmp/real" "$tmp/my project"; ln -s "$tmp/real" "$tmp/link"
+  local deny='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"protected_paths: .github/workflows/** (.github/workflows/ci.yml)"}}'
+  hook_write() {  # <project root> <file_path in the payload>
+    (cd "$1" && CLAUDE_PROJECT_DIR="$1" run_hook_mode 2>/dev/null \
+      <<< "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$2\",\"new_string\":\"x\"}}")
+  }
+  assert_eq "absolute path under the root is denied" "$deny" "$(hook_write "$tmp/real" "$tmp/real/.github/workflows/ci.yml")"
+  assert_eq "root with a space" "$deny" "$(hook_write "$tmp/my project" "$tmp/my project/.github/workflows/ci.yml")"
+  assert_eq "root given as a symlink, payload has the real path" "$deny" "$(hook_write "$tmp/link" "$tmp/real/.github/workflows/ci.yml")"
+  assert_eq "relative path is still denied" "$deny" "$(hook_write "$tmp/real" ".github/workflows/ci.yml")"
+  assert_eq "absolute unprotected path passes with no output" "" "$(hook_write "$tmp/real" "$tmp/real/src/app.py")"
+  assert_eq "a .. segment is denied" \
+    '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"protected_paths: path contains .. (src/../.github/workflows/ci.yml)"}}' \
+    "$(hook_write "$tmp/real" "src/../.github/workflows/ci.yml")"
+  rm -rf "$tmp"
+}
+
+test_hook_mode_absolute_path
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]
