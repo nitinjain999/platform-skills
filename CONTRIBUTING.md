@@ -227,7 +227,7 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `README.md` — add the command name to its row under "What it covers", and update the `Commands-N` badge and the "Current release" line
 - [ ] `INSTALLATION.md` — update the command count where it is stated
 - [ ] `.github/copilot-instructions.md` — add domain section with key patterns and never-generate list
-- [ ] `website/skill-map/skills.json` — add an entry with `name`, `lane`, `moments`, `use`, `example`, `handoffs` and `keywords` (words found in its `SKILL.md`), then run `python3 website/skill-map/build.py` and commit both outputs. Run it again after changing a skill's `description` or `argument-hint`. `docs/diagrams/skill-map.drawio.png` is exported by hand from the `.drawio` file (draw.io: File > Export as > PNG, overview page) and is not checked
+- [ ] `website/skill-map/skills.json` — add an entry with `name`, `lane`, `moments`, `use`, `example`, `handoffs` and `keywords` (words found in its `SKILL.md`), then run `python3 website/skill-map/build.py` and commit both outputs. Run it again after changing a skill's `description` or `argument-hint`. Every word listed under a skill's `keywords` in `skills.json` must still appear in that skill's `SKILL.md`: if you remove such a word from the skill, remove it from `keywords` too, then run it again. `docs/diagrams/skill-map.drawio.png` is exported by hand from the `.drawio` file (draw.io: File > Export as > PNG, overview page) and is not checked
 - [ ] `CHANGELOG.md` — add bullet under the upcoming release version
 
 ### 6. Cursor rules (optional)
