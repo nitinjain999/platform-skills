@@ -271,6 +271,9 @@ log_audit() {
   # A dry run (`check`, i.e. --platform=none) must not pollute the real trail.
   [[ "$PLATFORM" == "none" ]] && return 0
   mkdir -p "$(dirname "$AUDIT_LOG")"
+  # A newline or tab from the call would otherwise forge lines and fields.
+  detail="$(printf '%s' "$detail" | tr '\n\r\t' '   ')"
+  target="$(printf '%s' "$target" | tr '\n\r\t' '   ')"
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MODE" "$outcome" "$rule_code" "$detail" "$target" >> "$AUDIT_LOG"
   chmod 600 "$AUDIT_LOG" 2>/dev/null || true

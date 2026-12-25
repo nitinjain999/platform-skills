@@ -125,6 +125,8 @@ timestamp   mode   outcome   rule_code   detail   target
 
 `rule_code` is a short, stable identifier — one of `protected_paths`, `denied_commands`, `max_diff_files`, `require_disclosure`, `self_disable`, `policy_load_failed`, `post_tool_use` — so log aggregation never parses prose. The human-readable specifics live in `detail`. `outcome` is one of `deny`, `would_deny`, `would_deny_warn`, or `completed`.
 
+Newlines and tabs in a command are written as spaces, so one event is one line. The log holds commands as typed, tokens included, so it stays out of Git (the `generate` step ignores it) and out of any shared log store.
+
 CI mode writes **one line per violation**, not one per invocation. Every rule is evaluated in a single pass over the diff — all `protected_paths` matches, then `self_disable`, then `max_diff_files`, then `require_disclosure` — and the decision is rendered once at the end, with the reasons joined by `; ` and the distinct rule codes joined by `,`. Stopping at the first match would mean a diff that trips a protected path never gets its file count checked at all.
 
 ### What `postToolUse` does, and does not, do

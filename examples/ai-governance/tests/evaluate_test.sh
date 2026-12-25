@@ -1144,5 +1144,17 @@ test_match_denied_command_chained() {
 
 test_match_denied_command_chained
 
+test_log_audit_one_line_per_event() {
+  MODE="hook"; PLATFORM="claude"
+  local tmp
+  tmp="$(mktemp -d)"
+  (cd "$tmp" && log_audit "completed" "post_tool_use" "Bash" $'ls\n2026-01-01T00:00:00Z\thook\tdeny\tforged\tx\ty')
+  assert_eq "one event writes one line" "1" "$(wc -l < "$tmp/.ai-governance/audit.log" | tr -d ' ')"
+  assert_eq "the line has six fields" "6" "$(awk -F'\t' '{print NF}' "$tmp/.ai-governance/audit.log")"
+  rm -rf "$tmp"
+}
+
+test_log_audit_one_line_per_event
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]
