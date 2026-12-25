@@ -1,7 +1,7 @@
 # Platform Skills
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v2.0.4-0e1117)](CHANGELOG.md)
+[![Version](https://img.shields.io/github/v/release/nitinjain999/platform-skills?color=0e1117)](CHANGELOG.md)
 [![Domains](https://img.shields.io/badge/Domains-77-4c8eda)](references/)
 [![Commands](https://img.shields.io/badge/Commands-59-e87c2b)](skills/)
 [![Examples](https://img.shields.io/badge/Examples-39-6f42c1)](examples/)

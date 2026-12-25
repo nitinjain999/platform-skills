@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The Cursor and Copilot rule files no longer carry a version number.** Each release had to retype it, so `.cursorrules`, `.cursor/rules/platform-skills.mdc` and `.github/copilot-instructions.md` now have none, and the README version badge reads the latest GitHub release. A Cursor or Copilot user can no longer read the installed version from those files.
 - **The release workflow runs `tests/release-consistency.sh`.** No workflow called it, so its checks only ran when someone remembered to.
 - **Validate runs on every pull request.** Its `pull_request` trigger had a path filter, so a pull request that changed only other file types (a `.js` file, for example) got no "Validation Summary" check. With that check now required, such a pull request could never be merged. The filter is gone from the pull request trigger; `detect-changes` still skips the jobs a change does not need. A step in the security job fails if the filter comes back.
 - **A run of Validate on `main` is never cancelled.** Every push to `main` shared one concurrency group with `cancel-in-progress: true`, so a second merge could cancel the first merge's run. A push to `main` now gets a group of its own.

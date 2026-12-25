@@ -226,7 +226,7 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `COMMANDS.md` — run `bash scripts/build-commands.sh`; the command tables are generated from each skill's `description` and `argument-hint`, so do not edit them by hand
 - [ ] `README.md` — add the command name to its row under "What it covers", and update the `Commands-N` badge and the "Current release" line
 - [ ] `INSTALLATION.md` — update the command count where it is stated
-- [ ] `.github/copilot-instructions.md` — add domain section with key patterns and never-generate list; update version to next release
+- [ ] `.github/copilot-instructions.md` — add domain section with key patterns and never-generate list
 - [ ] `CHANGELOG.md` — add bullet under the upcoming release version
 
 ### 6. Cursor rules (optional)
