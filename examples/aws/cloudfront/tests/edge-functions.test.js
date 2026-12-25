@@ -36,3 +36,24 @@ test('viewer-request', async (t) => {
   assert.strictEqual(fresh.uri, '/v2/healthz'); // not a bypass path
   assert.strictEqual(fresh.headers['x-ab-bucket'][0].value, 'b');
 });
+
+// The file has no exports (CloudFront Functions runtime), so load it as text.
+const fs = require('node:fs');
+const path = require('node:path');
+const rewrite = new Function(
+  fs.readFileSync(path.join(__dirname, '../functions/url-rewrite.js'), 'utf8') + '; return handler;'
+)();
+const cf = (uri) => rewrite({ request: { uri } });
+
+test('url-rewrite', () => {
+  const product = cf('/product/123');
+  assert.strictEqual(product.uri, '/product');
+  assert.deepStrictEqual(product.querystring, { id: { value: '123' } });
+  assert.strictEqual(cf('/public/../private/').statusCode, 400);
+  assert.strictEqual(cf('/%2e%2e/secret/').statusCode, 400);
+  assert.strictEqual(cf('/a/.%2E/b').statusCode, 400);
+  assert.strictEqual(cf('/x/../y.txt').statusCode, 400);
+  assert.strictEqual(cf('/about/').uri, '/about/index.html');
+  assert.strictEqual(cf('/dashboard/settings').uri, '/index.html');
+  assert.strictEqual(cf('/assets/app.js').uri, '/assets/app.js');
+});
