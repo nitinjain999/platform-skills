@@ -1,0 +1,11 @@
+{
+  "timestamp": 1765612800000,
+  "cwd": "__ROOT__",
+  "sessionId": "00000000-0000-0000-0000-000000000002",
+  "toolName": "edit",
+  "toolArgs": { "path": "references/demo.md" },
+  "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "done"
+  }
+}

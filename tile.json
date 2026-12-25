@@ -16,7 +16,8 @@
     ".tessl/**",
     "tests/**",
     "**/*.sh",
-    "**/*.ps1"
+    "**/*.ps1",
+    ".claude/**"
   ],
   "private": false,
   "author": "Nitin Jain",

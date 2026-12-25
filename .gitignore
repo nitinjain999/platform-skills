@@ -158,7 +158,13 @@ _site/
 *.bak
 *.backup
 
-.claude/
+# Claude Code: the maintainer hooks, skills and agent are shared
+# (CONTRIBUTING.md, "Maintainer tooling"); personal settings and session state
+# in .claude/ stay local.
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+!.claude/agents/
 
 # ===== Agent self-improvement (local session state) =====
 .learnings/*
