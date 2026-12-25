@@ -76,7 +76,7 @@ Copilot's registration is flat by comparison — `.github/hooks/preToolUse.json`
 
 ## `protected_paths` gates writes, not reads
 
-Patterns are relative to the project root (`$CLAUDE_PROJECT_DIR`, or the working directory when it is unset). `//`, `/./` and a leading `./` are collapsed, and an absolute path under the root is made relative first, including one that reaches the root through a symlink. A path with a `..` segment is refused, not resolved. A symlink inside the project that points at a protected file is not resolved either; the merge-time check is the backstop for that.
+Patterns are relative to the project root (`$CLAUDE_PROJECT_DIR`, or the working directory when it is unset). `//`, `/./` and a leading `./` are collapsed, and an absolute path under the root is made relative first, including one that reaches the root through a symlink. A path with a `..` segment is refused, not resolved. A symlink inside the project that points at a protected file is not resolved either, and with the project opened through a symlinked path, a protected folder that is itself a symlink out of the project is not matched; the merge-time check is the backstop. A path longer than 4,096 characters is denied under every tier.
 
 The evaluator reads `tool_name`/`toolName` and only applies `protected_paths` when the call has write intent. `Read`, `Glob`, `Grep`, and the other read-only names are allowed through against a protected path even under `block`.
 
@@ -124,6 +124,12 @@ It does not see:
 - a variable assignment before the name, an alias, or a variable that expands to the command
 - a command after `then`, `do` or `{`
 - split or reordered flags (`rm -r -f` for `rm -rf`)
+- a redirection between the words of a command (`terraform >log apply`), or before it with a quoted target that has spaces
+- a continuation on a line that follows a comment or an escaped backslash (`# note \`, then `rm \`, then `-rf x`)
+
+A `denied_commands` entry that itself contains a separator (`;`, `|`, `&`, `(`, `)`, a backtick, `<` or `>`) never matches, because the command is split on those before matching. `cat > .env` is such an entry.
+
+One false deny is accepted: the body of a heredoc is matched like command text, and a match may start one word after a `<` or `>`, so `git commit -m "gate <env> terraform apply"` is denied.
 
 ## Audit logging
 

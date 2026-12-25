@@ -1242,5 +1242,69 @@ test_hook_mode_tool_input_shapes() {
 
 test_hook_mode_tool_input_shapes
 
+test_hook_mode_multiline_commands_are_fast() {
+  # bash 3.2 (macOS) is where global ${var//...} goes quadratic; on bash 5 this
+  # passes either way.
+  ENFORCEMENT="block"; PLATFORM="claude"; PROTECTED_PATHS=()
+  DENIED_COMMANDS=("terraform apply" "rm -rf")
+  local tmp name program payload rc start
+  tmp="$(mktemp -d)"
+  for name in html parentheses; do
+    case "$name" in
+      html) program='BEGIN { print "cat > p.html <<X"; for (i = 0; i < 250; i++) print "<li>item text here</li>"; printf "X\nrm -rf x" }' ;;
+      parentheses) program='BEGIN { for (i = 0; i < 400; i++) print "x = 1234567890 (abcdef)"; printf "rm -rf x" }' ;;
+    esac
+    payload="$(awk "$program" | jq -Rs '{tool_name:"Bash",tool_input:{command:.}}')"
+    start=$SECONDS
+    (cd "$tmp" && run_hook_mode >/dev/null 2>&1 <<< "$payload"); rc=$?
+    assert_eq "$name lines: denied" "2" "$rc"
+    assert_eq "$name lines: under 5 seconds" "true" "$([[ $((SECONDS - start)) -lt 5 ]] && echo true || echo false)"
+  done
+  rm -rf "$tmp"
+}
+
+test_hook_mode_multiline_commands_are_fast
+
+test_match_denied_command_more_redirects() {
+  DENIED_COMMANDS=("rm -rf")
+  assert_eq "clobber redirect" "rm -rf" "$(match_denied_command '>|log rm -rf x')"
+  assert_eq "input fd duplication" "rm -rf" "$(match_denied_command '<&0 rm -rf x')"
+  assert_eq "fd close" "rm -rf" "$(match_denied_command '0<&- rm -rf x')"
+  assert_eq "a missing text tool is not a pass" "command could not be checked" \
+    "$(PATH="" match_denied_command 'ls' 2>/dev/null)"
+}
+
+test_match_denied_command_more_redirects
+
+test_hook_mode_path_too_long() {
+  ENFORCEMENT="audit"; PLATFORM="claude"; PROTECTED_PATHS=("secrets/**")
+  local tmp long out rc
+  tmp="$(mktemp -d)"
+  long="$(printf '%04097d' 0)"
+  out="$(cd "$tmp" && run_hook_mode 2>/dev/null <<< "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$long\"}}")"; rc=$?
+  assert_eq "4097-character path: denied" "2" "$rc"
+  assert_eq "4097-character path: reason" "true" \
+    "$(grep -q 'file path is longer than 4096 characters' <<< "$out" && echo true || echo false)"
+  out="$(cd "$tmp" && run_hook_mode 2>/dev/null <<< "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"${long:1}\"}}")"; rc=$?
+  assert_eq "4096-character path passes" "0 " "$rc $out"
+  rm -rf "$tmp"
+}
+
+test_hook_mode_path_too_long
+
+test_json_string_long_input() {
+  local chunk=$'a "b" c\\d\te\rf\ng & /\n\n' in="" out start i
+  for ((i = 0; i < 40; i++)); do in+=$chunk; done
+  out="$(json_string "$in"; echo .)"
+  assert_eq "long string round-trips through jq" "$in." "$(jq -j . <<< "${out%.}"; echo .)"
+  in="$(awk 'BEGIN { for (i = 0; i < 100000; i++) printf "\"" }')"
+  start=$SECONDS
+  out="$(json_string "$in")"
+  assert_eq "100 KB of quotes: length" "200002" "${#out}"
+  assert_eq "100 KB of quotes: under 5 seconds" "true" "$([[ $((SECONDS - start)) -lt 5 ]] && echo true || echo false)"
+}
+
+test_json_string_long_input
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]

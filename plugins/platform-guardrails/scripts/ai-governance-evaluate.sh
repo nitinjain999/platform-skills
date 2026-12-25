@@ -37,6 +37,16 @@ fi
 
 json_string() {
   local s="$1"
+  # Long text goes through sed and awk: global ${var//...} is quadratic in bash
+  # 3.2. Short text stays in bash, so a "tool not installed" deny needs neither.
+  if [[ ${#s} -gt 256 ]]; then
+    printf '"'
+    printf '%s\n' "$s" \
+      | LC_ALL=C sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e $'s/\t/\\\\t/g' -e $'s/\r/\\\\r/g' \
+      | LC_ALL=C awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }'
+    printf '"'
+    return
+  fi
   s="${s//\\/\\\\}"
   s="${s//\"/\\\"}"
   s="${s//$'\n'/\\n}"
@@ -262,21 +272,29 @@ match_governance_asset() {
 match_denied_command() {
   local cmd="$1"
   [[ ${#DENIED_COMMANDS[@]} -eq 0 ]] && return 1
+  # The rewrites below run in awk, sed and tr: global ${var//...} is at least
+  # quadratic in bash 3.2, and a hook that times out fails open. A failed
+  # rewrite is reported as a match, so it cannot pass the command either.
+  local failed="command could not be checked"
   # Join backslash-newline continuations. The text as written is checked too:
   # in a comment or after `\\` the newline still ends the command.
   local nl=$'\n' continuation=$'\\\n' joined
   if [[ "$cmd" == *"$continuation"* ]]; then
-    joined=${cmd//"$continuation"/}
+    # `print` with an empty ORS, not printf: some awks limit printf's length.
+    joined="$(printf '%s\n' "$cmd" | LC_ALL=C awk '{ ORS = sub(/\\$/, "") ? "" : "\n"; print }')" \
+      || { echo "$failed"; return 0; }
     cmd=$joined$nl$cmd
   fi
   # shortcut: a separator inside quotes also splits (echo "a; rm -rf x" is denied), use a real shell parser if false denials are reported
   # A redirection target can come before the command (`>log rm -rf x`), so a
   # part after `<` or `>` is marked, and also matched without its first word.
-  # `>&` is folded into `>` so that `2>&1 rm` is read the same way.
-  local separators='[;|&()`]' redirects='[<>]' dup='>&' gt='>' marker=$'\002'
-  cmd=${cmd//"$dup"/$gt}
-  cmd=${cmd//$redirects/$nl$marker}
-  cmd=${cmd//$separators/$nl}
+  # `>&`, `<&` and `>|` are one operator each, so `2>&1 rm` reads the same way.
+  local marker=$'\002'
+  cmd="$(printf '%s\n' "$cmd" \
+    | LC_ALL=C sed -e 's/>&/>/g' -e 's/<&/</g' -e 's/>|/>/g' \
+    | LC_ALL=C tr ';|&()`' '\n\n\n\n\n\n' \
+    | LC_ALL=C awk '{ gsub(/[<>]/, "\n\002"); print }')" \
+    || { echo "$failed"; return 0; }
   # A large command must stay well inside the hook timeout, which fails open:
   # split by word expansion (set -f: no globbing), never a here-string per line.
   set -f
@@ -436,6 +454,11 @@ run_hook_mode() {
   tool_name="$(echo "$stdin_json" | jq -r '.toolName // .tool_name // empty')"
   path="$(echo "$stdin_json" | jq -r '.toolArgs.path // .toolArgs.file_path // .tool_input.path // .tool_input.file_path // empty')"
   command="$(echo "$stdin_json" | jq -r '.toolArgs.command // .tool_input.command // empty')"
+  # Before any path work, which slows down badly on a huge string. No file can
+  # have a longer path.
+  if [[ ${#path} -gt 4096 ]]; then
+    emit_decision "deny" "policy_load_failed: file path is longer than 4096 characters" "policy_load_failed"
+  fi
   path="$(project_relative "$path")"
   has_write_field="$(echo "$stdin_json" | jq -r '
     ((.tool_input // .toolArgs) // {})
