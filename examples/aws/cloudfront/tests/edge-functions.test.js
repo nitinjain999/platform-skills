@@ -1,0 +1,38 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { handler } = require('../lambda-edge/functions/viewer-request.js');
+
+const req = (uri, { method = 'GET', headers = {} } = {}) => ({
+  Records: [{ cf: { request: { uri, method, headers } } }],
+});
+const cookie = (value) => ({ cookie: [{ key: 'Cookie', value }] });
+
+test('viewer-request', async (t) => {
+  t.mock.method(Math, 'random', () => 0.9); // bucket "a" when no cookie decides
+
+  assert.strictEqual((await handler(req('/health'))).uri, '/health');
+  assert.strictEqual((await handler(req('/health'))).headers['x-ab-bucket'], undefined);
+  assert.strictEqual((await handler(req('/health/../api/admin'))).status, '400');
+  assert.strictEqual((await handler(req('/x/%2E%2e/api/admin'))).status, '400');
+  assert.strictEqual((await handler(req('/api/admin'))).status, '401');
+  assert.strictEqual((await handler(req('/api/admin', { method: 'POST' }))).status, '405');
+  const authed = { authorization: [{ key: 'Authorization', value: 'Bearer abc' }] };
+  assert.strictEqual((await handler(req('/api/admin', { headers: authed }))).uri, '/api/admin');
+
+  assert.strictEqual((await handler(req('/page', { headers: cookie('ab=b') }))).uri, '/v2/page');
+  assert.strictEqual((await handler(req('/page', { headers: cookie('theme=dark; ab=b; lang=en') }))).uri, '/v2/page');
+  assert.strictEqual((await handler(req('/page', { headers: cookie('ab=a') }))).uri, '/page');
+  const returning = await handler(req('/page', { headers: cookie('ab=b') }));
+  assert.strictEqual(returning.headers['x-ab-bucket'], undefined);
+
+  // "tab" only ends in "ab": it is not the A/B cookie.
+  const other = await handler(req('/page', { headers: cookie('tab=b') }));
+  assert.strictEqual(other.uri, '/page');
+  assert.strictEqual(other.headers['x-ab-bucket'][0].value, 'a');
+
+  Math.random.mock.mockImplementation(() => 0.1); // bucket "b"
+  const fresh = await handler(req('/healthz'));
+  assert.strictEqual(fresh.uri, '/v2/healthz'); // not a bypass path
+  assert.strictEqual(fresh.headers['x-ab-bucket'][0].value, 'b');
+});

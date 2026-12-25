@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Gateway API validator survives a refused schema download.** `examples/gateway-api/gateway-api-validate.sh` runs kubeconform eight times, and each run downloads its schemas again. When raw.githubusercontent.com refused the runner for a few seconds, several checks failed at once and the reason was thrown away (seen on #335 and again on the pull request for this change). The validator now keeps downloaded schemas for the run, tries each check three times, and prints kubeconform's output when all three fail.
 - **A failed domain validator prints its output.** `tests/validate-skill.sh` ran each `examples/<domain>/<domain>-validate.sh` with its output thrown away, so a failure that only happens in CI could not be read from the log. It now prints the last 40 lines under the `FAIL` line.
 
+### Fixed
+
+- **The Lambda@Edge viewer-request example checks paths exactly.** In this example function, a URI that only started with `/health` or `/favicon.ico` skipped the `/api/` method and auth checks, and dot segments such as `/health/../api/admin` were passed on. A bypass path now has to match exactly, and a URI that contains `..`, plain or `%2e`-encoded, gets a 400. Whether such a path reaches a protected route depends on the origin.
+- **The same example honors the A/B cookie.** A viewer with `ab=b` was served the original path: only a viewer with no cookie was ever routed to `/v2`. The `ab` cookie (`a` or `b`) now decides, and a bucket is drawn only when there is none.
+- **The AWS examples have tests.** `examples/aws/aws-validate.sh` runs them with Node's built-in runner, and `tests/validate-skill.sh` calls it.
+
 ## [2.0.4] - 2026-12-25
 
 All six directory plugins are live at 2.0.4. Anthropic reviewed the appeals and approved each one on Dec 24.
