@@ -55,7 +55,7 @@ backup_if_changed() {
     # mktemp gives each backup a unique name; a fixed .bak would be overwritten on the next run.
     local bak
     bak="$(mktemp "${dest}.bak.XXXXXX")"
-    cp "$dest" "$bak"
+    cp -p "$dest" "$bak"
     log "Backed up existing ${dest#$TARGET_DIR/} to ${bak#$TARGET_DIR/}"
   fi
 }
