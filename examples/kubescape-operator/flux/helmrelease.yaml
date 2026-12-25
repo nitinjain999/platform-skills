@@ -12,7 +12,7 @@ spec:
   chart:
     spec:
       chart: kubescape-operator
-      version: "1.42.0"   # Pinned; upgrade is an explicit PR (autoUpgrading stays off)
+      version: "1.43.0"   # Pinned; upgrade is an explicit PR (autoUpgrading stays off)
       sourceRef:
         kind: HelmRepository
         name: kubescape
@@ -80,7 +80,7 @@ spec:
         #     exits at start-up ("API auth initialization error") on a chart
         #     that does not set POD_NAMESPACE for it; 1.42.0 is the first that does.
         # renovate: datasource=docker depName=quay.io/kubescape/kubescape
-        tag: v4.0.21
+        tag: v4.0.23
 
     alertCRD:
       installDefault: true         # installs Rules/default-rules and the all-rules-all-pods binding

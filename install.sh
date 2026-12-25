@@ -52,8 +52,11 @@ backup_if_changed() {
   local dest="$2"
 
   if [ -f "$dest" ] && ! cmp -s "$src" "$dest"; then
-    cp "$dest" "${dest}.bak"
-    log "Backed up existing ${dest#$TARGET_DIR/} to ${dest#$TARGET_DIR/}.bak"
+    # mktemp gives each backup a unique name; a fixed .bak would be overwritten on the next run.
+    local bak
+    bak="$(mktemp "${dest}.bak.XXXXXX")"
+    cp -p "$dest" "$bak"
+    log "Backed up existing ${dest#$TARGET_DIR/} to ${bak#$TARGET_DIR/}"
   fi
 }
 
