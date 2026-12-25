@@ -40,7 +40,7 @@ Settled with the owner on 2026-12-25.
 | 4 | Lambda@Edge example: `/health` prefix and dot segments skip the checks | `/health/../api/admin` with no `Authorization` header passes; `/api/admin` returns 401 | 12 |
 | 5 | A/B cookie is not honored | `/page` with cookie `ab=b` is served `/page`, not `/v2/page` | 12 |
 | 6 | CloudFront Function: rules in the wrong order | `/product/123` becomes `/index.html` (the product rule can never run); `/public/../private/` passes the traversal block | 13 |
-| 7 | Deny reason never reaches Claude | The evaluator prints the reason as JSON on stdout and exits 2. Claude Code reads stderr on exit 2 and ignores stdout. | 8 |
+| 7 | **Withdrawn.** Deny reason never reaches Claude | Not a defect. Checked on 2026-12-25: on exit 2 Claude Code uses the reason of a JSON blocking decision when the hook printed one, and the evaluator prints one. No code change. | 8 |
 | 8 | Chained commands bypass `denied_commands` | `terraform apply -auto-approve` is denied; `cd infra && terraform apply -auto-approve` is allowed | 9 |
 | 9 | A newline in a command forges audit-log lines | A PostToolUse command with a newline and a fake row adds a second `deny` line to `.ai-governance/audit.log` | 10 |
 | 10 | No required status check; `require_code_owner_review` is on with no CODEOWNERS file | Ruleset "Main" (id 14625918) has no `required_status_checks` rule | 3, 4 |
@@ -453,6 +453,8 @@ git commit -am "fix(ai-governance): deny when jq is missing or the hook input is
 ```
 
 ### Task 8: The deny reason reaches Claude
+
+> **Withdrawn on 2026-12-25.** Step 1 found that the hooks reference does not say what the audit assumed: a JSON blocking decision printed before exit 2 supplies the reason. Only the sentence in `references/ai-governance.md` was added. Steps 2 to 5 were not done.
 
 **Files:**
 - Modify: `examples/ai-governance/evaluate.sh:91-95` (`emit_decision`, Claude branch), `references/ai-governance.md:41`
