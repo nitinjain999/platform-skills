@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A "which skill when" map.** Sixty skills are hard to choose from by name. An [interactive page](https://nitinjain999.github.io/platform-skills/skill-map/) and `docs/diagrams/skill-map.drawio` group them by domain and by what you are doing, and say when to use another skill instead. `website/skill-map/build.py` generates both, and `tests/skill-map.sh` fails when a skill is missing from the map or the generated files are stale.
 - **`.github/CODEOWNERS`.** The ruleset on `main` required a code owner's review, but no file named an owner, so the rule did nothing.
 
 ### Removed

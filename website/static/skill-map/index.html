@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform Skills: which skill when</title>
+<meta name="claude:search" content="An interactive map of the platform-skills plugin for Claude Code that answers which slash command to use in a given situation. Pick a moment such as something is broken or reviewing before merge, filter by domain lane or search by word, then select a skill to see the command to type, when to use it, an example and which sibling skill to use instead. It looks like a grid of domain rows and moment columns with a detail panel. Also called a skill picker, command chooser or decision map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: one-screen tool. Header, then a scrolling lane-by-moment grid beside a detail panel. */
+  --bg: #F3F5F8;
+  --surface: #FFFFFF;
+  --ink: #17202B;
+  --muted: #586474;
+  --line: #D3DAE3;
+  --accent: #0B5FD9;
+  --accent-soft: #E2ECFC;
+  --on-accent: #FFFFFF;
+  --handoff: #A84B06;
+  --handoff-soft: #FBEAD8;
+  --preview: #6447B8;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0F141B;
+    --surface: #171E28;
+    --ink: #E6EBF2;
+    --muted: #9AA6B6;
+    --line: #2B3543;
+    --accent: #6FAAFF;
+    --accent-soft: #16304F;
+    --on-accent: #08111D;
+    --handoff: #F2A452;
+    --handoff-soft: #3B2A13;
+    --preview: #B7A3FF;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0F141B;
+  --surface: #171E28;
+  --ink: #E6EBF2;
+  --muted: #9AA6B6;
+  --line: #2B3543;
+  --accent: #6FAAFF;
+  --accent-soft: #16304F;
+  --on-accent: #08111D;
+  --handoff: #F2A452;
+  --handoff-soft: #3B2A13;
+  --preview: #B7A3FF;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--font-body);
+  display: flex;
+  flex-direction: column;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+code, .mono { font-family: var(--font-mono); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { text-wrap: balance; }
+
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.top h1 { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.top .sub { color: var(--muted); font-size: 13px; }
+.brand { flex: 1 1 260px; min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1 1 320px; justify-content: flex-end; }
+.search { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 380px; }
+.search label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.search input {
+  flex: 1; min-width: 0; font: 14px var(--font-body); color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+}
+.btn {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 12px; font-size: 13px; font-weight: 500;
+}
+.btn:hover { border-color: var(--accent); }
+.count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 352px; }
+.mapwrap { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.mapinner { position: relative; padding: 14px 20px 20px; min-width: min-content; }
+figcaption { padding: 8px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; background: var(--surface); }
+.key { display: inline-block; border: 1px dashed var(--preview); border-radius: 4px; padding: 0 5px; font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
+.key.ho { border: 2px solid var(--handoff); background: var(--handoff-soft); }
+
+.entry {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px;
+  background: var(--surface); padding: 10px 14px; margin-bottom: 14px;
+}
+.entry h2 { font-size: 15px; font-weight: 600; flex: 0 0 auto; }
+.entry .pair { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); flex: 1 1 280px; min-width: 0; }
+.ask { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+.ask span { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 8px; }
+
+.grid {
+  display: grid; grid-template-columns: 138px repeat(var(--cols), minmax(116px, 1fr));
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.momentrow, .lanerow { display: contents; }
+.corner, .moment { position: sticky; top: 0; z-index: 4; background: var(--surface); border-bottom: 1px solid var(--line); }
+.corner { left: 0; z-index: 5; border-top-left-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--muted); display: flex; align-items: flex-end; }
+.moment {
+  border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line);
+  text-align: left; padding: 8px 8px 9px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.moment b { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.moment small { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+.moment .n { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.moment:hover b { color: var(--accent); }
+.moment[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.moment[aria-pressed="true"] b, .moment[aria-pressed="true"] small, .moment[aria-pressed="true"] .n { color: var(--on-accent); }
+.lane {
+  position: sticky; left: 0; z-index: 3; background: var(--surface);
+  border: 0; border-top: 1px solid var(--line); text-align: left;
+  padding: 9px 10px; font-size: 13px; font-weight: 600; line-height: 1.25;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.lane .n { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--muted); }
+.lane:hover { color: var(--accent); }
+.lane[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--accent); color: var(--accent); }
+.lanerow.first .lane, .lanerow.first .cell { border-top: 0; }
+.cell {
+  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+  padding: 7px 6px; display: flex; flex-direction: column; gap: 5px; align-items: stretch; min-width: 0;
+}
+.cell.col { background: var(--accent-soft); }
+
+.node {
+  position: relative; z-index: 1;
+  font: 500 12px/1.25 var(--font-mono); text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 7px; min-width: 0; overflow-wrap: anywhere;
+  transition: opacity .15s, background-color .15s;
+}
+.node:hover { border-color: var(--accent); }
+.node.preview { border-style: dashed; border-color: var(--preview); }
+.node .pv { display: block; font: 500 9.5px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--preview); margin-top: 1px; }
+.node.dim { opacity: .26; }
+.node.ho { border: 2px solid var(--handoff); background: var(--handoff-soft); padding: 4px 6px; opacity: 1; }
+.node.sel { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent); padding: 5px 7px; opacity: 1; }
+.node.sel .pv { color: var(--on-accent); }
+.entry .node { font-size: 13px; padding: 6px 10px; flex: 0 0 auto; }
+
+.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+.links path.l { fill: none; stroke: var(--handoff); stroke-width: 1.75; opacity: .85; }
+.links marker path { fill: var(--handoff); }
+.links circle { fill: var(--handoff); }
+.links text { fill: var(--surface); font: 600 10px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+
+.panel { border-left: 1px solid var(--line); background: var(--surface); overflow: auto; padding: 16px 18px 24px; min-height: 0; }
+.panel h2 { font-size: 16px; font-weight: 600; }
+.panel h3 { font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 16px 0 5px; }
+.panel p { max-width: 65ch; }
+.kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.badge { border: 1px dashed var(--preview); color: var(--preview); border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.cmdline { display: flex; align-items: flex-start; gap: 8px; }
+.cmdline code {
+  flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.4;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+}
+.cmdline.main code { font-size: 14px; font-weight: 600; }
+.copy { flex: 0 0 auto; }
+.note { font-size: 13px; color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.tag:hover { border-color: var(--accent); }
+.handoffs, .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.handoffs li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: start; font-size: 14px; }
+.handoffs .num { width: 20px; height: 20px; border-radius: 50%; background: var(--handoff); color: var(--surface); font: 600 11px/20px var(--font-mono); text-align: center; margin-top: 2px; }
+.jump { font: 600 13px var(--font-mono); background: var(--handoff-soft); border: 1px solid var(--handoff); border-radius: 6px; padding: 2px 8px; }
+.jump:hover { background: var(--surface); }
+.results li { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.results .jump { align-self: flex-start; background: var(--bg); border-color: var(--line); }
+.results .jump:hover { border-color: var(--accent); }
+
+@media (max-width: 1000px) {
+  main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 44%); }
+  .panel { border-left: 0; border-top: 1px solid var(--line); }
+  figcaption { display: none; }
+}
+@media (max-width: 820px) {
+  .top { padding: 10px 16px; }
+  .mapinner { padding: 12px 16px 16px; min-width: 0; }
+  .grid { display: block; border: 0; background: none; }
+  .corner { display: none; }
+  .momentrow {
+    display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 0; z-index: 4;
+    background: var(--bg); padding: 2px 0 10px;
+  }
+  .moment { position: static; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; flex-direction: row; align-items: center; gap: 6px; }
+  .moment small { display: none; }
+  .lanerow, .lanerow.first { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 10px; border-top: 1px solid var(--line); }
+  .lane { position: static; flex: 1 0 100%; background: none; border: 0; padding: 0 0 2px; flex-direction: row; align-items: baseline; gap: 8px; }
+  .lane[aria-pressed="true"] { box-shadow: none; text-decoration: underline; }
+  .cell { display: contents; }
+  .node:not(.first) { display: none; }
+  .panel { padding: 14px 16px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .node { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Platform Skills: which skill when</h1>
+    <p class="sub">59 commands and one router. Each runs as <code>/platform-skills:&lt;name&gt;</code>.</p>
+  </div>
+  <div class="tools">
+    <div class="search">
+      <label for="q">Search</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="certificate, cost, pod crash">
+    </div>
+    <span class="count" id="count" aria-live="polite"></span>
+    <button class="btn" id="reset" type="button">Clear all</button>
+  </div>
+</header>
+<main>
+  <figure class="mapwrap">
+    <div class="scroll" id="scroll">
+      <div class="mapinner" id="map">
+        <section class="entry" id="entry" aria-label="Not sure? Start here"></section>
+        <p class="ask" id="ask">What are you doing right now?<span>Pick a moment. Pick a domain on the left to narrow it.</span></p>
+        <div class="grid" id="grid"></div>
+        <svg class="links" id="links" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <figcaption>Rows are domains and columns are moments. A skill sits in every cell where it applies. <span class="key">dashed</span> marks a preview skill. Select a skill and <span class="key ho">amber</span> arrows point to the skills to use instead.</figcaption>
+  </figure>
+  <aside class="panel" id="panel" aria-label="Skill detail" aria-live="polite"></aside>
+</main>
+<script>
+/* Skill data. Generated by build.py from skills/<name>/SKILL.md frontmatter (name, description, argument-hint)
+   and skills.json (lane, moments, use, example, handoffs, keywords). Regenerate; do not edit by hand. */
+const SKILLS = [
+  {"name": "start", "command": "/platform-skills:start", "lane": "entry", "moments": ["start"], "preview": false, "hint": "[path] [what you are trying to do]", "description": "Start here: reads the repository's tracked files and proposes the three to five commands to run first, with evidence. Use when asked where do I start, which command should I run, what can this plugin do for this repo, or just after installing platform-skills.", "use": "You just installed the plugin or opened a new repo and want to know where to begin. It reads the repo's tracked files and suggests three to five commands to run first.", "example": "/platform-skills:start . get this repo ready for production", "handoffs": [{"to": "dev-setup", "when": "the machine itself is not set up yet: tools, versions or a dev container"}], "keywords": "where do I start which command first"},
+  {"name": "platform-skills", "command": "/platform-skills:platform-skills", "lane": "entry", "moments": ["start"], "preview": false, "hint": "", "description": "Route a platform engineering question that spans tools to the right workflow, with blast radius, validation and rollback. Use when the task crosses Kubernetes, GitOps, Terraform, CI/CD, cloud or security and no single skill fits, or to ask which platform-skills command to use.", "use": "Your question crosses several tools (Kubernetes, GitOps, Terraform, CI/CD, cloud or security) and no single skill fits. Also use it to ask which command to use.", "example": "Which platform-skills command fits a change that touches Terraform, Flux and GitHub Actions?", "handoffs": [{"to": "start", "when": "you are new to the handbook or the repo and want the first commands to run"}], "keywords": "route which command spans tools"},
+  {"name": "kubernetes", "command": "/platform-skills:kubernetes", "lane": "k8s", "moments": ["build", "broken", "secure"], "preview": false, "hint": "[baseline|rbac|workload|debug] [namespace or manifest path]", "description": "Scaffold namespace baselines, fix RBAC errors, harden workloads and debug failing pods on Kubernetes. Use when a pod is in CrashLoopBackOff, Pending, OOMKilled or ImagePullBackOff, kubectl says Forbidden, or you need a hardened Deployment. Not for Helm charts: use helmchart for that.", "use": "A pod is in CrashLoopBackOff, Pending, OOMKilled or ImagePullBackOff, or kubectl says Forbidden. Also when you need a namespace baseline or a hardened Deployment.", "example": "/platform-skills:kubernetes debug payments", "handoffs": [{"to": "helmchart", "when": "the files are a Helm chart, not plain manifests"}, {"to": "kyverno", "when": "you need policy enforced on the namespace"}, {"to": "secrets", "when": "you need a secrets strategy for the namespace"}, {"to": "kubescape", "when": "you want the result measured against NSA or CIS"}, {"to": "keda", "when": "you need event-driven or custom metric scaling"}], "keywords": "pod crash crashloop rbac namespace deployment"},
+  {"name": "helmchart", "command": "/platform-skills:helmchart", "lane": "k8s", "moments": ["build", "review", "ship"], "preview": false, "hint": "[create|lint|review|security|upgrade|schema|test|deps] [chart path]", "description": "Scaffold, lint, review, security-audit and test Helm charts, and check that a helm upgrade is safe. Use when asked to create, lint or review a Helm chart, generate values.schema.json, run helm diff or add helm tests. Not for plain manifests: use kubernetes for that.", "use": "You are creating, linting or reviewing a Helm chart, or adding helm tests or a values.schema.json. Also to check that a helm upgrade is safe with helm diff.", "example": "/platform-skills:helmchart review charts/payments", "handoffs": [{"to": "kubernetes", "when": "you have plain manifests, not a chart"}, {"to": "trivy", "when": "you need to know about image CVEs"}, {"to": "kubescape", "when": "you want CI to block chart changes that add new findings"}], "keywords": "helm chart values lint"},
+  {"name": "karpenter", "command": "/platform-skills:karpenter", "lane": "k8s", "moments": ["build", "run", "broken"], "preview": false, "hint": "[generate|debug|review|audit|plan|migrate|upgrade] [description or file path]", "description": "Design, debug, review and upgrade Karpenter node autoscaling on EKS. Use when pods stay Pending with Karpenter, nodes are not scaling, a node was consolidated or terminated unexpectedly, or to set up Karpenter, review a NodePool or EC2NodeClass, or migrate from Cluster Autoscaler.", "use": "Pods stay Pending with Karpenter, nodes are not scaling, or a node was consolidated or terminated unexpectedly. Also to set up Karpenter on EKS, review a NodePool or migrate from Cluster Autoscaler.", "example": "/platform-skills:karpenter debug pods stay Pending", "handoffs": [], "keywords": "node autoscaling eks nodepool spot"},
+  {"name": "keda", "command": "/platform-skills:keda", "lane": "k8s", "moments": ["build", "broken"], "preview": false, "hint": "[scale|debug|review|generate] [description or file path]", "description": "Design, debug and review KEDA event-driven autoscaling with ScaledObject and ScaledJob. Use when a ScaledObject is not scaling, a workload should scale to zero or on SQS, Kafka, Prometheus or cron triggers, or the HPA shows unknown targets. Not for node scaling: use karpenter for that.", "use": "A ScaledObject is not scaling, or the HPA shows unknown targets. Also when a workload should scale to zero or on SQS, Kafka, Prometheus or cron triggers.", "example": "/platform-skills:keda debug the ScaledObject is not scaling", "handoffs": [{"to": "karpenter", "when": "you need node scaling, not workload scaling"}], "keywords": "autoscaling scaledobject scaledjob hpa"},
+  {"name": "gateway-api", "command": "/platform-skills:gateway-api", "lane": "k8s", "moments": ["build", "run", "broken"], "preview": false, "hint": "[assess|convert|scaffold|cutover|debug|review|rollback] [namespace, file, or description]", "description": "Migrate from the retired ingress-nginx controller to Kubernetes Gateway API with Envoy Gateway, and debug routes. Use when ingress-nginx is retired and needs replacing, converting Ingress to HTTPRoute, an HTTPRoute is not attached, a Gateway has no address, or planning the DNS cutover.", "use": "ingress-nginx is retired and you need to move to Gateway API with Envoy Gateway. Also when an HTTPRoute is not attached, a Gateway has no address, or you are planning the DNS cutover.", "example": "/platform-skills:gateway-api assess our ingress-nginx usage", "handoffs": [], "keywords": "ingress nginx httproute envoy migration"},
+  {"name": "cert-manager", "command": "/platform-skills:cert-manager", "lane": "k8s", "moments": ["build", "run", "broken"], "preview": true, "hint": "[debug|issuer|certificate|review|renew] [certificate name and namespace, error text or manifest path]", "description": "Preview: issue, renew and debug TLS certificates on Kubernetes with cert-manager. Use when a Certificate is not Ready, an ACME challenge stays pending, a site shows an expired or wrong certificate, or you need a Let's Encrypt issuer or a renewal. Not for mesh mTLS: use linkerd for that.", "use": "A Certificate is not Ready, an ACME challenge stays pending, or a site shows an expired or wrong certificate. Also when you need a Let's Encrypt issuer or a renewal.", "example": "/platform-skills:cert-manager debug web-tls in payments is not Ready", "handoffs": [{"to": "linkerd", "when": "the problem is mesh mTLS, not a TLS certificate"}, {"to": "gateway-api", "when": "the fault is in a Gateway, a listener or an HTTPRoute"}, {"to": "linux", "when": "DNS does not resolve or the host is not reachable"}], "keywords": "tls certificate https acme letsencrypt issuer renew"},
+  {"name": "linkerd", "command": "/platform-skills:linkerd", "lane": "k8s", "moments": ["broken"], "preview": false, "hint": "[describe the Linkerd symptom or paste linkerd check / viz output]", "description": "Diagnose Linkerd service mesh problems: proxy injection, mTLS, authorization policy, routing and multi-cluster. Use when linkerd check fails, pods have no proxy sidecar, edges show plaintext instead of mTLS, a Server or AuthorizationPolicy denies requests, or mirrored services are unreachable.", "use": "linkerd check fails, pods have no proxy sidecar, or edges show plaintext instead of mTLS. Also when a Server or AuthorizationPolicy denies requests or mirrored services are unreachable.", "example": "/platform-skills:linkerd pods in payments have no proxy sidecar", "handoffs": [], "keywords": "service mesh mtls proxy injection multi-cluster"},
+  {"name": "openshift", "command": "/platform-skills:openshift", "lane": "k8s", "moments": ["build", "run", "broken"], "preview": false, "hint": "[scc|route|gitops|upgrade|debug] [namespace or manifest path]", "description": "Debug OpenShift SCC rejections, set up Route TLS, run OpenShift GitOps and check cluster upgrades. Use when pods fail with unable to validate against any security context constraint, a Route returns 503 or 504, or before an oc adm upgrade. Not for pod crashes: use kubernetes for that.", "use": "Pods fail with unable to validate against any security context constraint, or a Route returns 503 or 504. Also to set up Route TLS, run OpenShift GitOps or check before an oc adm upgrade.", "example": "/platform-skills:openshift scc payments", "handoffs": [{"to": "kubernetes", "when": "it is an ordinary pod crash: crashloop, OOMKill, Pending or image pull"}, {"to": "argocd", "when": "you need deeper Argo CD debugging"}, {"to": "gitops", "when": "you want the GitOps repository audited"}], "keywords": "scc route oc upgrade"},
+  {"name": "cluster-upgrade", "command": "/platform-skills:cluster-upgrade", "lane": "k8s", "moments": ["run", "broken"], "preview": false, "hint": "[plan|scan|addons|drain|rotate|rollback|validate] [cluster or target version]", "description": "Plan, run and roll back a Kubernetes minor-version upgrade, EKS first. Use when asked to upgrade EKS to 1.x, what breaks if we upgrade, find deprecated APIs, why a node drain is stuck on a PodDisruptionBudget, or roll back an EKS upgrade. Not for OpenShift upgrades: use openshift for that.", "use": "You are upgrading Kubernetes by one minor version, EKS first, and want to know what breaks. It finds deprecated APIs, explains a node drain stuck on a PodDisruptionBudget and plans the rollback.", "example": "/platform-skills:cluster-upgrade plan prod-eks 1.33", "handoffs": [{"to": "openshift", "when": "it is an OpenShift upgrade"}], "keywords": "eks upgrade deprecated apis drain pdb rollback version"},
+  {"name": "linux", "command": "/platform-skills:linux", "lane": "k8s", "moments": ["broken"], "preview": false, "hint": "[topic: dns | lb | vpc | process | disk | network | security-groups | troubleshoot]", "description": "Diagnose Linux hosts and networks: DNS, load balancers, VPC routing, systemd, disk, cgroups and sysctl tuning. Use when DNS does not resolve, a connection times out or is refused, a health check fails, a systemd unit will not start, the disk is full, or a container is OOMKilled.", "use": "DNS does not resolve, a connection times out or is refused, or a health check fails. Also when a systemd unit will not start, the disk is full or a container is OOMKilled.", "example": "/platform-skills:linux dns", "handoffs": [], "keywords": "network dns load balancer vpc systemd disk cgroups sysctl"},
+  {"name": "fluxcd", "command": "/platform-skills:fluxcd", "lane": "gitops", "moments": ["review", "broken"], "preview": false, "hint": "[describe your situation: a symptom, a repo path, or 'audit' / 'debug' / 'helm']", "description": "Flux CD entry point: routes a Flux problem to a live debug trace, a repo audit or a Helm chart review. Use when asked for help with Flux, a HelmRelease or Kustomization is not reconciling, flux get shows an error, or a Flux repo needs a check before merge. Not for Argo CD: use argocd for that.", "use": "You need help with Flux: a HelmRelease or Kustomization is not reconciling, flux get shows an error, or a Flux repo needs a check before merge. It sends you to a live debug trace, a repo audit or a Helm chart review.", "example": "/platform-skills:fluxcd HelmRelease payments-api is not reconciling", "handoffs": [{"to": "argocd", "when": "you use Argo CD, not Flux"}, {"to": "gitops", "when": "you already have the error output or a repo to audit"}, {"to": "helmchart", "when": "the input is a Helm chart"}, {"to": "preflight", "when": "you have one manifest to review"}], "keywords": "flux helmrelease kustomization reconciling"},
+  {"name": "gitops", "command": "/platform-skills:gitops", "lane": "gitops", "moments": ["review", "broken"], "preview": false, "hint": "debug [describe symptom or paste flux/argocd output] | audit [repo path or paste directory listing]", "description": "Debug live GitOps failures in Flux CD or Argo CD and audit a GitOps repository read-only. Use when a reconcile or sync keeps failing and the cause is unclear, or a GitOps repo needs an audit for deprecated APIs, plain Secrets or structure before release. Not for Argo CD design: use argocd for that.", "use": "A Flux or Argo CD reconcile or sync keeps failing and the cause is unclear. Also to audit a GitOps repo, read-only, for deprecated APIs, plain Secrets or structure before a release.", "example": "/platform-skills:gitops debug HelmRelease payments-api is stuck NotReady", "handoffs": [{"to": "argocd", "when": "you are designing Argo CD resources or need Argo CD-specific debugging"}], "keywords": "flux argo reconcile sync audit repository"},
+  {"name": "argocd", "command": "/platform-skills:argocd", "lane": "gitops", "moments": ["build", "ship", "broken", "secure"], "preview": true, "hint": "[design|sync|access|debug|rollback] [application, project, or symptom]", "description": "Preview: design, secure, debug and roll back Argo CD Applications, AppProjects and ApplicationSets. Use when writing an Application or app-of-apps, choosing auto-sync or prune, locking down an AppProject, an app stays OutOfSync or Degraded, or undoing a bad sync. Not for Flux: use fluxcd for that.", "use": "You are writing an Argo CD Application or app-of-apps, choosing auto-sync or prune, or locking down an AppProject. Also when an app stays OutOfSync or Degraded, or a bad sync must be undone.", "example": "/platform-skills:argocd debug payments-api stays OutOfSync", "handoffs": [{"to": "fluxcd", "when": "you use Flux, not Argo CD"}, {"to": "kubernetes", "when": "the cause is a failing workload, not Argo CD"}, {"to": "progressive-delivery", "when": "the Deployment is managed by Flagger"}], "keywords": "argo application applicationset appproject sync rollback"},
+  {"name": "progressive-delivery", "command": "/platform-skills:progressive-delivery", "lane": "gitops", "moments": ["ship", "broken"], "preview": false, "hint": "[install|canary|metrics|debug|rollback] [app or namespace]", "description": "Canary releases with Flagger on Flux: shift traffic in steps, gate on metrics, promote or roll back automatically. Use when asked to add canary deployments, roll out gradually, set up Flagger, write a Canary or MetricTemplate, or find why a canary is stuck or rolled back.", "use": "You want canary releases with Flagger on Flux: shift traffic in steps, then promote or roll back on metrics. Also to find why a canary is stuck or rolled back.", "example": "/platform-skills:progressive-delivery canary checkout", "handoffs": [], "keywords": "canary flagger gradually metrictemplate"},
+  {"name": "renovate", "command": "/platform-skills:renovate", "lane": "gitops", "moments": ["build", "run"], "preview": false, "hint": "[generate|workflow|precommit|all]", "description": "Generate renovate.json for the dependency files in a repo, plus a CI workflow that validates it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, or choosing automerge and schedule.", "use": "You are setting up Renovate for automated dependency update pull requests. It writes renovate.json for the repo's dependency files, pins actions and images to digests and sets automerge and schedule.", "example": "/platform-skills:renovate generate", "handoffs": [], "keywords": "dependency updates pin digest automerge"},
+  {"name": "commit", "command": "/platform-skills:commit", "lane": "gitops", "moments": ["build", "review"], "preview": false, "hint": "[analyze|generate|stage|validate] [optional: type/scope override or description]", "description": "Write Conventional Commits messages from a git diff or staged changes that explain why the change was made. Use when asked to write a commit message, commit this, describe or summarize my changes, split work into atomic commits, or check a commit message against the spec.", "use": "You want a Conventional Commits message that explains why the change was made. Also to split work into atomic commits or check a message against the spec.", "example": "/platform-skills:commit generate", "handoffs": [], "keywords": "git commit message conventional"},
+  {"name": "terraform", "command": "/platform-skills:terraform", "lane": "cloud", "moments": ["review", "ship"], "preview": false, "hint": "[paste terraform code, plan output, or describe the change]", "description": "Review Terraform code or a plan for validation failures, blast radius, IAM risk and state impact. Use when asked to review a Terraform module or change, terraform plan shows a replace or destroy, an IAM policy has wildcards, or before terraform apply. Not for a Checkov scan: use checkov for that.", "use": "You want a Terraform module, change or plan reviewed before terraform apply. Use it when a plan shows a replace or destroy, or an IAM policy has wildcards.", "example": "/platform-skills:terraform the plan shows 3 resources will be destroyed", "handoffs": [{"to": "checkov", "when": "you want a full Checkov security scan"}], "keywords": "plan apply iam state blast radius"},
+  {"name": "aws", "command": "/platform-skills:aws", "lane": "cloud", "moments": ["build", "broken", "secure"], "preview": false, "hint": "[cloudfront|waf|lambda-edge|multi-account|orgs|review|terraform] [description or code]", "description": "Build and review AWS CloudFront, WAF, Lambda@Edge, Firewall Manager and Organizations SCPs. Use when a CloudFront origin or cache misbehaves, a WAF rule blocks real users, you need an edge function, or WAF and SCPs enforced across accounts; it covers no other AWS service.", "use": "A CloudFront origin or cache misbehaves, a WAF rule blocks real users, or you need an edge function. Also for WAF and SCPs enforced across accounts. It covers no other AWS service.", "example": "/platform-skills:aws waf a managed rule blocks real users", "handoffs": [{"to": "compliance", "when": "you need SOC 2 controls checked across the organisation"}], "keywords": "cloudfront waf lambda@edge firewall manager organizations scp"},
+  {"name": "aws-profile", "command": "/platform-skills:aws-profile", "lane": "cloud", "moments": ["start", "broken"], "preview": false, "hint": "[discover|status|switch <profile>|login <profile>|org-scan] [flags]", "description": "Find, check and switch the AWS CLI profile your MCP servers use (SSO, Granted, role chains). Use when an AWS MCP server hits the wrong account or fails after SSO expiry, or you ask which profile is active or how to log in. Not for writing MCP server configs: use mcp for that.", "use": "An AWS MCP server hits the wrong account or fails after SSO expiry. Also to ask which AWS CLI profile is active or how to log in.", "example": "/platform-skills:aws-profile status", "handoffs": [{"to": "mcp", "when": "you are writing the MCP server config itself"}], "keywords": "sso granted role chain account login"},
+  {"name": "azure", "command": "/platform-skills:azure", "lane": "cloud", "moments": ["build", "secure"], "preview": false, "hint": "[identity|tagging|aks|rbac|review] [description or Terraform snippet]", "description": "Set up and review Azure Workload Identity, GitHub Actions OIDC, required tags, AKS and RBAC scope. Use when a pod or workflow needs Azure access without a secret, the AKS MC_ resource group lacks tags, or a service principal holds Owner. Not for Google Cloud: use gcp for that.", "use": "A pod or workflow needs Azure access without a stored secret. Also when the AKS MC_ resource group lacks tags or a service principal holds Owner.", "example": "/platform-skills:azure identity a GitHub Actions workflow needs Azure access", "handoffs": [{"to": "gcp", "when": "you are on Google Cloud"}, {"to": "gitops", "when": "you need Flux patterns or a GitOps bootstrap on AKS"}, {"to": "secrets", "when": "you need an in-cluster secrets strategy"}, {"to": "terraform", "when": "you want the Terraform reviewed"}], "keywords": "workload identity oidc aks rbac tags entra"},
+  {"name": "gcp", "command": "/platform-skills:gcp", "lane": "cloud", "moments": ["build", "broken", "secure"], "preview": true, "hint": "[gke|identity|iam|debug] [description, error message or manifest]", "description": "Preview: decide and debug Google Cloud GKE, keyless identity and IAM. Use when choosing Autopilot or Standard, setting release channels or node pools, wiring Workload Identity Federation for pods or GitHub Actions, narrowing roles, or hitting a 403, a kubectl auth failure or an Autopilot rejection.", "use": "You are choosing GKE Autopilot or Standard, setting release channels or node pools, or wiring Workload Identity Federation. Also for a 403, a kubectl auth failure or an Autopilot rejection.", "example": "/platform-skills:gcp identity GitHub Actions needs keyless access", "handoffs": [{"to": "github-actions", "when": "you need to harden the workflow itself"}], "keywords": "google cloud gke iam workload identity federation"},
+  {"name": "finops", "command": "/platform-skills:finops", "lane": "cloud", "moments": ["review", "run"], "preview": false, "hint": "[estimate|allocate|tags|audit] [path, PR or namespace]", "description": "Estimate Terraform cost with Infracost, allocate cluster cost with OpenCost and enforce required cost tags. Use when asked what a PR will cost, who owns this spend, to enforce cost-center tags or find untagged resources. Not for a full PR review: use pr-review for that.", "use": "You want to know what a pull request will cost or who owns a piece of spend. Also to enforce cost-center tags or find untagged resources.", "example": "/platform-skills:finops estimate infra/", "handoffs": [{"to": "pr-review", "when": "you want a full pull request review, not only cost"}], "keywords": "cost infracost opencost tags spend"},
+  {"name": "github-actions", "command": "/platform-skills:github-actions", "lane": "cicd", "moments": ["build", "broken", "secure"], "preview": false, "hint": "[design|security|review|debug] [workflow file path or description]", "description": "Design, review, harden and debug GitHub Actions workflows: OIDC, SHA pinning, token permissions. Use when writing or fixing a file in .github/workflows, a CI job fails, you see Resource not accessible by integration, or OIDC login is rejected. Not for a zizmor audit: use zizmor for that.", "use": "You are writing or fixing a file in .github/workflows, or a CI job fails. Also when you see Resource not accessible by integration or OIDC login is rejected.", "example": "/platform-skills:github-actions debug .github/workflows/deploy.yml", "handoffs": [{"to": "zizmor", "when": "you want a zizmor security audit of the workflows"}, {"to": "composite-actions", "when": "you are moving repeated steps into a shared action"}, {"to": "gcp", "when": "the workflow needs keyless Google Cloud access"}], "keywords": "workflow ci oidc sha pinning permissions"},
+  {"name": "composite-actions", "command": "/platform-skills:composite-actions", "lane": "cicd", "moments": ["build", "review", "ship"], "preview": false, "hint": "[generate|review|secure|test] [action.yml path or description]", "description": "Generate, review, harden, test and publish composite GitHub Actions. Use when writing or reviewing an action.yml, turning repeated workflow steps into a shared action, testing an action locally with act, or listing one on the Marketplace. Not for whole workflows: use github-actions for that.", "use": "You are writing or reviewing an action.yml, or turning repeated workflow steps into a shared action. Also to test an action locally with act or list it on the Marketplace.", "example": "/platform-skills:composite-actions review .github/actions/build/action.yml", "handoffs": [{"to": "github-actions", "when": "it is a whole workflow, not one action"}, {"to": "zizmor", "when": "you want the action audited for security findings"}], "keywords": "action.yml marketplace act shared action"},
+  {"name": "zizmor", "command": "/platform-skills:zizmor", "lane": "cicd", "moments": ["review", "secure"], "preview": false, "hint": "[scan|audit|fix|triage|config|ci|precommit|explain] [path|finding]", "description": "Audit GitHub Actions workflows for security findings with zizmor, then fix, triage or gate them in CI. Use when asked to audit my workflows, run zizmor, check for template injection, pin actions to a SHA, or add a zizmor gate to CI. Not for workflow syntax errors: use github-actions for that.", "use": "You want your GitHub Actions workflows audited for security, such as template injection or actions not pinned to a SHA. It runs zizmor, then fixes, triages or gates the findings in CI.", "example": "/platform-skills:zizmor audit .github/workflows/", "handoffs": [{"to": "github-actions", "when": "it is a workflow syntax or shell error"}, {"to": "composite-actions", "when": "you want a design review of an action.yml"}, {"to": "checkov", "when": "it is a Terraform or Helm misconfiguration"}, {"to": "trivy", "when": "it is an image or dependency CVE"}], "keywords": "workflow security audit template injection pin sha"},
+  {"name": "gitlab-ci", "command": "/platform-skills:gitlab-ci", "lane": "cicd", "moments": ["build", "broken", "secure"], "preview": true, "hint": "[review|generate|secure|debug|migrate] [path to .gitlab-ci.yml, error message or description]", "description": "Preview: write, review, secure and debug GitLab CI/CD pipelines in .gitlab-ci.yml. Use when fixing a GitLab pipeline, a job is stuck pending or missing, a pipeline runs twice, the cache never hits, or cloud keys sit in CI variables. Not for GitHub workflows: use github-actions for that.", "use": "You are writing or fixing .gitlab-ci.yml: a job is stuck pending or missing, a pipeline runs twice or the cache never hits. Also when cloud keys sit in CI variables.", "example": "/platform-skills:gitlab-ci debug a job is stuck pending", "handoffs": [{"to": "github-actions", "when": "it is a GitHub workflow"}], "keywords": "gitlab pipeline cache id_tokens"},
+  {"name": "dockerfile", "command": "/platform-skills:dockerfile", "lane": "cicd", "moments": ["build", "review", "broken"], "preview": true, "hint": "[review|write|slim|debug|ci] [Dockerfile path, stack, or error message]", "description": "Preview: write, review, harden, slim and debug Dockerfiles and image builds. Use when asked to review or write a Dockerfile, shrink a huge image, speed up a slow docker build, fix exec format error, permission denied as non-root or COPY failed, or push an image from GitHub Actions.", "use": "You are writing or reviewing a Dockerfile, shrinking a huge image or speeding up a slow build. Also to fix exec format error, permission denied as non-root or COPY failed.", "example": "/platform-skills:dockerfile review ./Dockerfile", "handoffs": [{"to": "trivy", "when": "you need to know about image CVEs"}, {"to": "supply-chain", "when": "you need a signing and provenance policy"}, {"to": "kingfisher", "when": "a credential leaked into an image layer"}, {"to": "github-actions", "when": "you need to harden the workflow that builds the image"}], "keywords": "docker image build container multi-stage"},
+  {"name": "preflight", "command": "/platform-skills:preflight", "lane": "cicd", "moments": ["review", "ship"], "preview": false, "hint": "[path/to/folder or file] [--bot|--json] [--env prod|staging|dev] [--focus security|correctness|ops|deprecations|all] [--changed-only[=<ref>]] [--no-interview]", "description": "Production-readiness check of a folder, repository or file before merge or deploy. Use when asked is this safe to merge or ready for production, or to check Kubernetes, Terraform, Helm, Flux, workflow or Dockerfile files before deploying. Not for reviewing a pull request: use pr-review for that.", "use": "You want to know if a folder, repo or file is safe to merge or ready for production. It checks Kubernetes, Terraform, Helm, Flux, workflow and Dockerfile files before you deploy.", "example": "/platform-skills:preflight k8s/payments/ --env prod", "handoffs": [{"to": "pr-review", "when": "you are reviewing a pull request"}, {"to": "helmchart", "when": "the path is a Helm chart's templates folder"}], "keywords": "production readiness safe to merge deploy check"},
+  {"name": "pr-review", "command": "/platform-skills:pr-review", "lane": "cicd", "moments": ["review"], "preview": false, "hint": "[cost|drift|ownership|compliance|upgrade|rollback|full] [PR number or diff]", "description": "Review an infrastructure pull request for cost, drift, ownership, SOC 2, deprecated APIs and rollback risk. Use when asked to review a PR or diff before merge, what a change will cost, if it can be rolled back, or if it is ready to merge. Not for answering review comments: use triage for that.", "use": "You want an infrastructure pull request or diff reviewed before merge. It checks cost, drift, ownership, SOC 2, deprecated APIs and whether the change can be rolled back.", "example": "/platform-skills:pr-review full 482", "handoffs": [{"to": "triage", "when": "you are answering review comments, not reviewing"}, {"to": "finops", "when": "you want to set up Infracost, OpenCost or tag enforcement"}, {"to": "cluster-upgrade", "when": "you are planning or running the cluster upgrade itself"}, {"to": "ai-governance", "when": "you want a merge check that guards protected paths"}], "keywords": "pull request diff cost drift rollback merge"},
+  {"name": "triage", "command": "/platform-skills:triage", "lane": "cicd", "moments": ["review"], "preview": false, "hint": "<PR number> <comment ID> [--dry-run] [--no-resolve] | --all <PR number> [--dry-run] [--no-resolve] [--repo OWNER/REPO]", "description": "Triage PR review comments: classify each, fix the valid ones, draft replies (the full plugin posts them). Use when asked to address or answer review comments on my PR, when Copilot or a reviewer left findings, or to classify a finding or draft a reply. Not for reviewing a PR yourself: use pr-review.", "use": "Reviewers or Copilot left comments on your pull request. It classifies each comment, fixes the valid ones and drafts replies.", "example": "/platform-skills:triage --all 482 --dry-run", "handoffs": [{"to": "pr-review", "when": "you are reviewing a pull request yourself"}], "keywords": "review comments reply findings copilot"},
+  {"name": "kyverno", "command": "/platform-skills:kyverno", "lane": "security", "moments": ["broken", "secure"], "preview": false, "hint": "[generate|test|audit|debug|migrate] [policy description or file path]", "description": "Write, test, audit, debug and migrate CEL-based Kyverno admission policies. Use when asked to write a Kyverno policy, test a ValidatingPolicy, find why a policy does not block or mutate, read PolicyReport violations, or migrate a ClusterPolicy. Not for Rego or Conftest: use opa for that.", "use": "You need to write, test or migrate a Kyverno admission policy. Also to find why a policy does not block or mutate, or to read PolicyReport violations.", "example": "/platform-skills:kyverno generate require resource limits on every Pod", "handoffs": [{"to": "opa", "when": "the policy is Rego or runs in Conftest"}, {"to": "kubescape", "when": "you want to score the cluster or manifests first, or you have no Kyverno"}], "keywords": "admission policy validatingpolicy cel clusterpolicy"},
+  {"name": "opa", "command": "/platform-skills:opa", "lane": "security", "moments": ["broken", "secure"], "preview": false, "hint": "[generate|test|validate|explain|debug] [policy description or file path]", "description": "Write, test, lint, explain and debug OPA Rego policies that Conftest runs on Terraform and Kubernetes files. Use when asked to write or explain a Rego policy, add _test.rego tests, fix a conftest or regal failure, or find why a deny rule does not fire. Not for Kyverno: use kyverno for that.", "use": "You need to write, test or explain a Rego policy that Conftest runs on Terraform or Kubernetes files. Also to fix a conftest or regal failure or find why a deny rule does not fire.", "example": "/platform-skills:opa debug policy/deny.rego", "handoffs": [{"to": "kyverno", "when": "the policy is Kyverno"}, {"to": "ai-governance", "when": "you want to limit what an AI coding agent can edit or run"}], "keywords": "rego conftest policy regal deny"},
+  {"name": "kubescape", "command": "/platform-skills:kubescape", "lane": "security", "moments": ["review", "secure"], "preview": false, "hint": "[scan|cluster|ci|exceptions|fix|vap|image] [path, chart, framework or control]", "description": "Scan Kubernetes manifests, Helm charts or a cluster against NSA, MITRE or CIS with the Kubescape CLI. Use when asked how secure a cluster is, to run a CIS benchmark, or to fail pull requests that add Kubernetes misconfigurations. Not for continuous scanning: use kubescape-operator for that.", "use": "You want to know how secure a cluster, manifest or Helm chart is against NSA, MITRE or CIS. Also to run a CIS benchmark or fail pull requests that add Kubernetes misconfigurations.", "example": "/platform-skills:kubescape scan k8s/", "handoffs": [{"to": "kubescape-operator", "when": "you need scanning that keeps running in the cluster"}, {"to": "kyverno", "when": "Kyverno is installed and you want to block at admission"}, {"to": "trivy", "when": "the question is whether CI should block an image"}, {"to": "compliance", "when": "you need SOC 2 evidence for the Terraform side"}], "keywords": "posture benchmark cis nsa mitre misconfiguration"},
+  {"name": "kubescape-operator", "command": "/platform-skills:kubescape-operator", "lane": "security", "moments": ["run", "secure"], "preview": false, "hint": "[install|vulns|runtime|netpol|exceptions|metrics|debug] [namespace or workload]", "description": "Install and run the Kubescape operator for continuous in-cluster posture, CVE relevancy and runtime detection. Use when asked which CVEs actually run, for NetworkPolicies from traffic, or why node-agent is in CrashLoopBackOff. Not for one-off scans or a PR gate: use kubescape for that.", "use": "You want scanning that keeps running inside the cluster: posture, which CVEs actually run, and NetworkPolicies drafted from real traffic. Also when node-agent is in CrashLoopBackOff.", "example": "/platform-skills:kubescape-operator vulns payments", "handoffs": [{"to": "kubescape", "when": "you want a one-off scan or a pull request gate"}, {"to": "trivy", "when": "you want CI to block a vulnerable image"}, {"to": "observability", "when": "you want dashboards for the results"}], "keywords": "continuous posture cve relevancy runtime networkpolicy"},
+  {"name": "trivy", "command": "/platform-skills:trivy", "lane": "security", "moments": ["review", "secure"], "preview": false, "hint": "[image|fs|repo|secrets|sbom|k8s] [target]", "description": "Scan container images, filesystems, git repositories and SBOMs for CVEs, secrets and license violations with Trivy. Use when asked to scan an image, check for CVEs, find hardcoded secrets in a repo, fail CI on HIGH or CRITICAL CVEs, or set up Trivy Operator.", "use": "You want to scan an image, filesystem, repo or SBOM for CVEs, secrets or license violations. Also to fail CI on HIGH or CRITICAL CVEs or set up Trivy Operator.", "example": "/platform-skills:trivy image ghcr.io/acme/api:1.4.2", "handoffs": [{"to": "checkov", "when": "it is a Terraform misconfiguration"}, {"to": "kyverno", "when": "you ask whether a manifest will pass admission"}, {"to": "supply-chain", "when": "you need image signing or an SBOM generated"}], "keywords": "cve vulnerability image scan license sbom"},
+  {"name": "checkov", "command": "/platform-skills:checkov", "lane": "security", "moments": ["review", "secure"], "preview": false, "hint": "[static|plan|secrets|audit|multi|baseline|fix|scaffold] [path]", "description": "Scan Terraform source and plans for security misconfigurations with Checkov, then fix or baseline the findings. Use when asked to scan Terraform, run checkov, check IaC for security issues, fix a CKV_ finding, or add a checkov pre-commit hook.", "use": "You want to scan Terraform source or a plan for security misconfigurations, then fix or baseline the findings. Also to fix a CKV_ finding or add a Checkov pre-commit hook.", "example": "/platform-skills:checkov static infra/", "handoffs": [{"to": "terraform", "when": "you want the full Terraform review, not only the scan"}], "keywords": "terraform scan iac misconfiguration ckv baseline"},
+  {"name": "supply-chain", "command": "/platform-skills:supply-chain", "lane": "security", "moments": ["ship", "secure"], "preview": false, "hint": "[audit|sign|sbom|scan|enforce|slsa] [description or file path]", "description": "Secure container builds in CI: Cosign keyless signing, Syft SBOMs, CVE gates and SLSA provenance. Use when asked to sign an image, generate or attest an SBOM, fail the build on CVEs, add SLSA provenance, or block unsigned images in Kubernetes. Not for running scans: use trivy for that.", "use": "You need to sign an image, generate or attest an SBOM, fail the build on CVEs or add SLSA provenance. Also to block unsigned images in Kubernetes.", "example": "/platform-skills:supply-chain sign .github/workflows/build.yml", "handoffs": [{"to": "trivy", "when": "you want to run the scans themselves"}, {"to": "zizmor", "when": "you want the workflows that run the build audited"}], "keywords": "cosign sbom syft slsa provenance signing"},
+  {"name": "runtime-security", "command": "/platform-skills:runtime-security", "lane": "security", "moments": ["run", "secure"], "preview": false, "hint": "[install|rules|alerts|debug|harden] [description or symptom]", "description": "Detect threats inside running containers at the syscall level with Falco: install, write rules, route alerts. Use when asked to set up runtime threat detection, write a Falco rule, route Falco alerts, or debug a Falco rule that is not firing.", "use": "You want to detect threats inside running containers with Falco. Use it to install Falco, write a rule, route alerts or debug a rule that is not firing.", "example": "/platform-skills:runtime-security rules alert on a shell started in a container", "handoffs": [{"to": "kubescape-operator", "when": "you want alerts with no rule writing, or Kubescape already runs"}], "keywords": "falco syscall threat detection alerts"},
+  {"name": "secrets", "command": "/platform-skills:secrets", "lane": "security", "moments": ["build", "run", "broken", "secure"], "preview": false, "hint": "[design|eso|sealed|rotate|audit] [namespace or manifest path]", "description": "Set up, debug, rotate and audit Kubernetes secrets with External Secrets or Sealed Secrets. Use when an ExternalSecret shows SecretSyncError, a SecretStore is NotReady, kubeseal says no key could decrypt secret, or a password needs rotating. Not for leaked secrets: use kingfisher for that.", "use": "An ExternalSecret shows SecretSyncError, a SecretStore is NotReady, or kubeseal says no key could decrypt secret. Also to set up External Secrets or Sealed Secrets, or rotate a password.", "example": "/platform-skills:secrets eso payments", "handoffs": [{"to": "kingfisher", "when": "a secret has leaked"}, {"to": "trivy", "when": "you want files or Git history scanned for secrets offline"}, {"to": "aws", "when": "you need AWS IRSA set up"}, {"to": "azure", "when": "you need Azure Key Vault identity set up"}, {"to": "gcp", "when": "you need GKE Workload Identity set up"}], "keywords": "external secrets operator sealed secrets rotation password"},
+  {"name": "kingfisher", "command": "/platform-skills:kingfisher", "lane": "security", "moments": ["broken", "secure"], "preview": false, "hint": "[scan|audit|validate|revoke|baseline|triage|config|ci|precommit|explain] [target|finding]", "description": "Find leaked secrets with Kingfisher, show which are still live and guide revoking them. Use when asked to scan for secrets, did we leak a key, is this token still live, what can it reach, revoke this token, or block new secrets in CI. Not for storing secrets in a cluster: use secrets for that.", "use": "You suspect a leaked secret: did we leak a key, is this token still live, what can it reach. It scans, shows which secrets are still live, guides revoking them and can block new ones in CI.", "example": "/platform-skills:kingfisher scan .", "handoffs": [{"to": "secrets", "when": "you are storing or rotating secrets in a cluster"}, {"to": "trivy", "when": "you want a fast offline secret check together with a CVE scan"}, {"to": "zizmor", "when": "the question is how a workflow uses its secrets"}], "keywords": "leaked secret token key revoke credential"},
+  {"name": "compliance", "command": "/platform-skills:compliance", "lane": "security", "moments": ["secure"], "preview": false, "hint": "[topic: gap | control | evidence | remediate | checklist]", "description": "Map Terraform to SOC 2 Trust Services Criteria: gaps, controls, audit evidence, remediation. Use when preparing for a SOC 2 audit, collecting evidence for an auditor, fixing a Checkov finding such as CKV_AWS_19, or building a readiness checklist. Not for running Checkov: use checkov for that.", "use": "You are preparing for a SOC 2 audit and need to map Terraform to the Trust Services Criteria. It finds gaps, collects evidence for the auditor and builds a readiness checklist.", "example": "/platform-skills:compliance checklist", "handoffs": [{"to": "checkov", "when": "you want to run the Checkov scan itself"}], "keywords": "soc 2 audit evidence controls"},
+  {"name": "observability", "command": "/platform-skills:observability", "lane": "observe", "moments": ["build", "run"], "preview": false, "hint": "[instrument|dashboard|alert|slo|loadtest|capacity] [service description]", "description": "Add logs, Prometheus metrics and OpenTelemetry traces to a service, plus Grafana dashboards, alerts and SLOs. Use when asked to instrument a service, write or fix a Prometheus alert, set an SLO, run a k6 load test or size an HPA. Not for vendor setup: use datadog or dynatrace for that.", "use": "You need to add logs, Prometheus metrics or OpenTelemetry traces to a service. Also to write or fix a Prometheus alert, set an SLO, build a Grafana dashboard, run a k6 load test or size an HPA.", "example": "/platform-skills:observability slo checkout API", "handoffs": [{"to": "datadog", "when": "you are setting up Datadog"}, {"to": "dynatrace", "when": "you are setting up Dynatrace"}], "keywords": "metrics logs traces alert slo grafana k6 load test capacity"},
+  {"name": "datadog", "command": "/platform-skills:datadog", "lane": "observe", "moments": ["build", "broken"], "preview": false, "hint": "[setup|instrument|monitor|dashboard|slo|investigate|debug] [service or description]", "description": "Set up and troubleshoot Datadog: Agent on Kubernetes, APM, monitors, dashboards, SLOs and LLM Observability. Use when the Agent sends no data, traces or logs are missing, a monitor shows No Data, or asked to write a datadog_monitor in Terraform, run the pup CLI or investigate a firing monitor.", "use": "The Datadog Agent sends no data, traces or logs are missing, or a monitor shows No Data. Also to set up the Agent on Kubernetes, write a datadog_monitor in Terraform or investigate a firing monitor.", "example": "/platform-skills:datadog debug the Agent sends no data", "handoffs": [{"to": "incident-response", "when": "you are running the incident: severity, roles, updates and the postmortem"}], "keywords": "apm monitor dashboard slo pup llm observability"},
+  {"name": "dynatrace", "command": "/platform-skills:dynatrace", "lane": "observe", "moments": ["build", "broken"], "preview": false, "hint": "[setup|instrument|monitor|slo|dashboard|investigate|debug] [service or description]", "description": "Deploy and query Dynatrace: Operator and OneAgent on Kubernetes, custom spans, alerting, SLOs and dashboards. Use when OneAgent is not injecting into pods, a service is missing from the Service Map, an SLO shows no data, or asked to write a DynaKube, a DQL query or Dynatrace Terraform.", "use": "OneAgent is not injecting into pods, a service is missing from the Service Map, or an SLO shows no data. Also to write a DynaKube, a DQL query or Dynatrace Terraform.", "example": "/platform-skills:dynatrace debug OneAgent is not injecting into pods", "handoffs": [{"to": "incident-response", "when": "you are running the incident: severity, roles, updates and the postmortem"}], "keywords": "oneagent operator dql dynakube"},
+  {"name": "dora", "command": "/platform-skills:dora", "lane": "observe", "moments": ["build", "improve"], "preview": false, "hint": "[instrument|dashboard|benchmark|debug] [description or file path]", "description": "Instrument, chart, benchmark and debug DORA delivery metrics with GitHub Actions, Prometheus and Grafana. Use when asked for delivery metrics, deployment frequency, lead time, change failure rate or MTTR, a DORA dashboard, an Elite to Low rating of a team, or why change failure rate reads 0%.", "use": "You want delivery metrics: deployment frequency, lead time, change failure rate or MTTR. It builds the DORA dashboard, rates a team from Elite to Low and explains why change failure rate reads 0%.", "example": "/platform-skills:dora dashboard", "handoffs": [], "keywords": "delivery metrics deployment frequency lead time mttr benchmark"},
+  {"name": "debug", "command": "/platform-skills:debug", "lane": "reliability", "moments": ["broken"], "preview": false, "hint": "[timeline <minutes>|symptom or error message]", "description": "Troubleshoot any platform symptom: classify the layer, gather evidence, find the cause, propose a fix and rollback. Use when something broke and the layer is unclear, you paste an error message, or you ask what changed in the cluster. Not for a known pod failure: use kubernetes for that.", "use": "Something broke and you do not know which layer is at fault, or you have an error message to paste. It classifies the layer, gathers evidence, finds the cause and proposes a fix and a rollback.", "example": "/platform-skills:debug pods stuck in Pending after the last deploy", "handoffs": [{"to": "kubernetes", "when": "you already know it is a failing pod"}, {"to": "incident-response", "when": "the incident is still live"}, {"to": "product", "when": "you want the timeline turned into a postmortem"}], "keywords": "troubleshoot error symptom what changed timeline crash pod"},
+  {"name": "incident-response", "command": "/platform-skills:incident-response", "lane": "reliability", "moments": ["broken", "improve"], "preview": true, "hint": "[start|mitigate|update|close|postmortem] [what is happening, or the timeline file path]", "description": "Preview: run a live production incident from first alert to blameless postmortem. Use when production is down, you were just paged, or asked to declare an incident, pick a mitigation, draft a status update or write the postmortem. Not for diagnosing the fault: use debug for that.", "use": "Production is down or you were just paged. It runs the incident from first alert to blameless postmortem: declare it, pick a mitigation, draft status updates and write it up.", "example": "/platform-skills:incident-response start checkout is returning 500s", "handoffs": [{"to": "debug", "when": "you need to diagnose the fault itself"}, {"to": "chaos", "when": "you want a postmortem action item proven with an experiment"}, {"to": "dora", "when": "you want the incident's numbers in your delivery metrics"}], "keywords": "outage paged incident postmortem status update mitigation"},
+  {"name": "chaos", "command": "/platform-skills:chaos", "lane": "reliability", "moments": ["run", "improve"], "preview": false, "hint": "[install|experiment|schedule|gameday|debug|report] [description or file path]", "description": "Design, run and debug chaos experiments on Kubernetes with Litmus Chaos or Chaos Mesh. Use when asked to inject a pod, network, CPU or node fault, test resilience, plan a GameDay, schedule recurring experiments or fix a stuck ChaosEngine. Not for a real outage: use incident-response for that.", "use": "You want to inject a pod, network, CPU or node fault to test resilience, plan a GameDay or schedule recurring experiments. Also to fix a stuck ChaosEngine.", "example": "/platform-skills:chaos experiment pod-delete on checkout in staging", "handoffs": [{"to": "incident-response", "when": "it is a real outage, not an experiment"}], "keywords": "litmus chaos mesh fault injection resilience gameday"},
+  {"name": "backup-dr", "command": "/platform-skills:backup-dr", "lane": "reliability", "moments": ["run", "broken"], "preview": false, "hint": "[install|schedule|drill|restore|dr|debug] [namespace or cluster]", "description": "Back up and restore Kubernetes workloads with Velero, and prove recovery works with restore drills. Use when asked to set up cluster backups, restore a namespace, test a restore, measure recovery time, plan disaster recovery to another cluster, or fix a failed or partial Velero backup.", "use": "You need cluster backups with Velero, a namespace restored, or a restore drill that measures recovery time. Also to plan recovery to another cluster or fix a failed or partial backup.", "example": "/platform-skills:backup-dr drill payments", "handoffs": [], "keywords": "velero backup restore disaster recovery drill"},
+  {"name": "dev-setup", "command": "/platform-skills:dev-setup", "lane": "docs", "moments": ["start", "broken"], "preview": true, "hint": "[check|tools|devcontainer|cluster|doctor] [path, version manager or error message]", "description": "Preview: get a fresh clone to a working dev environment with pinned tools, a dev container and a kind cluster. Use when asked what do I need installed, works on my machine but not theirs, set up a dev container, or wrong version on PATH. Not for picking commands: use start for that.", "use": "You have a fresh clone and need a working dev environment: pinned tools, a dev container and a local kind cluster. Also when it works on one machine but not another, or the wrong version is on PATH.", "example": "/platform-skills:dev-setup check", "handoffs": [{"to": "start", "when": "the machine works and you want to know which commands to run"}, {"to": "debug", "when": "the problem is outside local setup"}, {"to": "dockerfile", "when": "you need a custom image for the dev container"}], "keywords": "install tools mise asdf devcontainer kind works on my machine"},
+  {"name": "document", "command": "/platform-skills:document", "lane": "docs", "moments": ["build", "improve"], "preview": false, "hint": "[docstrings|openapi|site|guide] [language/framework] [path or description]", "description": "Generate and validate code documentation: docstrings, JSDoc, OpenAPI specs, docs sites and developer guides. Use when asked to add docstrings, write or lint an openapi.yaml, set up MkDocs, TypeDoc or Docusaurus, or write a getting started guide. Not for animated diagrams: use awesome-docs for that.", "use": "You need docstrings, JSDoc, an OpenAPI spec, a docs site (MkDocs, TypeDoc or Docusaurus) or a getting started guide.", "example": "/platform-skills:document openapi fastapi src/api", "handoffs": [{"to": "awesome-docs", "when": "you want animated diagrams in the doc"}], "keywords": "documentation docstrings openapi api reference guide"},
+  {"name": "awesome-docs", "command": "/platform-skills:awesome-docs", "lane": "docs", "moments": ["improve"], "preview": false, "hint": "[generate|convert|update|diff|audit|preview|export] [doc type or file path]", "description": "Generate, convert and maintain Markdown documents with animated, GitHub-safe SVG diagrams. Use when asked for a README, architecture guide or runbook with animated diagrams, to animate an existing doc, or to check a doc for stale diagrams. Not for docstrings or OpenAPI: use document for that.", "use": "You want a README, architecture guide or runbook with animated diagrams that work on GitHub. Also to animate an existing doc or check a doc for stale diagrams.", "example": "/platform-skills:awesome-docs generate runbook", "handoffs": [{"to": "document", "when": "you need docstrings or an OpenAPI spec"}], "keywords": "readme markdown svg animated diagrams runbook"},
+  {"name": "product", "command": "/platform-skills:product", "lane": "docs", "moments": ["build", "improve"], "preview": false, "hint": "[topic: devex | friction | rfc | adr | incident | postmortem | capacity | cost | review]", "description": "Product thinking for platform work: friction audits, RFCs, ADRs, incident updates, postmortems, capacity and cost. Use when asked to draft an RFC or ADR, write an incident status update or blameless postmortem, or audit developer friction. Not for a live incident: use incident-response for that.", "use": "You need to draft an RFC or ADR, write an incident status update or blameless postmortem, or audit developer friction.", "example": "/platform-skills:product rfc", "handoffs": [{"to": "incident-response", "when": "the incident is live and needs running"}], "keywords": "rfc adr friction devex postmortem capacity cost"},
+  {"name": "setup-agents", "command": "/platform-skills:setup-agents", "lane": "agents", "moments": ["start", "improve"], "preview": false, "hint": "[generate|upgrade|add|review]", "description": "Scaffold AI agent files for a repository: AGENTS.md, CLAUDE.md, Copilot and Cursor configs, from a scan and interview. Use when asked to set up agents, create AGENTS.md or CLAUDE.md, scaffold Copilot agents or Cursor rules, or review agent files. Not for policy gates: use ai-governance for that.", "use": "You want AI agent files for a repo: AGENTS.md, CLAUDE.md, Copilot agents or Cursor rules. It builds them from a scan and an interview, and can review existing ones.", "example": "/platform-skills:setup-agents generate", "handoffs": [{"to": "ai-governance", "when": "you want to control what the agents are allowed to do"}], "keywords": "agents.md claude.md copilot cursor rules"},
+  {"name": "ai-governance", "command": "/platform-skills:ai-governance", "lane": "agents", "moments": ["secure"], "preview": false, "hint": "[generate|check|audit|explain] [path]", "description": "Generate policy gates for AI coding agents: hooks that deny protected edits and risky commands, plus a merge check. Use when asked to add an AI policy gate, stop AI agents editing secrets or workflows, or explain or dry-run .ai-governance.yaml. Not for agent files: use setup-agents for that.", "use": "You want to stop AI coding agents from editing protected files or running risky commands. It builds hooks and a merge check, and can explain or dry-run .ai-governance.yaml.", "example": "/platform-skills:ai-governance explain .ai-governance.yaml", "handoffs": [{"to": "setup-agents", "when": "you need the agent files themselves"}], "keywords": "policy gate hooks protected paths agent"},
+  {"name": "self-improve", "command": "/platform-skills:self-improve", "lane": "agents", "moments": ["improve"], "preview": false, "hint": "[init [global|local]|log [LRN|ERR|FEAT]|recall <terms>|promote <ID>|revoke <ID> <reason>|migrate [global|local]|status|resume|review|state]", "description": "Set up and run a .learnings/ workspace and its capture hook: log errors and lessons, recall them, promote them to rules. Use when asked to set up agent memory or a learnings log, remember this lesson, log that error, what did we learn about X, promote a learning to a rule, or revoke a rule.", "use": "You want the agent to keep a learnings log: record errors and lessons, recall them later and promote them to rules. Also to ask what was learned about a topic or revoke a rule.", "example": "/platform-skills:self-improve recall helm upgrade", "handoffs": [], "keywords": "learnings memory lessons rules"},
+  {"name": "token-optimizer", "command": "/platform-skills:token-optimizer", "lane": "agents", "moments": ["improve"], "preview": false, "hint": "[inspect|setup|doctor|explain|benchmark|report|disable|remove]", "description": "Route broad repository discovery to a cheaper worker model through each client's native subagents and a read hook. Use when asked to set up a cheap reader agent, delegate bulk file reading to a smaller model, audit or redirect oversized file reads, or check, disable or remove that routing.", "use": "You want bulk file reading sent to a cheaper, smaller model. It sets up a cheap reader agent, audits or redirects oversized file reads, and can check, disable or remove that routing.", "example": "/platform-skills:token-optimizer inspect", "handoffs": [], "keywords": "tokens cheaper model subagent bulk reading"},
+  {"name": "mcp", "command": "/platform-skills:mcp", "lane": "agents", "moments": ["build", "broken"], "preview": false, "hint": "[create|review|debug] [typescript|python] [description]", "description": "Build, review and debug MCP (Model Context Protocol) servers and clients. Use when scaffolding an MCP server, a tool is missing in the host, JSON-RPC or schema errors appear, or you want AWS MCP server entries per profile. Not for switching AWS profiles: use aws-profile for that.", "use": "You are scaffolding an MCP server, a tool is missing in the host, or JSON-RPC or schema errors appear. Also for AWS MCP server entries per profile.", "example": "/platform-skills:mcp debug typescript a tool is missing in the host", "handoffs": [{"to": "aws-profile", "when": "you only need to switch the AWS profile"}], "keywords": "model context protocol server client tools json-rpc"}
+];
+const MOMENTS = [{"id": "start", "label": "Getting started", "hint": "New repo, new machine or new to the plugin"}, {"id": "build", "label": "Designing or building", "hint": "Writing something new or setting a tool up"}, {"id": "review", "label": "Reviewing before merge", "hint": "A change is ready and needs a check"}, {"id": "ship", "label": "Shipping a release", "hint": "Rolling a change out to real traffic"}, {"id": "run", "label": "Running or upgrading", "hint": "Day two: upgrades, backups, scaling, cost"}, {"id": "broken", "label": "Something is broken", "hint": "An error, an outage or a stuck resource"}, {"id": "secure", "label": "Securing or proving compliance", "hint": "Scans, policies, secrets and audits"}, {"id": "improve", "label": "Improving the team or docs", "hint": "Docs, metrics, postmortems and agent habits"}];
+const LANES = [{"id": "entry", "label": "Start here"}, {"id": "k8s", "label": "Kubernetes and clusters"}, {"id": "gitops", "label": "GitOps and delivery"}, {"id": "cloud", "label": "Infrastructure as code, cloud and cost"}, {"id": "cicd", "label": "CI/CD and pull requests"}, {"id": "security", "label": "Security and supply chain"}, {"id": "observe", "label": "Observability"}, {"id": "reliability", "label": "Reliability and incidents"}, {"id": "docs", "label": "Docs and developer experience"}, {"id": "agents", "label": "AI agents"}];
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SK = Object.fromEntries(SKILLS.map(s => [s.name, s]));
+const LANE = Object.fromEntries(LANES.map(l => [l.id, l]));
+const MOMENT = Object.fromEntries(MOMENTS.map(m => [m.id, m]));
+const DOMAINS = LANES.filter(l => l.id !== 'entry');
+for (const s of SKILLS) s._hay = [s.name, s.description, s.use, s.keywords, s.hint].join(' ').toLowerCase();
+
+const state = { moment: '', lane: '', skill: '', q: '' };
+let anchor = null;                       // the node the person last picked, where arrows start
+const compactMQ = matchMedia('(max-width: 820px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const grid = $('#grid'), panel = $('#panel'), links = $('#links'), q = $('#q');
+
+function nodeHTML(s, m, first) {
+  return `<button type="button" class="node${s.preview ? ' preview' : ''}${first ? ' first' : ''}" data-skill="${s.name}" data-m="${m}">${s.name}${s.preview ? '<span class="pv">preview</span>' : ''}</button>`;
+}
+
+function build() {
+  grid.style.setProperty('--cols', MOMENTS.length);
+  $('#entry').innerHTML = '<h2>Not sure? Start here</h2>' + SKILLS.filter(s => s.lane === 'entry').map(s =>
+    `<div class="pair">${nodeHTML(s, '', true)}<span>${esc(s.use.split('. ')[0].replace(/\.$/, ''))}.</span></div>`).join('');
+  let h = '<div class="momentrow"><div class="corner">Domain</div>' + MOMENTS.map(m =>
+    `<button type="button" class="moment" data-moment="${m.id}" aria-pressed="false"><b>${esc(m.label)}</b><small>${esc(m.hint)}</small><span class="n">${SKILLS.filter(s => s.moments.includes(m.id)).length} skills</span></button>`).join('') + '</div>';
+  for (const l of DOMAINS) {
+    const mine = SKILLS.filter(s => s.lane === l.id), seen = new Set();
+    h += `<div class="lanerow${l === DOMAINS[0] ? ' first' : ''}"><button type="button" class="lane" data-lane="${l.id}" aria-pressed="false">${esc(l.label)}<span class="n">${mine.length} skills</span></button>`;
+    for (const m of MOMENTS) {
+      h += `<div class="cell" data-m="${m.id}">` + mine.filter(s => s.moments.includes(m.id)).map(s => {
+        const first = !seen.has(s.name); seen.add(s.name); return nodeHTML(s, m.id, first);
+      }).join('') + '</div>';
+    }
+    h += '</div>';
+  }
+  grid.innerHTML = h;
+}
+
+function hits() {
+  const toks = state.q.toLowerCase().split(/\s+/).filter(Boolean), out = {};
+  for (const s of SKILLS) {
+    const text = toks.every(t => s._hay.includes(t));
+    out[s.name] = s.lane === 'entry' ? text
+      : text && (!state.lane || s.lane === state.lane) && (!state.moment || s.moments.includes(state.moment));
+  }
+  return out;
+}
+
+function update() {
+  const hit = hits(), compact = compactMQ.matches;
+  const filtering = !!(state.moment || state.lane || state.q.trim());
+  const sel = SK[state.skill], ho = new Set(sel ? sel.handoffs.map(x => x.to) : []);
+  for (const el of document.querySelectorAll('.node')) {
+    const k = el.dataset.skill, m = el.dataset.m;
+    const on = hit[k] && (compact || !state.moment || !m || m === state.moment);
+    el.classList.toggle('dim', filtering && !on && k !== state.skill && !ho.has(k));
+    el.classList.toggle('sel', k === state.skill);
+    el.classList.toggle('ho', ho.has(k));
+    el.setAttribute('aria-pressed', k === state.skill);
+  }
+  for (const b of document.querySelectorAll('.moment')) b.setAttribute('aria-pressed', b.dataset.moment === state.moment);
+  for (const b of document.querySelectorAll('.lane')) b.setAttribute('aria-pressed', b.dataset.lane === state.lane);
+  for (const c of document.querySelectorAll('.cell')) c.classList.toggle('col', c.dataset.m === state.moment);
+  const matched = SKILLS.filter(s => hit[s.name]);
+  $('#count').textContent = filtering ? `${matched.length} of ${SKILLS.length} skills match` : `${SKILLS.length} skills`;
+  renderPanel(matched, filtering);
+  const h = toHash();
+  if (location.hash.slice(1) !== h) { try { location.replace('#' + h); } catch (e) { location.hash = h; } }
+  requestAnimationFrame(drawLinks);
+}
+
+function cmdLine(text, main) {
+  return `<div class="cmdline${main ? ' main' : ''}"><code>${esc(text)}</code><button type="button" class="btn copy" data-copy="${esc(text)}">Copy</button></div>`;
+}
+
+function renderPanel(matched, filtering) {
+  const s = SK[state.skill];
+  if (!s) {
+    let h = `<h2>${filtering ? matched.length + ' skills match' : 'Pick a skill'}</h2>`;
+    if (!filtering) {
+      h += `<p class="note" style="margin-top:6px">Choose a moment or search, then select a skill. You get the command to type, when to use it, an example and which skill to use instead.</p>
+        <h3>Not sure?</h3><p>Run the start command. It reads your repo and suggests the first commands.</p>
+        <div style="margin-top:8px">${cmdLine('/platform-skills:start', true)}</div>
+        <h3>Keys</h3><p class="note">Tab moves between skills and Enter selects. Escape clears the selection. Enter in the search box opens the first match.</p>`;
+    } else if (!matched.length) {
+      h += '<p class="note" style="margin-top:6px">Nothing fits these filters. Clear the search or pick another moment.</p>';
+    } else {
+      h += '<ul class="results" style="margin-top:12px">' + matched.map(m =>
+        `<li><button type="button" class="jump" data-jump="${m.name}">${m.name}</button><span>${esc(m.use.split('. ')[0].replace(/\.$/, ''))}.</span></li>`).join('') + '</ul>';
+    }
+    panel.innerHTML = h; return;
+  }
+  panel.innerHTML = `
+    <div class="kicker"><span>${esc(LANE[s.lane].label)}</span>${s.preview ? '<span class="badge">Preview</span>' : ''}</div>
+    ${cmdLine(s.command, true)}
+    ${s.preview ? '<p class="note" style="margin-top:8px">Preview: a first draft, not yet proven in real use.</p>' : ''}
+    <h3>Use when</h3><p>${esc(s.use)}</p>
+    <h3>Arguments</h3>${s.hint ? `<div class="cmdline"><code>${esc(s.hint)}</code></div>` : '<p class="note">None. Ask in plain words.</p>'}
+    <h3>Example</h3>${cmdLine(s.example)}
+    <h3>Fits these moments</h3><div class="tags">${s.moments.map(m => `<button type="button" class="tag" data-moment="${m}">${esc(MOMENT[m].label)}</button>`).join('')}</div>
+    <h3>Use another skill instead when</h3>
+    ${s.handoffs.length ? '<ol class="handoffs">' + s.handoffs.map((x, i) =>
+      `<li><span class="num">${i + 1}</span><span><button type="button" class="jump" data-jump="${x.to}">${x.to}</button> ${esc(x.when)}.</span></li>`).join('') + '</ol>'
+      : '<p class="note">Its own files name no sibling to use instead.</p>'}`;
+}
+
+/* ---- hand-off arrows ---- */
+function visible(name) { return [...document.querySelectorAll(`.node[data-skill="${name}"]`)].filter(e => e.offsetParent !== null); }
+function box(el, o) { const r = el.getBoundingClientRect(); return { cx: r.left - o.left + r.width / 2, cy: r.top - o.top + r.height / 2, w: r.width, h: r.height }; }
+function edge(r, tx, ty) {
+  const dx = tx - r.cx, dy = ty - r.cy; if (!dx && !dy) return [r.cx, r.cy];
+  const t = Math.min(dx ? r.w / 2 / Math.abs(dx) : Infinity, dy ? r.h / 2 / Math.abs(dy) : Infinity);
+  return [r.cx + dx * t, r.cy + dy * t];
+}
+function source(name) {
+  const c = visible(name); if (!c.length) return null;
+  if (anchor && c.includes(anchor)) return anchor;
+  return c.find(e => e.dataset.m === state.moment) || c[0];
+}
+function drawLinks() {
+  const defs = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
+  const s = SK[state.skill], src = s && source(s.name);
+  if (!src) { links.innerHTML = defs; return; }
+  const o = $('#map').getBoundingClientRect(), a = box(src, o);
+  let h = defs;
+  s.handoffs.forEach((x, i) => {
+    const c = visible(x.to); if (!c.length) return;
+    const b = c.map(e => box(e, o)).sort((p, r) => Math.hypot(p.cx - a.cx, p.cy - a.cy) - Math.hypot(r.cx - a.cx, r.cy - a.cy))[0];
+    const [x1, y1] = edge(a, b.cx, b.cy), [x2, y2] = edge(b, a.cx, a.cy);
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, off = Math.min(34, len * .14);
+    const cx = (x1 + x2) / 2 - dy / len * off, cy = (y1 + y2) / 2 + dx / len * off;
+    const f = n => n.toFixed(1);
+    h += `<path class="l" marker-end="url(#arr)" d="M${f(x1)},${f(y1)} Q${f(cx)},${f(cy)} ${f(x2)},${f(y2)}"/>`
+      + `<circle cx="${f(.25 * x1 + .5 * cx + .25 * x2)}" cy="${f(.25 * y1 + .5 * cy + .25 * y2)}" r="8"/>`
+      + `<text x="${f(.25 * x1 + .5 * cx + .25 * x2)}" y="${f(.25 * y1 + .5 * cy + .25 * y2)}">${i + 1}</text>`;
+  });
+  links.innerHTML = h;
+}
+
+/* ---- state, hash and events ---- */
+function toHash() { return [state.moment && 'm-' + state.moment, state.lane && 'l-' + state.lane, state.skill && 's-' + state.skill].filter(Boolean).join('--'); }
+function fromHash() {
+  const st = { moment: '', lane: '', skill: '' };
+  for (const p of location.hash.slice(1).split('--')) {
+    const k = p.slice(0, 2), v = p.slice(2);
+    if (k === 'm-' && MOMENT[v]) st.moment = v; else if (k === 'l-' && LANE[v] && v !== 'entry') st.lane = v; else if (k === 's-' && SK[v]) st.skill = v;
+  }
+  return st;
+}
+function select(name, el) {
+  state.skill = state.skill === name && el ? '' : name;
+  anchor = el || null;
+  update();
+  if (!el && state.skill) {                 // came from a hand-off, a result or the hash: bring the node into view
+    const t = source(name); anchor = t;
+    if (t) { t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); t.focus({ preventScroll: true }); }
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.skill) select(t.dataset.skill, t);
+  else if (t.dataset.jump) { const k = t.dataset.jump; if (!hits()[k]) { state.moment = ''; state.lane = ''; state.q = ''; q.value = ''; } select(k); }
+  else if (t.dataset.moment) { state.moment = state.moment === t.dataset.moment ? '' : t.dataset.moment; update(); }
+  else if (t.dataset.lane) { state.lane = state.lane === t.dataset.lane ? '' : t.dataset.lane; update(); }
+  else if (t.id === 'reset') { Object.assign(state, { moment: '', lane: '', skill: '', q: '' }); q.value = ''; anchor = null; update(); q.focus(); }
+  else if (t.dataset.copy) {
+    const done = () => { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1400); };
+    const pick = () => { const r = document.createRange(); r.selectNodeContents(t.previousElementSibling); const g = getSelection(); g.removeAllRanges(); g.addRange(r); t.textContent = 'Selected'; };
+    try { navigator.clipboard.writeText(t.dataset.copy).then(done, pick); } catch (err) { pick(); }
+  }
+});
+q.addEventListener('input', () => { state.q = q.value; update(); });
+q.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const h = hits(), first = SKILLS.find(s => h[s.name] && s.lane !== 'entry') || SKILLS.find(s => h[s.name]);
+  if (first) select(first.name);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (state.skill) { state.skill = ''; anchor = null; update(); } else if (state.q) { state.q = ''; q.value = ''; update(); }
+});
+addEventListener('hashchange', () => { if (location.hash.slice(1) !== toHash()) { Object.assign(state, fromHash()); anchor = null; update(); } });
+compactMQ.addEventListener('change', update);
+new ResizeObserver(() => requestAnimationFrame(drawLinks)).observe($('#map'));
+
+/* a republish reloads the page: hand the filters back afterwards */
+window.claude?.hot?.snapshot?.(() => ({ ...state }));
+function boot(saved) {
+  build();
+  for (const k of ['moment', 'lane', 'skill', 'q']) if (typeof saved?.[k] === 'string') state[k] = saved[k];
+  if (!MOMENT[state.moment]) state.moment = ''; if (!LANE[state.lane]) state.lane = ''; if (!SK[state.skill]) state.skill = '';
+  if (location.hash.length > 1) Object.assign(state, fromHash());
+  q.value = state.q;
+  update();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

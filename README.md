@@ -76,6 +76,8 @@ If you have nothing to point it at, [examples/demo/](examples/demo/) has six sma
 
 Each name below is a command: `/platform-skills:<name>` in Claude Code. [COMMANDS.md](COMMANDS.md) says what each one does and which arguments it takes.
 
+Not sure which command to use? Open the [skill map](https://nitinjain999.github.io/platform-skills/skill-map/) ([draw.io file](docs/diagrams/skill-map.drawio)).
+
 | Domain | Commands |
 |---|---|
 | Kubernetes | `kubernetes`, `debug`, `helmchart`, `karpenter`, `keda`, `gateway-api`, `linkerd`, `openshift`, `cluster-upgrade`, `backup-dr`, `linux`, `cert-manager` (preview) |
