@@ -1,31 +1,12 @@
 name: Validate
 
 on:
+  # No path filter here: "Validation Summary" is a required check, and a workflow
+  # skipped by a path filter leaves a required check pending for ever. The
+  # detect-changes job skips the jobs a change does not need.
   pull_request:
     branches:
       - main
-    paths:
-      - '**.md'
-      - '**.yml'
-      - '**.yaml'
-      - '**.tf'
-      - '**.json'
-      - '**.sh'
-      - '.github/workflows/**'
-      - '**go.mod'
-      - '**go.sum'
-      - '**requirements*.txt'
-      - '**Pipfile'
-      - '**Pipfile.lock'
-      - '**pyproject.toml'
-      - '**poetry.lock'
-      # Every file of the generated plugin folder, whatever its extension (.tmpl,
-      # .py, .rego, the icon): a change there must reach the strict rebuild check.
-      - 'plugins/platform-skills/**'
-      - 'plugins/directory/**'
-      - '.claude-plugin/**'
-      - 'LICENSE'
-      - 'NOTICE'
   push:
     branches:
       - main
@@ -52,8 +33,11 @@ on:
       - 'LICENSE'
       - 'NOTICE'
 
+# A pull request shares one group per branch, so a new push cancels the old run.
+# A push to main has no head_ref and gets a group of its own (its commit), so a
+# run on main is never cancelled and every merge gets a result.
 concurrency:
-  group: validate-${{ github.head_ref || github.ref_name }}
+  group: validate-${{ github.head_ref || github.sha }}
   cancel-in-progress: true
 
 # contents: read is all any job here needs — every one of them only checks out and
@@ -443,6 +427,14 @@ jobs:
             if [ -n "$REPO_DANGEROUS" ]; then
               echo "❌ Repository workflows must not use pull_request_target without explicit review:"
               echo "$REPO_DANGEROUS"
+              exit 1
+            fi
+
+            # "Validation Summary" is a required check. With a paths filter on
+            # the pull_request trigger, a pull request that touches none of the
+            # paths never gets the check and can never be merged.
+            if [ "$(yq '.on.pull_request | has("paths")' .github/workflows/validate.yml)" = "true" ]; then
+              echo "❌ validate.yml: remove 'paths:' from the pull_request trigger"
               exit 1
             fi
           fi

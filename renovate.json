@@ -70,7 +70,7 @@
       "schedule": ["before 6am on monday"]
     },
     {
-      "description": "Terraform providers - minor/patch, merged by renovate-gate",
+      "description": "Terraform providers - minor/patch, merged by hand once Validation Summary is green",
       "matchManagers": ["terraform"],
       "matchDepTypes": ["required_provider"],
       "groupName": "Terraform providers",
@@ -87,7 +87,7 @@
       "groupName": "Terraform modules"
     },
     {
-      "description": "Helm charts - patch only, merged by renovate-gate",
+      "description": "Helm charts - patch only, merged by hand once Validation Summary is green",
       "matchManagers": ["helmv3"],
       "automerge": false,
       "automergeType": "pr",
@@ -101,7 +101,7 @@
       "groupName": "Container images"
     },
     {
-      "description": "Stable patch updates - merged by renovate-gate",
+      "description": "Stable patch updates - merged by hand once Validation Summary is green",
       "matchManagers": ["terraform", "helmv3", "kubernetes", "docker-compose"],
       "matchUpdateTypes": ["patch"],
       "matchCurrentVersion": "!/^0/",
@@ -110,7 +110,7 @@
       "automergeType": "pr"
     },
     {
-      "description": "Go modules — minor/patch, merged by renovate-gate",
+      "description": "Go modules — minor/patch, merged by hand once Validation Summary is green",
       "matchManagers": ["gomod"],
       "automerge": false,
       "automergeType": "pr",
@@ -119,7 +119,7 @@
       "groupName": "Go modules"
     },
     {
-      "description": "npm packages — minor/patch, merged by renovate-gate",
+      "description": "npm packages — minor/patch, merged by hand once Validation Summary is green",
       "matchManagers": ["npm"],
       "automerge": false,
       "automergeType": "pr",
@@ -132,11 +132,6 @@
       "matchDatasources": ["npm"],
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7"
-    },
-    {
-      "description": "Leave gh-aw workflow sources to manual bumps. A .md source compiles to a .lock.yml that records a hash of the source's frontmatter, and Renovate cannot run 'gh aw compile'. #268 bumped terraform_version in renovate-gate.md alone; the lock went stale and the gate's own activation job failed on every pull request after it. To bump a pin there, edit the .md, run 'gh aw compile renovate-gate', and commit both files.",
-      "matchFileNames": [".github/workflows/*.md"],
-      "enabled": false
     },
     {
       "description": "Hold the Gateway API CRDs on the v1.6 line. Each Envoy Gateway minor is built against one Gateway API release: v1.10 against v1.6.1, and v1.7.0 only by the unreleased 'latest' (https://gateway.envoyproxy.io/news/releases/matrix/). #280 moved the CRDs to v1.7.0 and examples/gateway-api/gateway-api-validate.sh has failed on main since. Patch releases still flow. Raise this cap, and GATEWAY_API_LINE in that script, in the PR that moves Envoy Gateway to a minor built against the next line.",
@@ -152,7 +147,7 @@
       "allowedVersions": "/^v?1\\.14\\./"
     },
     {
-      "description": "Python packages — minor/patch, merged by renovate-gate",
+      "description": "Python packages — minor/patch, merged by hand once Validation Summary is green",
       "matchManagers": ["pip_requirements", "pip-compile", "pipenv", "poetry"],
       "automerge": false,
       "automergeType": "pr",
@@ -161,7 +156,7 @@
       "groupName": "Python packages"
     },
     {
-      "description": "setup-terraform's terraform_version is already extracted by the terraform_version custom manager below as hashicorp/terraform, which also covers composite-action inputs and gh-aw sources. Extracting it here too opened a second PR for the same line.",
+      "description": "setup-terraform's terraform_version is already extracted by the terraform_version custom manager below as hashicorp/terraform, which also covers composite-action inputs. Extracting it here too opened a second PR for the same line.",
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["uses-with"],
       "matchDepNames": ["terraform"],
@@ -187,13 +182,6 @@
       "description": "The loadtester chart is released with Flagger; bump them together.",
       "matchFileNames": ["examples/progressive-delivery/**"],
       "groupName": "Flagger"
-    },
-    {
-      "description": "A gh-aw workflow source does not take effect until it is recompiled, and the compiled lock fails its stale-lock check meanwhile.",
-      "matchFileNames": [".github/workflows/*.md"],
-      "prBodyNotes": [
-        ":warning: This updates a gh-aw workflow source. Run `gh aw compile <workflow> --strict` and commit the regenerated `.lock.yml` to this branch before merging; the workflow fails its stale-lock check until then."
-      ]
     },
     {
       "description": "The Dockerfile guide's and skill's golang, node and python FROM lines are YOUR_* placeholders with no real tag or digest to look up; their alpine pins stay updated.",
@@ -225,8 +213,8 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Update Terraform version in GitHub Actions workflows and gh-aw workflow sources (.md frontmatter)",
-      "managerFilePatterns": ["/^\\.github/workflows/.*\\.(ya?ml|md)$/"],
+      "description": "Update Terraform version in GitHub Actions workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/.*\\.ya?ml$/"],
       "matchStrings": ["terraform_version:\\s*['\"]?(?<currentValue>[^'\"\\s]+)['\"]?"],
       "depNameTemplate": "hashicorp/terraform",
       "datasourceTemplate": "github-releases",
@@ -236,7 +224,7 @@
       "customType": "regex",
       "description": "Annotated pins: a `# renovate: datasource=... depName=...` comment on the line above a `KEY: value` line. Covers tool versions in env blocks and action inputs that no built-in manager reads. An optional `*_SHA256` line directly below is captured as the digest, so github-release-attachments updates the checksum with the version. tests/renovate-coverage.sh fails on an unannotated pin.",
       "managerFilePatterns": [
-        "/^\\.github/workflows/[^/]+\\.(ya?ml|md)$/",
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/",
         "/^examples/.+\\.ya?ml$/",
         "/^(skills|references|docs|examples)/.+\\.md$/",
         "/^(README|INSTALLATION)\\.md$/",
@@ -284,7 +272,6 @@
     "**/vendor/**",
     "**/.terraform/**",
     "**/charts/**",
-    ".github/workflows/*.lock.yml",
     "evals/**",
     "examples/pr-review/**",
     "examples/triage/**",
