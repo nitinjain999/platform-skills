@@ -8,6 +8,23 @@ function handler(event) {
   var request = event.request;
   var uri = request.uri;
 
+  // ── Security: block path traversal attempts ───────────────────────────────
+  if (uri.toLowerCase().replace(/%2e/g, '.').includes('..')) {
+    return {
+      statusCode: 400,
+      statusDescription: 'Bad Request',
+    };
+  }
+
+  // ── Clean URL rewrite ─────────────────────────────────────────────────────
+  // /product/123 → /product?id=123
+  var productMatch = uri.match(/^\/product\/(\d+)$/);
+  if (productMatch) {
+    request.uri = '/product';
+    request.querystring = { id: { value: productMatch[1] } };
+    return request;
+  }
+
   // ── Trailing slash normalisation ──────────────────────────────────────────
   // /about/ → /about/index.html (S3 static site)
   if (uri.endsWith('/')) {
@@ -20,23 +37,6 @@ function handler(event) {
   if (!uri.includes('.')) {
     request.uri = '/index.html';
     return request;
-  }
-
-  // ── Clean URL rewrite ─────────────────────────────────────────────────────
-  // /product/123 → /product?id=123
-  var productMatch = uri.match(/^\/product\/(\d+)$/);
-  if (productMatch) {
-    request.uri = '/product';
-    request.querystring = { id: { value: productMatch[1] } };
-    return request;
-  }
-
-  // ── Security: block path traversal attempts ───────────────────────────────
-  if (uri.includes('..') || uri.includes('%2e%2e') || uri.includes('%2E%2E')) {
-    return {
-      statusCode: 400,
-      statusDescription: 'Bad Request',
-    };
   }
 
   return request;

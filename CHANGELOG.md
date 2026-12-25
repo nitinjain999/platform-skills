@@ -9,18 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A "which skill when" map.** Sixty skills are hard to choose from by name. An [interactive page](https://nitinjain999.github.io/platform-skills/skill-map/) and `docs/diagrams/skill-map.drawio` group them by domain and by what you are doing, and say when to use another skill instead. `website/skill-map/build.py` generates both, and `tests/skill-map.sh` fails when a skill is missing from the map or the generated files are stale.
 - **`.github/CODEOWNERS`.** The ruleset on `main` required a code owner's review, but no file named an owner, so the rule did nothing.
 
 ### Removed
 
+- **The Tessl tile and its publish workflow.** The published tile stopped at 1.29.0 and the workflow last ran on 2026-07-05, so `tile.json`, `.github/workflows/tessl-publish.yml` and the README badge are gone.
+- **`tests/validate-ci.sh`.** Nothing called it, and other workflows and tests cover its checks.
 - **The Renovate Gate agentic workflow.** It failed every Renovate pull request with a Copilot "429 quota exceeded" error, so the red check said nothing about the update. It only posted a comment; a person merged then and merges now. Gone with it: `.github/workflows/renovate-gate.md`, its compiled `renovate-gate.lock.yml`, `.github/aw/actions-lock.json`, the two Renovate rules for gh-aw workflow sources, and the `*.lock.yml` exclusions in `renovate.json`, `lint.yml`, `.gitattributes` and `tests/renovate-coverage.sh`. `tests/scan-secrets.sh` keeps its scan of workflow `.md` sources; with none in the repository it reports that and passes.
 
 ### Changed
 
+- **The marketplace file uses the GitHub noreply address.** `owner.email` in `.claude-plugin/marketplace.json` now matches `author.email` in `plugin.json`.
+- **The Cursor and Copilot rule files no longer carry a version number.** Each release had to retype it, so `.cursorrules`, `.cursor/rules/platform-skills.mdc` and `.github/copilot-instructions.md` now have none, and the README version badge reads the latest GitHub release. A Cursor or Copilot user can no longer read the installed version from those files.
+- **The release workflow runs `tests/release-consistency.sh`.** No workflow called it, so its checks only ran when someone remembered to.
 - **Validate runs on every pull request.** Its `pull_request` trigger had a path filter, so a pull request that changed only other file types (a `.js` file, for example) got no "Validation Summary" check. With that check now required, such a pull request could never be merged. The filter is gone from the pull request trigger; `detect-changes` still skips the jobs a change does not need. A step in the security job fails if the filter comes back.
 - **A run of Validate on `main` is never cancelled.** Every push to `main` shared one concurrency group with `cancel-in-progress: true`, so a second merge could cancel the first merge's run. A push to `main` now gets a group of its own.
 - **The Gateway API validator survives a refused schema download.** `examples/gateway-api/gateway-api-validate.sh` runs kubeconform eight times, and each run downloads its schemas again. When raw.githubusercontent.com refused the runner for a few seconds, several checks failed at once and the reason was thrown away (seen on #335 and again on the pull request for this change). The validator now keeps downloaded schemas for the run, tries each check three times, and prints kubeconform's output when all three fail. Retrying 5 seconds apart was not enough: a run on `main` and a later pull request still failed. The validator now waits 15 and then 30 seconds, and CI keeps the downloaded schemas between runs (`actions/cache`), saved even when the job fails, so a run only downloads a schema that no earlier run has seen.
 - **A failed domain validator prints its output.** `tests/validate-skill.sh` ran each `examples/<domain>/<domain>-validate.sh` with its output thrown away, so a failure that only happens in CI could not be read from the log. It now prints that output under the `FAIL` line.
+
+### Fixed
+
+- **The installer keeps every backup.** A second run over a file that had changed since the first run (a local edit, or an upgrade to a newer release) overwrote `<file>.bak`, so the user's original file was lost. The installer now saves each backup under a unique `<file>.bak.<random>` name, and earlier backups are kept.
+- **The Lambda@Edge viewer-request example checks paths exactly.** In this example function, a URI that only started with `/health` or `/favicon.ico` skipped the `/api/` method and auth checks, and dot segments such as `/health/../api/admin` were passed on. A bypass path now has to match exactly, and a URI that contains `..`, plain or `%2e`-encoded, gets a 400. Whether such a path reaches a protected route depends on the origin.
+- **The same example honors the A/B cookie.** A viewer with `ab=b` was served the original path: only a viewer with no `ab` cookie was ever routed to `/v2`. The `ab` cookie (`a` or `b`) now decides, and a bucket is drawn only when there is none.
+- **Every rule of the CloudFront Function example can run.** In `url-rewrite.js`, the SPA rewrite came before the product rewrite and the traversal block, so `/product/123` became `/index.html` and `/public/../private/` was passed on rewritten. The traversal block now runs first and also catches `.%2E`-style encodings, then the product rewrite, the trailing slash and the SPA rewrite.
+- **The AWS examples have tests.** `examples/aws/aws-validate.sh` runs them with Node's built-in runner, and `tests/validate-skill.sh` calls it.
 
 ## [2.0.4] - 2026-12-25
 

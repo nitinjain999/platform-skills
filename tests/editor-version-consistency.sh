@@ -50,16 +50,18 @@ fi
 echo ""
 echo "=== Cursor rules ==="
 
-if grep -q "platform-skills v${PLUGIN_VERSION}" .cursorrules 2>/dev/null; then
-  pass ".cursorrules version matches v${PLUGIN_VERSION}"
+heading="$(grep -m1 -E '^# Platform Engineering Rules' .cursorrules || true)"
+if [ -n "$heading" ] && ! [[ $heading =~ [0-9]+\.[0-9]+\.[0-9]+ ]]; then
+  pass ".cursorrules heading carries no version"
 else
-  fail ".cursorrules version does not match v${PLUGIN_VERSION}"
+  fail ".cursorrules heading is missing or carries a version"
 fi
 
-if grep -q "Platform Skills — v${PLUGIN_VERSION}" .cursor/rules/platform-skills.mdc 2>/dev/null; then
-  pass ".cursor/rules/platform-skills.mdc version matches v${PLUGIN_VERSION}"
+heading="$(grep -m1 -E '^# Platform Skills' .cursor/rules/platform-skills.mdc || true)"
+if [ -n "$heading" ] && ! [[ $heading =~ [0-9]+\.[0-9]+\.[0-9]+ ]]; then
+  pass ".cursor/rules/platform-skills.mdc heading carries no version"
 else
-  fail ".cursor/rules/platform-skills.mdc version does not match v${PLUGIN_VERSION}"
+  fail ".cursor/rules/platform-skills.mdc heading is missing or carries a version"
 fi
 
 for cursor_rule in .cursorrules .cursor/rules/platform-skills.mdc .cursor/rules/kubernetes.mdc .cursor/rules/terraform.mdc .cursor/rules/keda.mdc; do
@@ -79,10 +81,10 @@ else
   fail ".github/copilot-instructions.md missing"
 fi
 
-if grep -q "^# Version: ${PLUGIN_VERSION}$" .github/copilot-instructions.md 2>/dev/null; then
-  pass ".github/copilot-instructions.md version matches $PLUGIN_VERSION"
+if grep -qE '^# (Version:|.*[0-9]+\.[0-9]+\.[0-9]+)' .github/copilot-instructions.md; then
+  fail ".github/copilot-instructions.md heading carries a version"
 else
-  fail ".github/copilot-instructions.md version does not match $PLUGIN_VERSION"
+  pass ".github/copilot-instructions.md heading carries no version"
 fi
 
 if grep -q "install.sh --copilot" .github/copilot-instructions.md 2>/dev/null; then

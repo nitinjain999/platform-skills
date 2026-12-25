@@ -458,6 +458,7 @@ VALIDATE_SCRIPTS=(
   "examples/finops/finops-validate.sh"
   "examples/kubescape/kubescape-validate.sh"
   "examples/kubescape-operator/kubescape-operator-validate.sh"
+  "examples/aws/aws-validate.sh"
 )
 
 for script in "${VALIDATE_SCRIPTS[@]}"; do
