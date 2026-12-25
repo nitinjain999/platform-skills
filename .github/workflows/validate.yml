@@ -314,6 +314,14 @@ jobs:
 
           echo "✅ All YAML files valid"
 
+      # Shared with the skill-structure job: see the comment there.
+      - name: Restore kubeconform schemas
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: kubeconform-schemas-
+          restore-keys: kubeconform-schemas-
+
       - name: Validate Kubernetes manifests in examples (if present)
         env:
           # Same pinned, checksum-verified release as the skill-structure job.
@@ -354,25 +362,37 @@ jobs:
           # silently skipped by -ignore-missing-schemas.
           CRD_CATALOG='https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e231d4f1f8396d229a1de512bcf0a34/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
-          ERRORS=0
-          while IFS= read -r file; do
-            echo "Validating Kubernetes manifest: $file"
-            # -skip Route: OpenShift Route CRD has no entry in yannh/kubernetes-json-schema;
-            # kubeconform returns a 429 rate-limit error (not 404) which -ignore-missing-schemas does not catch.
-            # -ignore-missing-schemas still skips kinds neither location knows (e.g. kustomize.config.k8s.io).
-            if ! kubeconform -strict -summary -output text -ignore-missing-schemas -skip Route \
-                -schema-location default -schema-location "$CRD_CATALOG" "$file"; then
-              echo "❌ Kubeconform validation failed: $file"
-              ERRORS=$((ERRORS + 1))
-            fi
-          done <<< "$K8S_FILES"
-
-          if [ $ERRORS -gt 0 ]; then
-            echo "❌ Found $ERRORS Kubernetes manifest validation errors"
+          # One call for all files, with a schema cache: each schema is downloaded once,
+          # not once for each file. The per-file loop made hundreds of requests to
+          # raw.githubusercontent.com in a few seconds and was refused (27 files on main).
+          # -skip Route: OpenShift Route CRD has no entry in yannh/kubernetes-json-schema;
+          # kubeconform returns a 429 rate-limit error (not 404) which -ignore-missing-schemas does not catch.
+          # -ignore-missing-schemas still skips kinds neither location knows (e.g. kustomize.config.k8s.io).
+          mkdir -p "$RUNNER_TEMP/kubeconform-schemas"
+          echo "Validating $(printf '%s\n' "$K8S_FILES" | wc -l) Kubernetes manifests"
+          if ! printf '%s\n' "$K8S_FILES" | xargs -d '\n' kubeconform -strict -summary -output text \
+              -ignore-missing-schemas -skip Route -cache "$RUNNER_TEMP/kubeconform-schemas" \
+              -schema-location default -schema-location "$CRD_CATALOG"; then
+            echo "❌ Kubernetes manifest validation failed: the lines above name each file"
             exit 1
           fi
 
           echo "✅ Kubernetes manifest validation complete"
+
+      - name: Name the schema cache after its contents
+        id: schemas
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/kubeconform-schemas"
+          key="kubeconform-schemas-$(find "$RUNNER_TEMP/kubeconform-schemas" -type f -exec basename {} \; | sort | sha256sum | cut -c1-16)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Save kubeconform schemas
+        if: always() && steps.schemas.outputs.key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: ${{ steps.schemas.outputs.key }}
 
   validate-terraform:
     name: Validate Terraform
@@ -486,8 +506,38 @@ jobs:
           sudo mv kubeconform /usr/local/bin/
           kubeconform -v
 
+      # raw.githubusercontent.com refuses shared runner addresses for some seconds
+      # now and then, and "Validation Summary" is a required check. The schemas are
+      # kept between runs, so a run only downloads a schema no run has seen before.
+      # The cache is named after its contents and saved even when the job fails:
+      # a run that was refused half-way still keeps what it did download.
+      - name: Restore kubeconform schemas
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: kubeconform-schemas-
+          restore-keys: kubeconform-schemas-
+
       - name: Run skill structure validation
+        env:
+          KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
         run: bash tests/validate-skill.sh
+
+      - name: Name the schema cache after its contents
+        id: schemas
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/kubeconform-schemas"
+          key="kubeconform-schemas-$(find "$RUNNER_TEMP/kubeconform-schemas" -type f -exec basename {} \; | sort | sha256sum | cut -c1-16)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      # Saving under a key that already exists is skipped, not an error.
+      - name: Save kubeconform schemas
+        if: always() && steps.schemas.outputs.key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: ${{ steps.schemas.outputs.key }}
 
       - name: Run helmcheck validation
         run: bash tests/validate-helmcheck.sh

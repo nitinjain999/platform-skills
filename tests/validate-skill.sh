@@ -469,7 +469,7 @@ for script in "${VALIDATE_SCRIPTS[@]}"; do
     else
       fail "$script failed"
       # CI is the only place some failures happen, so the cause must be in its log.
-      printf '%s\n' "$out" | tail -40 | sed 's/^/    /'
+      printf '%s\n' "$out" | sed 's/^/    /'  # all of it: the failing line can be far above the end
     fi
   else
     fail "$script missing"
