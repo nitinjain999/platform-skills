@@ -463,10 +463,12 @@ VALIDATE_SCRIPTS=(
 for script in "${VALIDATE_SCRIPTS[@]}"; do
   if [ -f "$script" ]; then
     pass "$script exists"
-    if bash "$script" >/dev/null 2>&1; then
+    if out="$(bash "$script" 2>&1)"; then
       pass "$script passed"
     else
-      fail "$script failed — run it directly for details"
+      fail "$script failed"
+      # CI is the only place some failures happen, so the cause must be in its log.
+      printf '%s\n' "$out" | tail -40 | sed 's/^/    /'
     fi
   else
     fail "$script missing"
