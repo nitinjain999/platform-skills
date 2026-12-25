@@ -146,7 +146,7 @@ The gate posts a "safe to merge" comment; a person merges. Every Renovate rule a
 
 **Files:**
 - Delete: `.github/workflows/renovate-gate.md`, `.github/workflows/renovate-gate.lock.yml`, `.github/aw/actions-lock.json`
-- Modify: `renovate.json`, `.github/workflows/lint.yml:127-131`, `tests/scan-secrets.sh` (the `*.lock.yml` and gh-aw passages near lines 37 and 94 to 102)
+- Modify: `renovate.json`, `.github/workflows/lint.yml:127-131`, `.gitattributes`, `CONTRIBUTING.md` (lines 247 and 515), `tests/renovate-coverage.sh` (scope comment, `EXCLUDE`, `SCOPE`), `tests/scan-secrets.sh` (one comment)
 
 - [ ] **Step 1: Delete the three files**
 
@@ -159,10 +159,13 @@ git rm .github/workflows/renovate-gate.md .github/workflows/renovate-gate.lock.y
 - In the six rule descriptions that end "merged by renovate-gate" (lines 73, 90, 104, 113, 122, 155), write "merged by hand once Validation Summary is green".
 - Delete the two rules that match `.github/workflows/*.md` (the `enabled: false` rule near line 137 and the `prBodyNotes` rule near line 192).
 - In the two custom managers whose pattern ends `\\.(ya?ml|md)$`, write `\\.ya?ml$`, and take "gh-aw workflow sources" out of their descriptions.
+- Delete `.github/workflows/*.lock.yml` from `ignorePaths`.
 
-- [ ] **Step 3: Clean the two scripts that special-case the lock file**
+- [ ] **Step 3: Remove the lock-file exclusions**
 
-In `.github/workflows/lint.yml` and `tests/scan-secrets.sh`, remove the `*.lock.yml` exclusion and the comments that explain it. Nothing else in either file changes.
+Remove the `*.lock.yml` exclusion, and the comment that explains it, from `.github/workflows/lint.yml`, `.gitattributes`, the lint command in `CONTRIBUTING.md` and `tests/renovate-coverage.sh` (which also stops scanning `.md` files under `.github/workflows/`). Delete the "gh-aw workflow sources" bullet in `CONTRIBUTING.md`.
+
+`tests/scan-secrets.sh` keeps its second check, the scan of workflow `.md` sources. It is a security check that reports "No agentic workflow sources found" and passes, and the script's self-exclusion comments depend on it. Change only the comment that names the deleted file.
 
 - [ ] **Step 4: Verify no reference is left**
 
@@ -171,12 +174,12 @@ grep -rn "renovate-gate\|gh-aw\|gh aw\|lock\.yml" --exclude-dir=.git --exclude-d
 bash tests/scan-secrets.sh
 bash tests/handbook-consistency.sh
 ```
-Expected: no output from `grep`; both scripts pass. `validate-renovate.yml` checks `renovate.json` on the pull request.
+Expected: `grep` prints only the four comment lines of `tests/scan-secrets.sh` that describe its kept check, and the frozen copy under `evals/`; both scripts pass. `validate-renovate.yml` checks `renovate.json` on the pull request.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add -A .github renovate.json tests/scan-secrets.sh CHANGELOG.md
+git add -A .github .gitattributes renovate.json CONTRIBUTING.md tests/scan-secrets.sh tests/renovate-coverage.sh CHANGELOG.md
 git commit -m "ci: remove the Renovate Gate agentic workflow"
 ```
 
@@ -880,11 +883,14 @@ git commit -am "chore: remove the Tessl tile; use the noreply address in the mar
 ### Task 17: Publish the skill map (decision D5)
 
 **Files:**
-- Create: `docs/diagrams/skill-map.drawio` (and its exported image, if one was made), `website/static/skill-map/index.html`, `tests/skill-map.sh`
+- Create: `website/skill-map/build.py`, `skills.json`, `icons.json`, `template.html` (the generator and its one data set; `website/` is not shipped in the plugin)
+- Create: `website/static/skill-map/index.html`, `docs/diagrams/skill-map.drawio`, `docs/diagrams/skill-map.drawio.png` (the outputs; the 2.3 MB SVG export is not committed)
+- Create: `tests/skill-map.sh`
 - Modify: `README.md` (one link), `tests/handbook-consistency.sh` (one call)
 
 **Interfaces:**
-- Consumes: the interactive page and the draw.io file built on 2026-12-25. Both are drawn from one list of skills.
+- Consumes: the generator, page and draw.io file built on 2026-12-25. They sit untracked in the main checkout at the paths above; a worktree does not have them, so copy them from `/home/nitinjain/Desktop/github/platform-skills/`.
+- Produces: `python3 website/skill-map/build.py <repo>` reads `skills.json`, `icons.json`, `template.html` and each `skills/<name>/SKILL.md` frontmatter, and writes both outputs. It uses the standard library only and exits non-zero when a skill is missing from the data.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -907,9 +913,9 @@ exit "$rc"
 ```
 Run: `bash tests/skill-map.sh`. Expected: FAIL, the two files are not in the repository yet.
 
-- [ ] **Step 2: Add the two files**
+- [ ] **Step 2: Add the generator and make its paths relative**
 
-Copy the interactive page to `website/static/skill-map/index.html` and keep the draw.io file in `docs/diagrams/`.
+Copy the files in. In `build.py`, the default for `REPO` is a path on one machine: make it the repository root worked out from the script's own location, and write the page to `website/static/skill-map/index.html`. Run `python3 website/skill-map/build.py`, then `git status`: the two outputs must not change.
 
 - [ ] **Step 3: Run the test, link, wire, commit**
 
