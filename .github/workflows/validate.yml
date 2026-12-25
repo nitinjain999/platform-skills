@@ -486,21 +486,38 @@ jobs:
           sudo mv kubeconform /usr/local/bin/
           kubeconform -v
 
-      # raw.githubusercontent.com refuses shared runner addresses now and then, and
-      # "Validation Summary" is a required check. With the schemas kept between runs,
-      # only a run that needs a schema it has never seen touches the network.
-      # shortcut: saved only when the job passes, so a refused first run saves nothing; split into cache/restore and cache/save with `if: always()` if cold runs keep failing.
-      - name: Keep kubeconform schemas between runs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      # raw.githubusercontent.com refuses shared runner addresses for some seconds
+      # now and then, and "Validation Summary" is a required check. The schemas are
+      # kept between runs, so a run only downloads a schema no run has seen before.
+      # The cache is named after its contents and saved even when the job fails:
+      # a run that was refused half-way still keeps what it did download.
+      - name: Restore kubeconform schemas
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/kubeconform-schemas
-          key: kubeconform-schemas-${{ hashFiles('examples/gateway-api/**') }}
+          key: kubeconform-schemas-
           restore-keys: kubeconform-schemas-
 
       - name: Run skill structure validation
         env:
           KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
         run: bash tests/validate-skill.sh
+
+      - name: Name the schema cache after its contents
+        id: schemas
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/kubeconform-schemas"
+          key="kubeconform-schemas-$(find "$RUNNER_TEMP/kubeconform-schemas" -type f -exec basename {} \; | sort | sha256sum | cut -c1-16)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      # Saving under a key that already exists is skipped, not an error.
+      - name: Save kubeconform schemas
+        if: always() && steps.schemas.outputs.key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: ${{ steps.schemas.outputs.key }}
 
       - name: Run helmcheck validation
         run: bash tests/validate-helmcheck.sh

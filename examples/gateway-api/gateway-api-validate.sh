@@ -50,8 +50,7 @@ CRD_CATALOG='https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e2
 KUBECONFORM_TMP="$(mktemp -d)"
 trap 'rm -rf "$KUBECONFORM_TMP"' EXIT
 # CI sets KUBECONFORM_CACHE to a folder it keeps between runs (validate.yml), so
-# a run after the first downloads no schema at all. Retrying on the same runner
-# did not get past a refusal: the address stays refused for longer than a job.
+# a run only downloads a schema that no earlier run has seen.
 KUBECONFORM_CACHE="${KUBECONFORM_CACHE:-$KUBECONFORM_TMP}"
 mkdir -p "$KUBECONFORM_CACHE"
 kubeconform_strict() {
@@ -61,7 +60,7 @@ kubeconform_strict() {
         -schema-location default -schema-location "$CRD_CATALOG" "$@" 2>&1)"; then
       return 0
     fi
-    if [ "$try" -lt 3 ]; then sleep 5; fi
+    if [ "$try" -lt 3 ]; then sleep $((try * 15)); fi  # a refusal lasted longer than 2 x 5 s in CI
   done
   printf '%s\n' "$out" | tail -20 | sed 's/^/      /'
   return 1
