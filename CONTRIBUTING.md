@@ -226,7 +226,8 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `COMMANDS.md` — run `bash scripts/build-commands.sh`; the command tables are generated from each skill's `description` and `argument-hint`, so do not edit them by hand
 - [ ] `README.md` — add the command name to its row under "What it covers", and update the `Commands-N` badge and the "Current release" line
 - [ ] `INSTALLATION.md` — update the command count where it is stated
-- [ ] `.github/copilot-instructions.md` — add domain section with key patterns and never-generate list; update version to next release
+- [ ] `.github/copilot-instructions.md` — add domain section with key patterns and never-generate list
+- [ ] `website/skill-map/skills.json` — add an entry with `name`, `lane`, `moments`, `use`, `example`, `handoffs` and `keywords` (words found in its `SKILL.md`), then run `python3 website/skill-map/build.py` and commit both outputs. Run it again after changing a skill's `description` or `argument-hint`. Every word listed under a skill's `keywords` in `skills.json` must still appear in that skill's `SKILL.md`: if you remove such a word from the skill, remove it from `keywords` too, then run it again. `docs/diagrams/skill-map.drawio.png` is exported by hand from the `.drawio` file (draw.io: File > Export as > PNG, overview page) and is not checked
 - [ ] `CHANGELOG.md` — add bullet under the upcoming release version
 
 ### 6. Cursor rules (optional)
@@ -240,7 +241,6 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `bash tests/validate-helmcheck.sh` — all checks pass
 - [ ] `bash tests/handbook-consistency.sh` — all checks pass
 - [ ] `bash tests/release-consistency.sh` — all checks pass
-- [ ] `bash tests/validate-ci.sh` — all checks pass
 - [ ] `bash tests/scan-secrets.sh` — all checks pass (stage new files first; it scans tracked files)
 - [ ] `bash tests/validate-terraform.sh` — only if you touched `*.tf`; takes a few minutes
 - [ ] `git ls-files -z -- '*.sh' ':(exclude)plugins/platform-skills/' | xargs -0 shellcheck --severity=warning` prints nothing (shellcheck v0.12.0, the version `lint.yml` pins)

@@ -165,6 +165,9 @@ jobs:
         # the gate also applies the directory's content rules.
         run: bash tests/directory-plugins.sh --strict
 
+      - name: Release consistency checks
+        run: bash tests/release-consistency.sh
+
   quality-checks:
     name: Quality Checks
     runs-on: ubuntu-latest

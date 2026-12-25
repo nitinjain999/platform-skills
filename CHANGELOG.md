@@ -9,14 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A "which skill when" map.** Sixty skills are hard to choose from by name. An [interactive page](https://nitinjain999.github.io/platform-skills/skill-map/) and `docs/diagrams/skill-map.drawio` group them by domain and by what you are doing, and say when to use another skill instead. `website/skill-map/build.py` generates both, and `tests/skill-map.sh` fails when a skill is missing from the map or the generated files are stale.
 - **`.github/CODEOWNERS`.** The ruleset on `main` required a code owner's review, but no file named an owner, so the rule did nothing.
 
 ### Removed
 
+- **The Tessl tile and its publish workflow.** The published tile stopped at 1.29.0 and the workflow last ran on 2026-07-05, so `tile.json`, `.github/workflows/tessl-publish.yml` and the README badge are gone.
+- **`tests/validate-ci.sh`.** Nothing called it, and other workflows and tests cover its checks.
 - **The Renovate Gate agentic workflow.** It failed every Renovate pull request with a Copilot "429 quota exceeded" error, so the red check said nothing about the update. It only posted a comment; a person merged then and merges now. Gone with it: `.github/workflows/renovate-gate.md`, its compiled `renovate-gate.lock.yml`, `.github/aw/actions-lock.json`, the two Renovate rules for gh-aw workflow sources, and the `*.lock.yml` exclusions in `renovate.json`, `lint.yml`, `.gitattributes` and `tests/renovate-coverage.sh`. `tests/scan-secrets.sh` keeps its scan of workflow `.md` sources; with none in the repository it reports that and passes.
 
 ### Changed
 
+- **The marketplace file uses the GitHub noreply address.** `owner.email` in `.claude-plugin/marketplace.json` now matches `author.email` in `plugin.json`.
+- **The Cursor and Copilot rule files no longer carry a version number.** Each release had to retype it, so `.cursorrules`, `.cursor/rules/platform-skills.mdc` and `.github/copilot-instructions.md` now have none, and the README version badge reads the latest GitHub release. A Cursor or Copilot user can no longer read the installed version from those files.
+- **The release workflow runs `tests/release-consistency.sh`.** No workflow called it, so its checks only ran when someone remembered to.
 - **Validate runs on every pull request.** Its `pull_request` trigger had a path filter, so a pull request that changed only other file types (a `.js` file, for example) got no "Validation Summary" check. With that check now required, such a pull request could never be merged. The filter is gone from the pull request trigger; `detect-changes` still skips the jobs a change does not need. A step in the security job fails if the filter comes back.
 - **A run of Validate on `main` is never cancelled.** Every push to `main` shared one concurrency group with `cancel-in-progress: true`, so a second merge could cancel the first merge's run. A push to `main` now gets a group of its own.
 - **The Gateway API validator survives a refused schema download.** `examples/gateway-api/gateway-api-validate.sh` runs kubeconform eight times, and each run downloads its schemas again. When raw.githubusercontent.com refused the runner for a few seconds, several checks failed at once and the reason was thrown away (seen on #335 and again on the pull request for this change). The validator now keeps downloaded schemas for the run, tries each check three times, and prints kubeconform's output when all three fail.

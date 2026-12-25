@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform Skills: which skill when</title>
+<meta name="description" content="An interactive map of the platform-skills plugin for Claude Code that answers which slash command to use in a given situation.">
+<style>
+:root {
+  /* layout: one-screen tool. Header, then a scrolling lane-by-moment grid beside a detail panel. */
+  --bg: #F3F5F8;
+  --surface: #FFFFFF;
+  --ink: #17202B;
+  --muted: #586474;
+  --line: #D3DAE3;
+  --accent: #0B5FD9;
+  --accent-soft: #E2ECFC;
+  --on-accent: #FFFFFF;
+  --handoff: #A84B06;
+  --handoff-soft: #FBEAD8;
+  --preview: #6447B8;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0F141B;
+    --surface: #171E28;
+    --ink: #E6EBF2;
+    --muted: #9AA6B6;
+    --line: #2B3543;
+    --accent: #6FAAFF;
+    --accent-soft: #16304F;
+    --on-accent: #08111D;
+    --handoff: #F2A452;
+    --handoff-soft: #3B2A13;
+    --preview: #B7A3FF;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0F141B;
+  --surface: #171E28;
+  --ink: #E6EBF2;
+  --muted: #9AA6B6;
+  --line: #2B3543;
+  --accent: #6FAAFF;
+  --accent-soft: #16304F;
+  --on-accent: #08111D;
+  --handoff: #F2A452;
+  --handoff-soft: #3B2A13;
+  --preview: #B7A3FF;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--font-body);
+  display: flex;
+  flex-direction: column;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+code, .mono { font-family: var(--font-mono); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { text-wrap: balance; }
+
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.top h1 { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.top .sub { color: var(--muted); font-size: 13px; }
+.brand { flex: 1 1 260px; min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1 1 320px; justify-content: flex-end; }
+.search { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 380px; }
+.search label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.search input {
+  flex: 1; min-width: 0; font: 14px var(--font-body); color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+}
+.btn {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 12px; font-size: 13px; font-weight: 500;
+}
+.btn:hover { border-color: var(--accent); }
+.count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 352px; }
+.mapwrap { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.mapinner { position: relative; padding: 14px 20px 20px; min-width: min-content; }
+figcaption { padding: 8px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; background: var(--surface); }
+.key { display: inline-block; border: 1px dashed var(--preview); border-radius: 4px; padding: 0 5px; font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
+.key.ho { border: 2px solid var(--handoff); background: var(--handoff-soft); }
+
+.entry {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px;
+  background: var(--surface); padding: 10px 14px; margin-bottom: 14px;
+}
+.entry h2 { font-size: 15px; font-weight: 600; flex: 0 0 auto; }
+.entry .pair { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); flex: 1 1 280px; min-width: 0; }
+.ask { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+.ask span { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 8px; }
+
+.grid {
+  display: grid; grid-template-columns: 138px repeat(var(--cols), minmax(116px, 1fr));
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.momentrow, .lanerow { display: contents; }
+.corner, .moment { position: sticky; top: 0; z-index: 4; background: var(--surface); border-bottom: 1px solid var(--line); }
+.corner { left: 0; z-index: 5; border-top-left-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--muted); display: flex; align-items: flex-end; }
+.moment {
+  border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line);
+  text-align: left; padding: 8px 8px 9px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.moment b { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.moment small { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+.moment .n { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.moment:hover b { color: var(--accent); }
+.moment[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.moment[aria-pressed="true"] b, .moment[aria-pressed="true"] small, .moment[aria-pressed="true"] .n { color: var(--on-accent); }
+.lane {
+  position: sticky; left: 0; z-index: 3; background: var(--surface);
+  border: 0; border-top: 1px solid var(--line); text-align: left;
+  padding: 9px 10px; font-size: 13px; font-weight: 600; line-height: 1.25;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.lane .n { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--muted); }
+.lane:hover { color: var(--accent); }
+.lane[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--accent); color: var(--accent); }
+.lanerow.first .lane, .lanerow.first .cell { border-top: 0; }
+.cell {
+  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+  padding: 7px 6px; display: flex; flex-direction: column; gap: 5px; align-items: stretch; min-width: 0;
+}
+.cell.col { background: var(--accent-soft); }
+
+.node {
+  position: relative; z-index: 1;
+  font: 500 12px/1.25 var(--font-mono); text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 7px; min-width: 0; overflow-wrap: anywhere;
+  transition: opacity .15s, background-color .15s;
+}
+.node:hover { border-color: var(--accent); }
+.node.preview { border-style: dashed; border-color: var(--preview); }
+.node .pv { display: block; font: 500 9.5px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--preview); margin-top: 1px; }
+.node.dim { opacity: .26; }
+.node.ho { border: 2px solid var(--handoff); background: var(--handoff-soft); padding: 4px 6px; opacity: 1; }
+.node.sel { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent); padding: 5px 7px; opacity: 1; }
+.node.sel .pv { color: var(--on-accent); }
+.entry .node { font-size: 13px; padding: 6px 10px; flex: 0 0 auto; }
+
+.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+.links path.l { fill: none; stroke: var(--handoff); stroke-width: 1.75; opacity: .85; }
+.links marker path { fill: var(--handoff); }
+.links circle { fill: var(--handoff); }
+.links text { fill: var(--surface); font: 600 10px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+
+.panel { border-left: 1px solid var(--line); background: var(--surface); overflow: auto; padding: 16px 18px 24px; min-height: 0; }
+.panel h2 { font-size: 16px; font-weight: 600; }
+.panel h3 { font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 16px 0 5px; }
+.panel p { max-width: 65ch; }
+.kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.badge { border: 1px dashed var(--preview); color: var(--preview); border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.cmdline { display: flex; align-items: flex-start; gap: 8px; }
+.cmdline code {
+  flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.4;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+}
+.cmdline.main code { font-size: 14px; font-weight: 600; }
+.copy { flex: 0 0 auto; }
+.note { font-size: 13px; color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.tag:hover { border-color: var(--accent); }
+.handoffs, .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.handoffs li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: start; font-size: 14px; }
+.handoffs .num { width: 20px; height: 20px; border-radius: 50%; background: var(--handoff); color: var(--surface); font: 600 11px/20px var(--font-mono); text-align: center; margin-top: 2px; }
+.jump { font: 600 13px var(--font-mono); background: var(--handoff-soft); border: 1px solid var(--handoff); border-radius: 6px; padding: 2px 8px; }
+.jump:hover { background: var(--surface); }
+.results li { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.results .jump { align-self: flex-start; background: var(--bg); border-color: var(--line); }
+.results .jump:hover { border-color: var(--accent); }
+
+@media (max-width: 1000px) {
+  main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 44%); }
+  .panel { border-left: 0; border-top: 1px solid var(--line); }
+  figcaption { display: none; }
+}
+@media (max-width: 820px) {
+  .top { padding: 10px 16px; }
+  .mapinner { padding: 12px 16px 16px; min-width: 0; }
+  .grid { display: block; border: 0; background: none; }
+  .corner { display: none; }
+  .momentrow {
+    display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 0; z-index: 4;
+    background: var(--bg); padding: 2px 0 10px;
+  }
+  .moment { position: static; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; flex-direction: row; align-items: center; gap: 6px; }
+  .moment small { display: none; }
+  .lanerow, .lanerow.first { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 10px; border-top: 1px solid var(--line); }
+  .lane { position: static; flex: 1 0 100%; background: none; border: 0; padding: 0 0 2px; flex-direction: row; align-items: baseline; gap: 8px; }
+  .lane[aria-pressed="true"] { box-shadow: none; text-decoration: underline; }
+  .cell { display: contents; }
+  .node:not(.first) { display: none; }
+  .panel { padding: 14px 16px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .node { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Platform Skills: which skill when</h1>
+    <p class="sub">__COUNT_COMMANDS__ commands and one router. Each runs as <code>/platform-skills:&lt;name&gt;</code>.</p>
+  </div>
+  <div class="tools">
+    <div class="search">
+      <label for="q">Search</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="certificate, cost, pod crash">
+    </div>
+    <span class="count" id="count" aria-live="polite"></span>
+    <button class="btn" id="reset" type="button">Clear all</button>
+  </div>
+</header>
+<main>
+  <figure class="mapwrap">
+    <div class="scroll" id="scroll">
+      <div class="mapinner" id="map">
+        <section class="entry" id="entry" aria-label="Not sure? Start here"></section>
+        <p class="ask" id="ask">What are you doing right now?<span>Pick a moment. Pick a domain on the left to narrow it.</span></p>
+        <div class="grid" id="grid"></div>
+        <svg class="links" id="links" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <figcaption>Rows are domains and columns are moments. A skill sits in every cell where it applies. <span class="key">dashed</span> marks a preview skill. Select a skill and <span class="key ho">amber</span> arrows point to the skills to use instead.</figcaption>
+  </figure>
+  <aside class="panel" id="panel" aria-label="Skill detail" aria-live="polite"></aside>
+</main>
+<script>
+/* Skill data. Generated by build.py from skills/<name>/SKILL.md frontmatter (name, description, argument-hint)
+   and skills.json (lane, moments, use, example, handoffs, keywords). Regenerate; do not edit by hand. */
+const SKILLS = __SKILLS__;
+const MOMENTS = __MOMENTS__;
+const LANES = __LANES__;
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SK = Object.fromEntries(SKILLS.map(s => [s.name, s]));
+const LANE = Object.fromEntries(LANES.map(l => [l.id, l]));
+const MOMENT = Object.fromEntries(MOMENTS.map(m => [m.id, m]));
+const DOMAINS = LANES.filter(l => l.id !== 'entry');
+for (const s of SKILLS) s._hay = [s.name, s.description, s.use, s.keywords, s.hint].join(' ').toLowerCase();
+
+const state = { moment: '', lane: '', skill: '', q: '' };
+let anchor = null;                       // the node the person last picked, where arrows start
+const compactMQ = matchMedia('(max-width: 820px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const grid = $('#grid'), panel = $('#panel'), links = $('#links'), q = $('#q');
+
+function nodeHTML(s, m, first) {
+  return `<button type="button" class="node${s.preview ? ' preview' : ''}${first ? ' first' : ''}" data-skill="${s.name}" data-m="${m}">${s.name}${s.preview ? '<span class="pv">preview</span>' : ''}</button>`;
+}
+
+function build() {
+  grid.style.setProperty('--cols', MOMENTS.length);
+  $('#entry').innerHTML = '<h2>Not sure? Start here</h2>' + SKILLS.filter(s => s.lane === 'entry').map(s =>
+    `<div class="pair">${nodeHTML(s, '', true)}<span>${esc(s.use.split('. ')[0].replace(/\.$/, ''))}.</span></div>`).join('');
+  let h = '<div class="momentrow"><div class="corner">Domain</div>' + MOMENTS.map(m =>
+    `<button type="button" class="moment" data-moment="${m.id}" aria-pressed="false"><b>${esc(m.label)}</b><small>${esc(m.hint)}</small><span class="n">${SKILLS.filter(s => s.moments.includes(m.id)).length} skills</span></button>`).join('') + '</div>';
+  for (const l of DOMAINS) {
+    const mine = SKILLS.filter(s => s.lane === l.id), seen = new Set();
+    h += `<div class="lanerow${l === DOMAINS[0] ? ' first' : ''}"><button type="button" class="lane" data-lane="${l.id}" aria-pressed="false">${esc(l.label)}<span class="n">${mine.length} skills</span></button>`;
+    for (const m of MOMENTS) {
+      h += `<div class="cell" data-m="${m.id}">` + mine.filter(s => s.moments.includes(m.id)).map(s => {
+        const first = !seen.has(s.name); seen.add(s.name); return nodeHTML(s, m.id, first);
+      }).join('') + '</div>';
+    }
+    h += '</div>';
+  }
+  grid.innerHTML = h;
+}
+
+function hits() {
+  const toks = state.q.toLowerCase().split(/\s+/).filter(Boolean), out = {};
+  for (const s of SKILLS) {
+    const text = toks.every(t => s._hay.includes(t));
+    out[s.name] = s.lane === 'entry' ? text
+      : text && (!state.lane || s.lane === state.lane) && (!state.moment || s.moments.includes(state.moment));
+  }
+  return out;
+}
+
+function update() {
+  const hit = hits(), compact = compactMQ.matches;
+  const filtering = !!(state.moment || state.lane || state.q.trim());
+  const sel = SK[state.skill], ho = new Set(sel ? sel.handoffs.map(x => x.to) : []);
+  for (const el of document.querySelectorAll('.node')) {
+    const k = el.dataset.skill, m = el.dataset.m;
+    const on = hit[k] && (compact || !state.moment || !m || m === state.moment);
+    el.classList.toggle('dim', filtering && !on && k !== state.skill && !ho.has(k));
+    el.classList.toggle('sel', k === state.skill);
+    el.classList.toggle('ho', ho.has(k));
+    el.setAttribute('aria-pressed', k === state.skill);
+  }
+  for (const b of document.querySelectorAll('.moment')) b.setAttribute('aria-pressed', b.dataset.moment === state.moment);
+  for (const b of document.querySelectorAll('.lane')) b.setAttribute('aria-pressed', b.dataset.lane === state.lane);
+  for (const c of document.querySelectorAll('.cell')) c.classList.toggle('col', c.dataset.m === state.moment);
+  const matched = SKILLS.filter(s => hit[s.name]);
+  $('#count').textContent = filtering ? `${matched.length} of ${SKILLS.length} skills match` : `${SKILLS.length} skills`;
+  renderPanel(matched, filtering);
+  const h = toHash();
+  if (location.hash.slice(1) !== h) { try { location.replace('#' + h); } catch (e) { location.hash = h; } }
+  requestAnimationFrame(drawLinks);
+}
+
+function cmdLine(text, main) {
+  return `<div class="cmdline${main ? ' main' : ''}"><code>${esc(text)}</code><button type="button" class="btn copy" data-copy="${esc(text)}">Copy</button></div>`;
+}
+
+function renderPanel(matched, filtering) {
+  const s = SK[state.skill];
+  if (!s) {
+    let h = `<h2>${filtering ? matched.length + ' skills match' : 'Pick a skill'}</h2>`;
+    if (!filtering) {
+      h += `<p class="note" style="margin-top:6px">Choose a moment or search, then select a skill. You get the command to type, when to use it, an example and which skill to use instead.</p>
+        <h3>Not sure?</h3><p>Run the start command. It reads your repo and suggests the first commands.</p>
+        <div style="margin-top:8px">${cmdLine('/platform-skills:start', true)}</div>
+        <h3>Keys</h3><p class="note">Tab moves between skills and Enter selects. Escape clears the selection. Enter in the search box opens the first match.</p>`;
+    } else if (!matched.length) {
+      h += '<p class="note" style="margin-top:6px">Nothing fits these filters. Clear the search or pick another moment.</p>';
+    } else {
+      h += '<ul class="results" style="margin-top:12px">' + matched.map(m =>
+        `<li><button type="button" class="jump" data-jump="${m.name}">${m.name}</button><span>${esc(m.use.split('. ')[0].replace(/\.$/, ''))}.</span></li>`).join('') + '</ul>';
+    }
+    panel.innerHTML = h; return;
+  }
+  panel.innerHTML = `
+    <div class="kicker"><span>${esc(LANE[s.lane].label)}</span>${s.preview ? '<span class="badge">Preview</span>' : ''}</div>
+    ${cmdLine(s.command, true)}
+    ${s.preview ? '<p class="note" style="margin-top:8px">Preview: a first draft, not yet proven in real use.</p>' : ''}
+    <h3>Use when</h3><p>${esc(s.use)}</p>
+    <h3>Arguments</h3>${s.hint ? `<div class="cmdline"><code>${esc(s.hint)}</code></div>` : '<p class="note">None. Ask in plain words.</p>'}
+    <h3>Example</h3>${cmdLine(s.example)}
+    <h3>Fits these moments</h3><div class="tags">${s.moments.map(m => `<button type="button" class="tag" data-moment="${m}">${esc(MOMENT[m].label)}</button>`).join('')}</div>
+    <h3>Use another skill instead when</h3>
+    ${s.handoffs.length ? '<ol class="handoffs">' + s.handoffs.map((x, i) =>
+      `<li><span class="num">${i + 1}</span><span><button type="button" class="jump" data-jump="${x.to}">${x.to}</button> ${esc(x.when)}.</span></li>`).join('') + '</ol>'
+      : '<p class="note">Its own files name no sibling to use instead.</p>'}`;
+}
+
+/* ---- hand-off arrows ---- */
+function visible(name) { return [...document.querySelectorAll(`.node[data-skill="${name}"]`)].filter(e => e.offsetParent !== null); }
+function box(el, o) { const r = el.getBoundingClientRect(); return { cx: r.left - o.left + r.width / 2, cy: r.top - o.top + r.height / 2, w: r.width, h: r.height }; }
+function edge(r, tx, ty) {
+  const dx = tx - r.cx, dy = ty - r.cy; if (!dx && !dy) return [r.cx, r.cy];
+  const t = Math.min(dx ? r.w / 2 / Math.abs(dx) : Infinity, dy ? r.h / 2 / Math.abs(dy) : Infinity);
+  return [r.cx + dx * t, r.cy + dy * t];
+}
+function source(name) {
+  const c = visible(name); if (!c.length) return null;
+  if (anchor && c.includes(anchor)) return anchor;
+  return c.find(e => e.dataset.m === state.moment) || c[0];
+}
+function drawLinks() {
+  const defs = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
+  const s = SK[state.skill], src = s && source(s.name);
+  if (!src) { links.innerHTML = defs; return; }
+  const o = $('#map').getBoundingClientRect(), a = box(src, o);
+  let h = defs;
+  s.handoffs.forEach((x, i) => {
+    const c = visible(x.to); if (!c.length) return;
+    const b = c.map(e => box(e, o)).sort((p, r) => Math.hypot(p.cx - a.cx, p.cy - a.cy) - Math.hypot(r.cx - a.cx, r.cy - a.cy))[0];
+    const [x1, y1] = edge(a, b.cx, b.cy), [x2, y2] = edge(b, a.cx, a.cy);
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, off = Math.min(34, len * .14);
+    const cx = (x1 + x2) / 2 - dy / len * off, cy = (y1 + y2) / 2 + dx / len * off;
+    const f = n => n.toFixed(1);
+    h += `<path class="l" marker-end="url(#arr)" d="M${f(x1)},${f(y1)} Q${f(cx)},${f(cy)} ${f(x2)},${f(y2)}"/>`
+      + `<circle cx="${f(.25 * x1 + .5 * cx + .25 * x2)}" cy="${f(.25 * y1 + .5 * cy + .25 * y2)}" r="8"/>`
+      + `<text x="${f(.25 * x1 + .5 * cx + .25 * x2)}" y="${f(.25 * y1 + .5 * cy + .25 * y2)}">${i + 1}</text>`;
+  });
+  links.innerHTML = h;
+}
+
+/* ---- state, hash and events ---- */
+function toHash() { return [state.moment && 'm-' + state.moment, state.lane && 'l-' + state.lane, state.skill && 's-' + state.skill].filter(Boolean).join('--'); }
+function fromHash() {
+  const st = { moment: '', lane: '', skill: '' };
+  for (const p of location.hash.slice(1).split('--')) {
+    const k = p.slice(0, 2), v = p.slice(2);
+    if (k === 'm-' && MOMENT[v]) st.moment = v; else if (k === 'l-' && LANE[v] && v !== 'entry') st.lane = v; else if (k === 's-' && SK[v]) st.skill = v;
+  }
+  return st;
+}
+function select(name, el) {
+  state.skill = state.skill === name && el ? '' : name;
+  anchor = el || null;
+  update();
+  if (!el && state.skill) {                 // came from a hand-off, a result or the hash: bring the node into view
+    const t = source(name); anchor = t;
+    if (t) { t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); t.focus({ preventScroll: true }); }
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.skill) select(t.dataset.skill, t);
+  else if (t.dataset.jump) { const k = t.dataset.jump; if (!hits()[k]) { state.moment = ''; state.lane = ''; state.q = ''; q.value = ''; } select(k); }
+  else if (t.dataset.moment) { state.moment = state.moment === t.dataset.moment ? '' : t.dataset.moment; update(); }
+  else if (t.dataset.lane) { state.lane = state.lane === t.dataset.lane ? '' : t.dataset.lane; update(); }
+  else if (t.id === 'reset') { Object.assign(state, { moment: '', lane: '', skill: '', q: '' }); q.value = ''; anchor = null; update(); q.focus(); }
+  else if (t.dataset.copy) {
+    const done = () => { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1400); };
+    const pick = () => { const r = document.createRange(); r.selectNodeContents(t.previousElementSibling); const g = getSelection(); g.removeAllRanges(); g.addRange(r); t.textContent = 'Selected'; };
+    try { navigator.clipboard.writeText(t.dataset.copy).then(done, pick); } catch (err) { pick(); }
+  }
+});
+q.addEventListener('input', () => { state.q = q.value; update(); });
+q.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const h = hits(), first = SKILLS.find(s => h[s.name] && s.lane !== 'entry') || SKILLS.find(s => h[s.name]);
+  if (first) select(first.name);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (state.skill) { state.skill = ''; anchor = null; update(); } else if (state.q) { state.q = ''; q.value = ''; update(); }
+});
+addEventListener('hashchange', () => { if (location.hash.slice(1) !== toHash()) { Object.assign(state, fromHash()); anchor = null; update(); } });
+compactMQ.addEventListener('change', update);
+new ResizeObserver(() => requestAnimationFrame(drawLinks)).observe($('#map'));
+
+function boot() {
+  build();
+  if (location.hash.length > 1) Object.assign(state, fromHash());
+  q.value = state.q;
+  update();
+}
+boot();
+</script>
+</body>
+</html>

@@ -144,6 +144,9 @@ bash examples/agent-self-improve/tests/self_improve_hook_test.sh
 echo "Running self-improve learnings tests..."
 bash examples/agent-self-improve/tests/learnings_test.sh
 
+echo "Running skill map checks..."
+bash tests/skill-map.sh
+
 echo "Running website coverage checks..."
 bash tests/website-coverage.sh
 
