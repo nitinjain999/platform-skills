@@ -186,7 +186,7 @@ kubectl -n kube-system get pods -l k8s-app=kube-dns
 
 # Test resolution from a throwaway pod: deleted on exit, image pinned by digest
 kubectl run dnsutils -it --rm --restart=Never \
-  --image=busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 \
+  --image=busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5 \
   -- nslookup kubernetes.default
 # Repeat with <service>.<namespace> as the last argument to test a specific Service
 

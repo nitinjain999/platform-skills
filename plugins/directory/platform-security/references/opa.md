@@ -502,7 +502,7 @@ jobs:
           args: fmt ./policies --check
 
       - name: Lint with Regal
-        uses: docker://ghcr.io/open-policy-agent/regal:0.43.0@sha256:29460f0ec1340d37f6c0c74bcbd88dd232fd8382c7a2337f0684415bd4c46da1
+        uses: docker://ghcr.io/open-policy-agent/regal:0.45.0@sha256:9547ecb817630984044c32fa78a84613fbeb0048324c07ea0003086ae0fb17d7
         with:
           args: lint ./policies
 

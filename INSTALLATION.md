@@ -37,7 +37,7 @@ Verify:
 
 ```bash
 claude plugin list
-# platform-skills  v2.0.4  enabled
+# platform-skills  v2.1.0  enabled
 ```
 
 Run a first command in your project:

@@ -86,7 +86,7 @@ jobs:
       # 1. Generate a short-lived installation token for the actions repo
       - name: Get GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
         with:
           client-id: ${{ vars.ACTIONS_APP_CLIENT_ID }}   # replaces the deprecated app-id input
           private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
@@ -568,7 +568,7 @@ After OIDC credentials are configured, the runner needs a kubeconfig that points
 
 ```yaml
 - name: Configure AWS credentials via OIDC
-  uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+  uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
   with:
     role-to-assume: ${{ vars.AWS_ROLE_ARN }}
     aws-region: us-east-1
@@ -611,7 +611,7 @@ subjects:
 
 ```yaml
 - name: Azure login via OIDC
-  uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
+  uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e  # v3.1.1
   with:
     client-id: ${{ vars.AZURE_CLIENT_ID }}
     tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -875,7 +875,7 @@ Prefer an action that mints the credential and registers it as a secret itself. 
 ```yaml
 - name: Get GitHub App token
   id: app-token
-  uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+  uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
   with:
     client-id: ${{ vars.ACTIONS_APP_CLIENT_ID }}
     private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}

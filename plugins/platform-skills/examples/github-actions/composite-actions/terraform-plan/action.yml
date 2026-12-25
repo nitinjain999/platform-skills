@@ -94,7 +94,7 @@ runs:
     # ── 2. Authenticate — AWS OIDC ────────────────────────────────────────────
     - name: Configure AWS credentials (OIDC)
       if: inputs.aws_role_arn != ''
-      uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
       with:
         role-to-assume: ${{ inputs.aws_role_arn }}
         aws-region: ${{ inputs.aws_region }}
@@ -103,7 +103,7 @@ runs:
     # ── 3. Authenticate — Azure OIDC ──────────────────────────────────────────
     - name: Configure Azure credentials (OIDC)
       if: inputs.azure_client_id != ''
-      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e  # v3.1.1
       with:
         client-id: ${{ inputs.azure_client_id }}
         tenant-id: ${{ inputs.azure_tenant_id }}

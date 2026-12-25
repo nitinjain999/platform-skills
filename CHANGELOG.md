@@ -5,7 +5,11 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-25
+
+Fixes from an audit of 2.0.4: the AI governance gate let protected paths and chained commands through, the installer could lose a backup, and two CloudFront examples did not do what their comments said. "Validation Summary" is now a required check on `main`, two integrations that no longer worked are removed (Renovate Gate, Tessl), and there is a map of which skill to use when.
+
+If you copied `examples/ai-governance/evaluate.sh` into your own repository, copy the new one: see "Fixed" below.
 
 ### Added
 
@@ -20,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Dependency updates** from Renovate pull requests #327 to #335: GitHub Actions in the workflows and examples (#328), the version pins in the skills and guides (#333), `yq` 4.55.1 (#332), the Checkov pre-commit hook 3.4.17 (#331), the cert-manager 1.22.0 (#334), Velero 12.2.6 (#330) and OpenCost 2.5.37 (#329) Helm charts, the Kubescape operator chart, CLI and scanner image (#335), and `@types/react` 19.3.4 on the website (#327).
 - **The marketplace file uses the GitHub noreply address.** `owner.email` in `.claude-plugin/marketplace.json` now matches `author.email` in `plugin.json`.
 - **The Cursor and Copilot rule files no longer carry a version number.** Each release had to retype it, so `.cursorrules`, `.cursor/rules/platform-skills.mdc` and `.github/copilot-instructions.md` now have none, and the README version badge reads the latest GitHub release. A Cursor or Copilot user can no longer read the installed version from those files.
 - **The release workflow runs `tests/release-consistency.sh`.** No workflow called it, so its checks only ran when someone remembered to.

@@ -602,7 +602,7 @@ Where the values live:
 Self-hosted with `renovatebot/github-action`: keep the JSON object of name/value pairs in one CI secret and map it onto the step. The action passes every `RENOVATE_*` variable to Renovate:
 
 ```yaml
-- uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+- uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
   with:
     token: ${{ secrets.RENOVATE_TOKEN }}   # set in your CI secrets, never pasted here
   env:

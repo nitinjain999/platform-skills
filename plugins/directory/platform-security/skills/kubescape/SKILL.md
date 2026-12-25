@@ -7,7 +7,7 @@ Find out how a Kubernetes change or cluster measures up against a security frame
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-Read `references/kubescape.md` before responding. It holds where to install the CLI from, the framework table, gate exit codes, the baseline recipe, how the two exception actions really behave, fix limits, the VAP rollout, and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/kubescape`.
+Read `references/kubescape.md` before responding. It holds where to install the CLI from, the framework table, gate exit codes, the baseline recipe, how the two exception actions really behave, fix limits, the VAP rollout, and troubleshooting. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.1.0/examples/kubescape`.
 
 If the organisation's primary cloud is not known, detect the provider from the cluster, or ask.
 
@@ -44,7 +44,7 @@ Parse the first word of `$ARGUMENTS` as the mode. When `$ARGUMENTS` is empty, or
 
 ## Where the example files come from
 
-This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.0.4 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
+This edition ships no scripts and runs none. A step that names a file under `$PLATFORM_SKILLS_HOME/` refers to an example file (a manifest, a values file, a workflow, a dashboard) that this edition does not carry. Write that file into the user's repository from this skill and its reference guide, show it to the user before saving it, and use the saved path wherever a command names the `$PLATFORM_SKILLS_HOME/` one. Give them https://github.com/nitinjain999/platform-skills/tree/v2.1.0 to compare it with the published example. Never clone that repository, fetch a file from it or run a script from it.
 
 Two modes need it: `ci` copies the workflow `$PLATFORM_SKILLS_HOME/examples/kubescape/workflows/kubescape.yml`, and `exceptions` can start from the template `$PLATFORM_SKILLS_HOME/examples/kubescape/exceptions.json`. Shell variables do not carry over between Bash commands, so start each such command with `PLATFORM_SKILLS_HOME='<the path chosen above>'`.
 

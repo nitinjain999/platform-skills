@@ -165,7 +165,7 @@ Diagnose why pods are stuck Pending or nodes are not provisioning.
    ```bash
    # Test from a pod in the karpenter namespace using the controller SA (image pinned by digest)
    kubectl run -it --rm debug \
-     --image=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd \
+     --image=amazon/aws-cli:2.44.8@sha256:907b541299a1205cec6fb80ac7c4aec3c7bff7159b1cf5e2241a03fe253e60a1 \
      --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"karpenter"}}' -n karpenter -- \
      aws ec2 describe-instance-types --region eu-north-1
    ```
@@ -392,7 +392,7 @@ Move a cluster from Cluster Autoscaler to Karpenter safely.
    - [ ] Node IAM role tags include `karpenter.sh/discovery: <cluster-name>`
    - [ ] Interruption queue created and Karpenter controller has SQS permissions
    - [ ] `karpenter.sh/discovery` tag applied to subnets and security groups
-   - [ ] Test NodePool provisions a node: `kubectl run test --image=nginx:1.31.11@sha256:cacb487b866d9ff19a3c0080eff3cd5279eb9fdf7cb87a8d7b2a48670c558d05 --restart=Never` (image pinned by digest)
+   - [ ] Test NodePool provisions a node: `kubectl run test --image=nginx:1.31.11@sha256:b7045cf4e8f06ed868be035be6769cf74868104a44c0f137edb65385c9ebbae1 --restart=Never` (image pinned by digest)
    - [ ] CA and Karpenter are NOT both active on the same nodes — they will fight
 
 3. Cordon CA-managed nodes to prevent new scheduling, then drain. Steps 3 and 5 change the cluster: show the commands and let the user run them once the checklist passes; never run them yourself:

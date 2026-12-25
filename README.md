@@ -128,7 +128,7 @@ The agent sees your cluster only through commands you let it run or output you p
 - [docs/TEAM_ROLLOUT.md](docs/TEAM_ROLLOUT.md): rolling it out across a team's repositories
 - [CHANGELOG.md](CHANGELOG.md): version history
 
-**Current release: v2.0.4** — 59 commands, 77 domain reference guides, 39 example folders.
+**Current release: v2.1.0** — 59 commands, 77 domain reference guides, 39 example folders.
 
 Planned: taking the Preview commands to full skills with validated examples, then GCP landing zones, Istio, SOC 2 for Kubernetes, OpenShift operator lifecycle and multi-cloud networking.
 

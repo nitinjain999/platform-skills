@@ -128,7 +128,7 @@ The scan step writes `trivy-results.sarif` in the job's workspace. To show the f
 ```yaml
       - name: Upload SARIF to GitHub Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           sarif_file: trivy-results.sarif
 ```
@@ -309,7 +309,7 @@ The step writes `trivy-sbom.sarif`. The workflow can upload it to code scanning 
 ```yaml
 - name: Upload SBOM scan results
   if: always()
-  uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+  uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
   with:
     sarif_file: trivy-sbom.sarif
 ```
