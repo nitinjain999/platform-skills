@@ -42,6 +42,30 @@ fi
 # Pinned to the same catalog commit as .github/workflows/validate.yml
 CRD_CATALOG='https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e231d4f1f8396d229a1de512bcf0a34/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
+# kubeconform downloads every schema on every call, and raw.githubusercontent.com
+# sometimes refuses a shared CI address for a few seconds. One refusal failed all
+# four schema checks at once, with the reason thrown away. So: keep downloaded
+# schemas for the rest of the run, try three times, and print the last output
+# when all three fail, so a real schema error can be read from the log.
+KUBECONFORM_TMP="$(mktemp -d)"
+trap 'rm -rf "$KUBECONFORM_TMP"' EXIT
+# CI sets KUBECONFORM_CACHE to a folder it keeps between runs (validate.yml), so
+# a run only downloads a schema that no earlier run has seen.
+KUBECONFORM_CACHE="${KUBECONFORM_CACHE:-$KUBECONFORM_TMP}"
+mkdir -p "$KUBECONFORM_CACHE"
+kubeconform_strict() {
+  local try out
+  for try in 1 2 3; do
+    if out="$(kubeconform -strict -summary -output text -cache "$KUBECONFORM_CACHE" \
+        -schema-location default -schema-location "$CRD_CATALOG" "$@" 2>&1)"; then
+      return 0
+    fi
+    if [ "$try" -lt 3 ]; then sleep $((try * 15)); fi  # a refusal lasted longer than 2 x 5 s in CI
+  done
+  printf '%s\n' "$out" | tail -20 | sed 's/^/      /'
+  return 1
+}
+
 OVERLAYS=(
   infrastructure/production
   infrastructure/staging
@@ -61,8 +85,9 @@ else
     if out="$(kubectl kustomize "$MONOREPO/$overlay" 2>&1)"; then
       ok "$overlay builds"
       if command -v kubeconform >/dev/null 2>&1; then
-        if printf '%s\n' "$out" | kubeconform -strict -summary -output text \
-            -schema-location default -schema-location "$CRD_CATALOG" - >/dev/null 2>&1; then
+        # A file, not stdin: a retry has to read the manifests again.
+        printf '%s\n' "$out" > "$KUBECONFORM_TMP/rendered.yaml"
+        if kubeconform_strict "$KUBECONFORM_TMP/rendered.yaml"; then
           ok "$overlay passes kubeconform (strict, CRD catalog)"
         else
           fail "$overlay fails kubeconform — run: kubectl kustomize $overlay | kubeconform -strict -schema-location default -schema-location '$CRD_CATALOG' -"
@@ -77,9 +102,7 @@ fi
 # Flux Kustomizations under clusters/ are applied directly, not through an
 # overlay, so they need their own schema pass (healthCheckExprs, dependsOn).
 if command -v kubeconform >/dev/null 2>&1; then
-  if kubeconform -strict -summary -output text \
-      -schema-location default -schema-location "$CRD_CATALOG" \
-      "$MONOREPO"/clusters/*/*.yaml >/dev/null 2>&1; then
+  if kubeconform_strict "$MONOREPO"/clusters/*/*.yaml; then
     ok "clusters/*/*.yaml pass kubeconform (strict, CRD catalog)"
   else
     fail "clusters/*/*.yaml fail kubeconform"
@@ -131,9 +154,7 @@ AFTER="$SCRIPT_DIR/after/httproute.yaml"
 if [ -f "$BEFORE" ] && [ -f "$AFTER" ]; then
   ok "before/ingress.yaml and after/httproute.yaml exist"
   if command -v kubeconform >/dev/null 2>&1; then
-    if kubeconform -strict -summary -output text \
-        -schema-location default -schema-location "$CRD_CATALOG" \
-        "$BEFORE" "$SCRIPT_DIR"/after/*.yaml >/dev/null 2>&1; then
+    if kubeconform_strict "$BEFORE" "$SCRIPT_DIR"/after/*.yaml; then
       ok "before/after pass kubeconform (strict, CRD catalog)"
     else
       fail "before/after fail kubeconform"

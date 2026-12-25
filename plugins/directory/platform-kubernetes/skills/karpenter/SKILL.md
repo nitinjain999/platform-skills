@@ -366,7 +366,7 @@ Move a cluster from Cluster Autoscaler to Karpenter safely.
    - [ ] Node IAM role tags include `karpenter.sh/discovery: <cluster-name>`
    - [ ] Interruption queue created and Karpenter controller has SQS permissions
    - [ ] `karpenter.sh/discovery` tag applied to subnets and security groups
-   - [ ] Test NodePool provisions a node: `kubectl run test --image=nginx:1.31.11@sha256:cacb487b866d9ff19a3c0080eff3cd5279eb9fdf7cb87a8d7b2a48670c558d05 --restart=Never` (image pinned by digest)
+   - [ ] Test NodePool provisions a node: `kubectl run test --image=nginx:1.31.11@sha256:b7045cf4e8f06ed868be035be6769cf74868104a44c0f137edb65385c9ebbae1 --restart=Never` (image pinned by digest)
    - [ ] CA and Karpenter are NOT both active on the same nodes — they will fight
 
 3. Cordon CA-managed nodes to prevent new scheduling, then drain. Steps 3 and 5 change the cluster: show the commands and let the user run them once the checklist passes; never run them yourself:

@@ -1187,7 +1187,7 @@ To test the call under the controller's own identity instead, start a pod under 
 ```bash
 # Test from inside the karpenter namespace (image pinned by digest)
 kubectl run -it --rm iamtest \
-  --image=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd \
+  --image=amazon/aws-cli:2.44.8@sha256:907b541299a1205cec6fb80ac7c4aec3c7bff7159b1cf5e2241a03fe253e60a1 \
   --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"karpenter"}}' \
   --namespace=karpenter \
   -- ec2 describe-instance-types --region eu-north-1 --max-items 1

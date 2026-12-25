@@ -87,7 +87,7 @@ permissions:
   contents: read
 
 steps:
-  - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906  # v3.1.0
+  - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e  # v3.1.1
     with:
       client-id: ${{ secrets.AZURE_CLIENT_ID }}
       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -518,4 +518,4 @@ For Terraform module generation: `/platform-gitops:terraform`
 For in-cluster secrets (Azure Key Vault via ESO): `/platform-security:secrets`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/azure/` — AKS cluster, workload identity, resource group baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.1.0/examples/azure/` — AKS cluster, workload identity, resource group baseline

@@ -38,7 +38,7 @@ The asset list is hardcoded in `evaluate.sh` (`GOVERNANCE_ASSETS`), not read fro
 
 **Copilot** (`docs.github.com/en/copilot/reference/hooks-reference`): stdin carries `toolName`/`toolArgs`, or the snake_case `tool_name`/`tool_input` pair that Claude Code uses; the evaluator reads either. (Event-name casing is a separate axis from payload-key casing: Copilot registers `preToolUse`, Claude Code registers `PreToolUse`.) Output: top-level `permissionDecision` and `permissionDecisionReason` (required on deny). Empty output uses the default behavior. `command`-type hooks are fail-closed on crash/non-zero exit; **timeouts are always fail-open** — a stalled hook lets the call proceed.
 
-**Claude Code** (`code.claude.com/docs/en/hooks`): stdin carries `tool_name`/`tool_input`. Output: decision nested under `hookSpecificOutput: {hookEventName, permissionDecision, permissionDecisionReason}`. Exit code 2 always blocks, even overriding an explicit allow decision in the JSON. A valid JSON `deny` body at exit 0 is also honored — the JSON decides, not just the exit code. Exit 0 with no output means the hook has no decision to report, and the call continues through the normal permission flow. Exit 1, a crash, a missing executable, malformed JSON, or a timeout are non-blocking errors by default: the call proceeds.
+**Claude Code** (`code.claude.com/docs/en/hooks`): stdin carries `tool_name`/`tool_input`. Output: decision nested under `hookSpecificOutput: {hookEventName, permissionDecision, permissionDecisionReason}`. Exit code 2 always blocks, even overriding an explicit allow decision in the JSON. On exit 2 the block reason Claude sees is the hook's stderr, unless the hook also printed JSON that makes a blocking decision; then Claude Code uses that decision's reason. The evaluator prints the JSON deny and exits 2, so its `permissionDecisionReason` is the text Claude reads. Re-checked against the hooks reference on 2026-12-25. A valid JSON `deny` body at exit 0 is also honored — the JSON decides, not just the exit code. Exit 0 with no output means the hook has no decision to report, and the call continues through the normal permission flow. Exit 1, a crash, a missing executable, malformed JSON, or a timeout are non-blocking errors by default: the call proceeds.
 
 ### A pass prints nothing
 
@@ -48,7 +48,7 @@ An explicit allow decision would be the wrong signal. In Claude Code, an allow f
 
 This is pinned by `examples/ai-governance/tests/evaluate_test.sh`, which runs the evaluator end to end for both platforms and fails if it ever contains an explicit allow decision.
 
-Net effect: the two failure surfaces point in opposite directions, deliberately. The **hook transport** (Copilot/Claude Code itself) is fail-open on a timeout or crash — a stalled or dead hook lets the call proceed. The **evaluator**, once it actually runs, is fail-closed on its own dependency/policy failures — a missing `yq` or invalid YAML hits `policy_load_failed` and exits 2, not allow. The merge-time check exists to catch what leaks through the transport's fail-open gap; it is not redundant with the hook.
+Net effect: the two failure surfaces point in opposite directions, deliberately. The **hook transport** (Copilot/Claude Code itself) is fail-open on a timeout or crash — a stalled or dead hook lets the call proceed. The **evaluator**, once it actually runs, is fail-closed on its own dependency/policy failures — a missing `yq` or `jq`, invalid YAML, or hook input that is not a JSON object hits `policy_load_failed` and exits 2 under every enforcement tier, not allow. The merge-time check exists to catch what leaks through the transport's fail-open gap; it is not redundant with the hook.
 
 ### Registration schema (settings.json) is not the same as the I/O protocol
 
@@ -75,6 +75,8 @@ The practical consequence for `generate`: the merge into an existing `.claude/se
 Copilot's registration is flat by comparison — `.github/hooks/preToolUse.json` holds `{version, hooks: {preToolUse: [{type, bash, timeoutSec}]}}` — so the two are not interchangeable.
 
 ## `protected_paths` gates writes, not reads
+
+Patterns are relative to the project root (`$CLAUDE_PROJECT_DIR`, or the working directory when it is unset). `//`, `/./` and a leading `./` are collapsed, and an absolute path under the root is made relative first, including one that reaches the root through a symlink. A path with a `..` segment is refused, not resolved. A symlink inside the project that points at a protected file is not resolved either, and with the project opened through a symlinked path, a protected folder that is itself a symlink out of the project is not matched; the merge-time check is the backstop. A path longer than 4,096 characters is denied under every tier.
 
 The evaluator reads `tool_name`/`toolName` and only applies `protected_paths` when the call has write intent. `Read`, `Glob`, `Grep`, and the other read-only names are allowed through against a protected path even under `block`.
 
@@ -109,7 +111,25 @@ This also means the check cannot pass on the very first PR that adopts it: `git 
 
 ## `denied_commands` — explicitly scoped
 
-Matching is word-tokenized prefix matching: `terraform apply` matches `terraform apply -auto-approve` but not `terraform -chdir=x apply` (different token at that position) or `terraform_apply_wrapper` (different token entirely). It does not catch aliases, variable expansion, or split flags (`rm -r -f` vs `rm -rf`). This is a documented, intentional limitation — a deterrent against unintentional dangerous commands, not a boundary against a determined actor with push access.
+`denied_commands` matches the text of a command. It is a guardrail against mistakes, not a sandbox.
+
+Backslash-newline continuations are joined, then the command is split at `&&`, `||`, `;`, `|`, `&`, `<`, `>`, newlines, parentheses and backticks, so chained commands, subshells, command substitutions and redirections are checked part by part. A separator inside quotes also splits, so `echo "a; rm -rf x"` or `echo "x > rm -rf"` is denied although it only prints text. Matching is word-tokenized prefix matching: `terraform apply` matches `terraform apply -auto-approve` but not `terraform -chdir=x apply` (different token at that position) or `terraform_apply_wrapper` (different token entirely).
+
+It does not see:
+
+- a path before the name (`/bin/rm`)
+- a quoted or backslashed name (`"rm"`, `\rm`)
+- a wrapper (`sudo`, `command`, `env`, `xargs`, `!`)
+- a shell given a string (`bash -c '…'`)
+- a variable assignment before the name, an alias, or a variable that expands to the command
+- a command after `then`, `do` or `{`
+- split or reordered flags (`rm -r -f` for `rm -rf`)
+- a redirection between the words of a command (`terraform >log apply`), or before it with a quoted target that has spaces
+- a continuation on a line that follows a comment or an escaped backslash (`# note \`, then `rm \`, then `-rf x`)
+
+A `denied_commands` entry that itself contains a separator (`;`, `|`, `&`, `(`, `)`, a backtick, `<` or `>`) never matches, because the command is split on those before matching. `cat > .env` is such an entry.
+
+One false deny is accepted: the body of a heredoc is matched like command text, and a match may start one word after a `<` or `>`, so `git commit -m "gate <env> terraform apply"` is denied.
 
 ## Audit logging
 
@@ -122,6 +142,8 @@ timestamp   mode   outcome   rule_code   detail   target
 ```
 
 `rule_code` is a short, stable identifier — one of `protected_paths`, `denied_commands`, `max_diff_files`, `require_disclosure`, `self_disable`, `policy_load_failed`, `post_tool_use` — so log aggregation never parses prose. The human-readable specifics live in `detail`. `outcome` is one of `deny`, `would_deny`, `would_deny_warn`, or `completed`.
+
+Newlines, tabs and other control characters in a command are written as spaces, so one event is one line. The log holds commands as typed, tokens included, so it stays out of Git (the `generate` step ignores it) and out of any shared log store.
 
 CI mode writes **one line per violation**, not one per invocation. Every rule is evaluated in a single pass over the diff — all `protected_paths` matches, then `self_disable`, then `max_diff_files`, then `require_disclosure` — and the decision is rendered once at the end, with the reasons joined by `; ` and the distinct rule codes joined by `,`. Stopping at the first match would mean a diff that trips a protected path never gets its file count checked at all.
 

@@ -165,7 +165,7 @@ kubectl get networkpolicy -n app-team
 
 # Test DNS still works from a throwaway pod: deleted on exit, image pinned by digest
 kubectl run dns-test --restart=Never --rm -it -n app-team \
-  --image=busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 \
+  --image=busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5 \
   -- nslookup kubernetes.default
 ```
 
@@ -486,14 +486,14 @@ kubectl get pod <pod-name> -n <namespace> \
 # 1. Pod is running but the image has no tools: add an ephemeral container that
 #    shares the process namespace of the target container
 kubectl debug <pod-name> -n <namespace> -it --profile=general \
-  --image=busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 \
+  --image=busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5 \
   --target=<container-name>
 
 # 2. Container exits at once: copy the pod and put a debug container next to it,
 #    with the process namespace shared
 kubectl debug <pod-name> -n <namespace> -it --profile=general \
   --copy-to=<pod-name>-debug --share-processes \
-  --image=busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+  --image=busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 
 #    or, when the image has a shell, start the same container with a shell instead of its command
 kubectl debug <pod-name> -n <namespace> -it --copy-to=<pod-name>-debug --container=<container-name> -- sh
@@ -501,7 +501,7 @@ kubectl debug <pod-name> -n <namespace> -it --copy-to=<pod-name>-debug --contain
 # 3. The problem is on the node: a pod in the node's host IPC, network and PID namespaces,
 #    with the node's root filesystem mounted at /host
 kubectl debug node/<node-name> -it --profile=general \
-  --image=busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+  --image=busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 ```
 
 Name the profile every time instead of relying on the default, and pick the one that fits the namespace's Pod Security level:
@@ -583,7 +583,7 @@ For event-driven autoscaling: `/platform-kubernetes:keda`
 For node provisioning: `/platform-kubernetes:karpenter`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/kubernetes/deployment-baseline.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/kubernetes/namespace-baseline.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/kubernetes/network-policy-default-deny.yaml`
-- `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/kubernetes/pod-disruption-budget.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.1.0/examples/kubernetes/deployment-baseline.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.1.0/examples/kubernetes/namespace-baseline.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.1.0/examples/kubernetes/network-policy-default-deny.yaml`
+- `https://github.com/nitinjain999/platform-skills/blob/v2.1.0/examples/kubernetes/pod-disruption-budget.yaml`
