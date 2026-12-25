@@ -31,6 +31,12 @@ test('viewer-request', async (t) => {
   assert.strictEqual(other.uri, '/page');
   assert.strictEqual(other.headers['x-ab-bucket'][0].value, 'a');
 
+  const split = { cookie: [{ key: 'Cookie', value: 'x=1' }, { key: 'Cookie', value: 'ab=b' }] };
+  assert.strictEqual((await handler(req('/page', { headers: split }))).uri, '/v2/page');
+  const invalid = await handler(req('/page', { headers: cookie('ab=c') }));
+  assert.strictEqual(invalid.uri, '/page');
+  assert.strictEqual(invalid.headers['x-ab-bucket'][0].value, 'a');
+
   Math.random.mock.mockImplementation(() => 0.1); // bucket "b"
   const fresh = await handler(req('/healthz'));
   assert.strictEqual(fresh.uri, '/v2/healthz'); // not a bypass path
