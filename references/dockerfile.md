@@ -93,7 +93,7 @@ Checks worth knowing by name: `SecretsUsedInArgOrEnv`, `JSONArgsRecommended`, `C
 FROM alpine:3.25
 
 # ✅ Pinned: the tag documents the version, the digest fixes the content
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 ```
 
 The digest above is the one Renovate last set for this guide. Read the current one for the tag you use:
@@ -228,7 +228,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=bind,target=. \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /out/server ./cmd/server
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 COPY --from=build /out/server /server
 USER 10001:10001
 ENTRYPOINT ["/server"]

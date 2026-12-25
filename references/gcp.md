@@ -427,7 +427,7 @@ jobs:
           persist-credentials: false
 
       # Checkout must come first: it cleans the workspace, which would undo what auth sets up there for later steps
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
         with:
           project_id: YOUR_PROJECT_ID
           workload_identity_provider: projects/YOUR_PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/payments-api

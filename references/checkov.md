@@ -192,7 +192,7 @@ Private modules in CI, and private sources other than Git, need access set up in
 In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and hands it to Checkov in Checkov's own variable, so no `run:` step handles it. Prefer a short-lived GitHub App installation token limited to `contents: read` on the module repositories over a long-lived personal token:
 
 ```yaml
-- uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+- uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
   id: modules-token
   with:
     client-id: ${{ vars.MODULES_READER_CLIENT_ID }}
@@ -201,7 +201,7 @@ In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and
     repositories: terraform-modules,infra-modules
     permission-contents: read
 
-- uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+- uses: bridgecrewio/checkov-action@13f0728da4f4b0f911cd01a766dd929ba15d6604 # v12.3153.0
   with:
     directory: terraform/aws
     framework: terraform
