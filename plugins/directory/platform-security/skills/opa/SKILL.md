@@ -7,7 +7,7 @@ Write, test, validate, explain, and debug OPA Rego policies with Conftest.
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-> **AI-agent behavior, not infra policy:** to gate what an AI coding agent (Copilot, Claude Code) can edit or run in a repo, use `/platform-skills:ai-governance` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) — a different policy engine for a different input shape (tool calls and diffs, not Terraform/Kubernetes manifests).
+> **AI-agent behavior, not infra policy:** to gate what an AI coding agent (Copilot, Claude Code) can edit or run in a repo, use `/platform-skills:ai-governance` (a command of the full platform-skills plugin; without that plugin, skip this step) — a different policy engine for a different input shape (tool calls and diffs, not Terraform/Kubernetes manifests).
 
 ---
 

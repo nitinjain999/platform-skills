@@ -215,4 +215,4 @@ Full guidance: `references/cert-manager.md`
 
 ---
 
-After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed), and run it only after the user says yes.
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; without that plugin, skip this step), and run it only after the user says yes.

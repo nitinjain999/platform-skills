@@ -51,7 +51,13 @@ infracost diff --path=. --compare-to=/tmp/infracost-base.json                   
 
 [//]: # (/full-plugin-only)
 
-Leave the PR comment to CI. The action posts it with the job's own `github.token`, so no token passes through a shell. In another CI system, `infracost comment github` takes the token through its `--github-token` flag; fill it from that system's secret store.
+Leave the PR comment to CI. The action posts it with the job's own `github.token`, so no token passes through a shell.
+
+[//]: # (full-plugin-only)
+
+In another CI system, `infracost comment github` takes the token through its `--github-token` flag; fill it from that system's secret store.
+
+[//]: # (/full-plugin-only)
 
 Read the estimate as a direction, not an invoice: usage-based costs (data transfer, requests, Lambda invocations) depend on usage you have not described.
 

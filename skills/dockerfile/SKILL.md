@@ -74,7 +74,7 @@ Enter 1–5 or mode name:
 
 | Severity | Finding | Corrected form |
 |---|---|---|
-| Critical | Secret in `ARG`, `ENV` or a copied file (build check `SecretsUsedInArgOrEnv`) | `RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN npm ci` |
+| Critical | Secret in `ARG`, `ENV` or a copied file (build check `SecretsUsedInArgOrEnv`) | `RUN --mount=type=secret,id=build_secret,env=BUILD_SECRET make release` |
 | High | No `USER`, or the last `USER` is root (hadolint `DL3002`) | `USER 10001:10001` after the last step that needs root |
 | High | Base image by mutable tag only, or `latest` (hadolint `DL3006`, `DL3007`) | `FROM alpine:3.25@sha256:<digest>` |
 | High | Compiler, package manager cache or source tree in the runtime image | Multi-stage: build in one stage, `COPY --from=build` only the artifact |
@@ -84,6 +84,12 @@ Enter 1–5 or mode name:
 | Medium | `ADD` for local files (hadolint `DL3020`) | `COPY`; keep `ADD` for a remote artifact with `--checksum` |
 | Low | `apt-get update` in its own `RUN`, no `--no-install-recommends`, lists left behind (hadolint `DL3009`, `DL3015`) | One `RUN` with update, install and `rm -rf /var/lib/apt/lists/*` |
 | Low | No `HEALTHCHECK` on an image run with plain Docker or Compose | `HEALTHCHECK --interval=30s --timeout=3s CMD ["/server", "healthcheck"]`; Kubernetes probes go in the pod spec |
+
+[//]: # (full-plugin-only)
+
+For the Critical finding with a private npm registry token, the corrected line is `RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN npm ci`.
+
+[//]: # (/full-plugin-only)
 
 3. Close with the output format below. Do not report a finding without its line number.
 
@@ -152,7 +158,7 @@ Ask the user to run `docker history payments-api:dev` (size per layer) and `dock
 | 5 | `.dockerignore` for `.git`, build output and local dependencies | Smaller context, fewer cache misses |
 | 6 | Smaller pinned runtime base | Fewer packages to ship and to patch |
 
-Cache mount targets confirmed in Docker's documentation: Go `/go/pkg/mod` and `/root/.cache/go-build`; npm `/root/.npm`; pip `/root/.cache/pip`; apt `/var/cache/apt` and `/var/lib/apt`, both with `sharing=locked`. A build must still work when the cache mount is empty.
+Cache mount targets confirmed in Docker's documentation: Go `/go/pkg/mod` and `/root/.cache/go-build`; Node.js packages `/root/.npm`; pip `/root/.cache/pip`; apt `/var/cache/apt` and `/var/lib/apt`, both with `sharing=locked`. A build must still work when the cache mount is empty.
 
 ---
 
@@ -178,7 +184,36 @@ A leaked credential is an incident for its owner: rotate first, then rebuild. Fi
 
 **Triggers:** GitHub Actions docker build, build-push-action, push to ghcr, layer cache in CI, SBOM, provenance, multi-arch in CI
 
-Write `.github/workflows/image.yml`. Show it, then ask before committing or pushing it: the first run on `main` publishes an image.
+Write `.github/workflows/image.yml`. Show it, then ask before committing or pushing it.
+
+This job builds the image with the GitHub Actions layer cache and publishes nothing: `push` on the build step defaults to `false`, so a run proves that the image builds.
+
+```yaml
+permissions:
+  contents: read
+
+steps:
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+  - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+  - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+    with:
+      context: .
+      cache-from: type=gha
+      cache-to: type=gha,mode=max
+```
+
+To publish:
+
+- The user adds a login step for the registry before the build step, as the [docker/login-action README](https://github.com/docker/login-action) shows.
+- The build step's `push` input is set to true for the events that publish.
+- Provenance and an SBOM are published only with a push; the reference lists the inputs.
+- A secret never goes in a build argument: max-mode provenance publishes build arguments.
+
+**Blast radius:** a build-only run changes nothing outside the repository's GitHub Actions cache. **Verify:** the workflow run on a pull request passes the build step. **Rollback:** revert the workflow commit.
+
+[//]: # (full-plugin-only)
+
+When the registry is GHCR, the skill can write the publishing workflow with that step already in it: it signs in with the job's own token, pushes on every event except pull requests, and attaches max-mode provenance and an SBOM. Ask before committing it: the first run on `main` publishes an image.
 
 ```yaml
 permissions:
@@ -212,7 +247,11 @@ steps:
 
 **Blast radius:** with the reference's triggers, a push to `main` or a `v*` tag publishes to `ghcr.io/<owner>/<repo>`; pull requests build without pushing. Max-mode provenance records build arguments, so a secret passed as a build argument is published with the image. **Verify:** `docker buildx imagetools inspect ghcr.io/YOUR_ORG/payments-api:main` lists the manifest and its attestations. **Rollback:** revert the workflow commit; a published tag stays until its owner deletes it in the registry.
 
-The complete workflow with triggers and tag rules, build secrets, multi-platform builds and read-only cache access on untrusted triggers are in the reference. Workflow hardening: `/platform-skills:github-actions`. Signing and provenance policy: `/platform-skills:supply-chain`.
+The complete publishing workflow, with triggers and tag rules, is in the reference.
+
+[//]: # (/full-plugin-only)
+
+Triggers, build secrets, multi-platform builds, read-only cache access on untrusted triggers and the build step's inputs are in the reference. Workflow hardening: `/platform-skills:github-actions`. Signing and provenance policy: `/platform-skills:supply-chain`.
 
 ---
 

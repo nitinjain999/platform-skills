@@ -183,6 +183,10 @@ The skill never reads, exports, prompts for or passes a token. Terraform (`terra
 
 The skill never derives a token from the gh CLI, a credential file, or anywhere else on the machine.
 
+Private modules in CI, and private sources other than Git, need access set up in the user's CI; the [checkov-action README](https://github.com/bridgecrewio/checkov-action) lists its inputs. Never ask the user to paste a token into the session.
+
+[//]: # (full-plugin-only)
+
 ### Auth (CI)
 
 In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and hands it to Checkov in Checkov's own variable, so no `run:` step handles it. Prefer a short-lived GitHub App installation token limited to `contents: read` on the module repositories over a long-lived personal token:
@@ -214,6 +218,8 @@ In GitHub Actions, `bridgecrewio/checkov-action` takes the token as an input and
 | Bitbucket | Plan mode, or static mode where `git` can already reach Bitbucket | `bitbucket_token`, or `bitbucket_username` with `bitbucket_app_password` |
 
 Detect which applies from the `source` URL pattern and name only that option. Never ask the user to paste a token into the session.
+
+[//]: # (/full-plugin-only)
 
 ---
 

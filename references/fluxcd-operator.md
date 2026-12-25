@@ -32,6 +32,18 @@ helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-opera
 
 One instance per cluster. Must be named `flux` in the operator's namespace.
 
+A `FluxInstance` sets:
+
+- **Distribution:** the Flux version to run (a semver range such as `2.x` tracks the latest matching release) and the registry the Flux controller images come from.
+- **Cluster:** the cluster type (`kubernetes` by default, or `openshift`, `aws`, `azure`, `gcp`), multi-tenancy lockdown with the default service account for tenant reconciliation, NetworkPolicies that restrict access to the Flux namespace, and the cluster's internal domain (`cluster.local` by default).
+- **Components:** the controllers to install; the image automation controllers and `source-watcher` are optional (see "Optional components" below).
+- **Sync:** the source Flux reconciles itself from, `OCIRepository` (gitless) or `GitRepository`, with its URL, ref and path.
+- **Storage:** a persistent volume claim for source-controller's artifacts, with its storage class and size.
+
+The annotation `fluxcd.controlplane.io/reconcileEvery` sets how often the operator reconciles the instance (default `1h`). Every field is in the [FluxInstance reference](https://fluxoperator.dev/docs/crd/fluxinstance/).
+
+[//]: # (full-plugin-only)
+
 ```yaml
 apiVersion: fluxcd.controlplane.io/v1
 kind: FluxInstance
@@ -45,7 +57,7 @@ spec:
     version: "2.x"                         # semver range — tracks latest 2.x
     registry: "ghcr.io/fluxcd"
   cluster:
-    type: kubernetes        # kubernetes | openshift | k3s
+    type: kubernetes        # kubernetes | openshift | aws | azure | gcp
     multitenant: false      # enables cross-namespace reference restrictions
     tenantDefaultServiceAccount: flux-reconciler
     networkPolicy: true     # adds NetworkPolicies to flux-system
@@ -69,8 +81,6 @@ spec:
 ```
 
 For a private registry, two optional fields name Secrets: `spec.distribution.imagePullSecret` for pulling the Flux controller images, and `spec.sync.pullSecret` for pulling the sync source.
-
-[//]: # (full-plugin-only)
 
 ```yaml
 spec:

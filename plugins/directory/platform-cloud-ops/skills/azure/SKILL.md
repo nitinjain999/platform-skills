@@ -355,21 +355,16 @@ resource "azurerm_kubernetes_cluster_node_pool" "workload" {
 
 ### Post-provision bootstrap sequence
 
-These steps rewrite the local kubeconfig, push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
+These steps push to the GitOps repository and install Flux on the cluster: print them for the user to run in their own terminal, and run none of them without the user's explicit go-ahead.
 
-First point kubectl at the new cluster the way your team does (on AKS the Azure CLI writes the kubeconfig entry from the resource group and cluster name) and confirm with `kubectl config current-context`.
+First, access to the new cluster. If this session has a Kubernetes connector (an MCP server the user connected for cluster access), read the cluster through its tools, for example to see that the nodes are Ready. Otherwise the user points kubectl at the cluster themselves, the way their team does, and says which context to use. Either way, `flux bootstrap` runs in the user's terminal against kubectl's current context: check it with `kubectl config current-context` before it runs.
 
 ```bash
 # Verify nodes are ready
 kubectl get nodes
-
-# Bootstrap Flux (if using GitOps)
-flux bootstrap github \
-  --owner=<org> \
-  --repository=<gitops-repo> \
-  --branch=main \
-  --path=clusters/<cluster-name>
 ```
+
+Then, if the cluster uses GitOps, the user bootstraps Flux from their own terminal with their own Git host credentials, as the [Flux bootstrap](https://fluxcd.io/flux/installation/bootstrap/) docs describe for their Git provider. Bootstrap installs the Flux controllers and pushes the Flux manifests to the GitOps repository, under a path such as `clusters/<cluster-name>`. Never ask for, read or handle the Git host token it uses.
 
 For Flux patterns → `/platform-gitops:gitops`
 For Argo CD → `/platform-gitops:argocd`
@@ -523,4 +518,4 @@ For Terraform module generation: `/platform-gitops:terraform`
 For in-cluster secrets (Azure Key Vault via ESO): `/platform-security:secrets`
 
 Examples:
-- `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/azure/` — AKS cluster, workload identity, resource group baseline
+- `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/azure/` — AKS cluster, workload identity, resource group baseline

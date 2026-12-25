@@ -1,6 +1,6 @@
 ---
 name: renovate
-description: "Generate renovate.json for the dependency files in a repo, plus a CI workflow and pre-commit hook that validate it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, choosing automerge and schedule, or adding host settings for private registries."
+description: "Generate renovate.json for the dependency files in a repo, plus a CI workflow that validates it. Use when setting up Renovate or automated dependency update PRs, pinning actions and images to digests, or choosing automerge and schedule."
 argument-hint: "[generate|workflow|precommit|all]"
 title: "Renovate Command"
 sidebar_label: "renovate"
@@ -28,7 +28,7 @@ Enter 1–4 or mode name:
 ```
 How should Renovate pin dependency versions?
 
-  1. digest   — pin GitHub Actions and container images to commit SHA; semver for packages
+  1. digest   — pin GitHub Actions and container images to commit SHA; semver for everything else
                 (maximum supply chain security — recommended)
   2. semver   — pin to semver tags/versions for all ecosystems; no SHA digests
                 (simpler PRs, easier to read at a glance)
@@ -61,15 +61,28 @@ Enter 1–4:
 
 **Q5 — Internal Terraform module source?** (ask only for modes that emit renovate.json, and only if `terraform` manager was or may be detected)
 ```
-Do you reference Terraform modules from private GitHub repos or a private registry?
+Do you reference Terraform modules from your organization's GitHub repos?
 
-  1. github-org      — source = "github.com/<org>/<repo>//<path>?ref=<tag>"
-  2. private-registry — source = "<hostname>/<namespace>/<module>/<provider>"
-  3. no              — only public registry.terraform.io modules
+  1. github-org — source = "github.com/<org>/<repo>//<path>?ref=<tag>"
+  2. no         — no modules from your organization's GitHub repos
 
-Enter 1–3 (or press Enter to skip):
+Enter 1–2 (or press Enter to skip):
 ```
 If `github-org`: What is your GitHub org? (e.g., `myorg`)
+
+[//]: # (full-plugin-only)
+
+A private registry, for Terraform modules, Helm charts or container images, needs Renovate host settings, set up with the Renovate admin; `renovate.json` never holds a credential. When the user has one, give them [Renovate's private packages guide](https://docs.renovatebot.com/getting-started/private-packages/).
+
+Then, under Q5's condition, ask about a private Terraform registry:
+```
+Do you also reference Terraform modules from a private registry?
+
+  1. private-registry — source = "<hostname>/<namespace>/<module>/<provider>"
+  2. no               — only public registry.terraform.io modules
+
+Enter 1–2 (or press Enter to skip):
+```
 If `private-registry`: What is the registry hostname? (e.g., `app.terraform.io`)
 
 **Q6 — Private Helm registry?** (ask only for modes that emit renovate.json, and only if `helmv3` manager was or may be detected)
@@ -98,6 +111,8 @@ Enter 1–5 (comma-separate multiple, or press Enter to skip):
 ```
 If private: Registry hostname for each selected type? (e.g., `123456789012.dkr.ecr.us-east-1.amazonaws.com`)
 
+[//]: # (/full-plugin-only)
+
 Store all answers and proceed into the relevant mode(s) below using them.
 
 ---
@@ -112,7 +127,7 @@ Parse the first word as the mode:
 - `precommit` — emit a pre-commit hook config
 - `all`       — run generate, then precommit, then workflow in sequence
 
-If the mode was supplied via $ARGUMENTS (not the wizard), still ask Q2–Q7 for any mode that emits renovate.json before proceeding.
+If the mode was supplied via $ARGUMENTS (not the wizard), still ask the wizard's questions from Q2 on for any mode that emits renovate.json before proceeding.
 
 ---
 
@@ -131,12 +146,22 @@ Scan for files matching these patterns. Exclude `.git/`, `node_modules/`, `vendo
 | `.github/workflows/*.yml` | `github-actions` | SHA digest pinning |
 | `*.tf`, `*.tfvars` | `terraform` | Providers + modules |
 | `Chart.yaml`, `requirements.yaml` | `helmv3` | Helm chart deps |
+| `Dockerfile`, `docker-compose*.yml` | `docker` | Container images |
+| Kubernetes manifests (`kind: Deployment/StatefulSet/DaemonSet`) | `kubernetes` | Image tags |
+| `.pre-commit-config.yaml` | `pre-commit` | Hook `rev` pins; the manager is off by default |
+
+[//]: # (full-plugin-only)
+
+Application package managers:
+
+| File pattern | Manager | Key rule |
+|---|---|---|
 | `go.mod` | `gomod` | Go modules |
 | `package.json`, `package-lock.json`, `yarn.lock` | `npm` | Node packages |
 | `requirements*.txt`, `Pipfile`, `pyproject.toml` | `pip` | Python packages |
-| `Dockerfile`, `docker-compose*.yml` | `docker` | Container images |
 | `Cargo.toml` | `cargo` | Rust crates |
-| Kubernetes manifests (`kind: Deployment/StatefulSet/DaemonSet`) | `kubernetes` | Image tags |
+
+[//]: # (/full-plugin-only)
 
 Print a coverage table before emitting output:
 
@@ -145,31 +170,65 @@ Detected dependency file types:
 ✅ github-actions  → .github/workflows/ (N files)
 ✅ terraform       → examples/**/*.tf (N files)
 ✅ helmv3          → examples/**/Chart.yaml (N files)
+⚠️  docker         → Dockerfile (1 file) — not covered in current renovate.json
+ℹ️  pre-commit     → no .pre-commit-config.yaml found — skipped
+```
+
+[//]: # (full-plugin-only)
+
+Application package managers appear in the same table, for example:
+
+```
 ⚠️  npm            → package.json (1 file) — not covered in current renovate.json
 ℹ️  cargo          → no Cargo.toml found — skipped
 ```
 
+[//]: # (/full-plugin-only)
+
 ### Step 1.5 — Scan for internal source patterns
 
-If `terraform` files were detected, grep them for non-public module sources and report findings:
+If `terraform` files were detected, grep them for module sources in your organization's GitHub repos and report findings:
 
 ```bash
 # Internal GitHub module sources
 grep -rh 'source\s*=' **/*.tf | grep 'github\.com/' | sort -u
+```
 
+[//]: # (full-plugin-only)
+
+Also grep them for private registry sources:
+
+```bash
 # Private registry sources (not registry.terraform.io)
 grep -rh 'source\s*=' **/*.tf | grep -v 'registry\.terraform\.io' | grep -v 'github\.com/' | grep -v '\.\/' | sort -u
 ```
 
+[//]: # (/full-plugin-only)
+
 Print:
 ```
 Internal source patterns detected:
-✅ github.com/myorg/terraform-aws-vpc//modules/vpc?ref=v2.1.0  → will add regex manager
-ℹ️  registry.terraform.io/hashicorp/aws  → standard registry, no regex needed
+✅ github.com/myorg/terraform-aws-vpc//modules/vpc?ref=v2.1.0  → will add a packageRules entry
 ⚠️  ./modules/networking  → local path, skipped
 ```
 
-If private sources are found but Q5 was not yet answered, ask it now.
+[//]: # (full-plugin-only)
+
+Registry sources print as well:
+
+```
+ℹ️  registry.terraform.io/hashicorp/aws  → standard registry, no regex needed
+```
+
+[//]: # (/full-plugin-only)
+
+If internal module sources are found but Q5 was not yet answered, ask it now.
+
+[//]: # (full-plugin-only)
+
+For a private registry source, also ask the private Terraform registry question that follows Q5, and give the user the private packages guide linked there.
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -181,6 +240,8 @@ Generate a `renovate.json` containing only the managers detected in Step 1.
 
 - `digest` pinning chosen → use `config:best-practices` (includes GitHub Actions + Docker digest pinning, malware age window, abandoned package alerts)
 - `semver` pinning chosen → use `config:recommended` + `":separateMajorReleases"`
+
+If Step 1 found `.pre-commit-config.yaml`, also add `":enablePreCommit"` to `extends`: the `pre-commit` manager is disabled by default.
 
 **`schedule` — set based on Q4:**
 - `weekday-morning` → `["before 6am every weekday"]`
@@ -298,6 +359,30 @@ Apply `pinDigests` based on Q2:
 }
 ```
 
+`docker`:
+```json
+{
+  "description": "Container images — pin digests, require review for all updates",
+  "matchManagers": ["docker-compose", "dockerfile"],
+  "pinDigests": true,
+  "automerge": false,
+  "groupName": "Container images"
+}
+```
+(remove `pinDigests` line if semver strategy chosen)
+
+`kubernetes`:
+```json
+{
+  "description": "Kubernetes container images — require review for all updates",
+  "matchManagers": ["kubernetes"],
+  "automerge": false,
+  "groupName": "Kubernetes images"
+}
+```
+
+[//]: # (full-plugin-only)
+
 `gomod`:
 ```json
 {
@@ -337,28 +422,6 @@ Apply `pinDigests` based on Q2:
 }
 ```
 
-`docker`:
-```json
-{
-  "description": "Container images — pin digests, require review for all updates",
-  "matchManagers": ["docker-compose", "dockerfile"],
-  "pinDigests": true,
-  "automerge": false,
-  "groupName": "Container images"
-}
-```
-(remove `pinDigests` line if semver strategy chosen)
-
-`kubernetes`:
-```json
-{
-  "description": "Kubernetes container images — require review for all updates",
-  "matchManagers": ["kubernetes"],
-  "automerge": false,
-  "groupName": "Kubernetes images"
-}
-```
-
 `cargo`:
 ```json
 {
@@ -375,6 +438,8 @@ Apply `pinDigests` based on Q2:
 **`postUpdateOptions`** — include only for detected ecosystems:
 - `gomod` detected → add `"gomodTidy"`
 - `npm` detected → add `"npmDedupe"`
+
+[//]: # (/full-plugin-only)
 
 **`customManagers`** — include if `.github/workflows/*.yml` contains `terraform_version:`:
 ```json
@@ -395,24 +460,30 @@ Apply `pinDigests` based on Q2:
 }
 ```
 
-### Step 2.5 — Private registries and custom regex managers
+### Step 2.5 — Internal sources
 
-Emit the following sections only for the options chosen in Q5–Q7. Omit any section for which the user answered "no" or skipped.
+Emit each section below only for an option the user chose in the wizard. Omit any section for which the user answered "no" or skipped.
 
-**Credentials for private registries.** A private registry needs Renovate host settings, set up with the Renovate admin. `renovate.json` is committed, so it never holds a credential. It holds a reference, `{{ secrets.NAME }}`, which Renovate replaces at run time and masks in its logs. Tell the user where each value lives:
+[//]: # (full-plugin-only)
+
+A private registry needs Renovate host settings, set up with the Renovate admin; `renovate.json` is committed, so it never holds a credential. [Renovate's private packages guide](https://docs.renovatebot.com/getting-started/private-packages/) covers them.
+
+**Credentials for private registries.** `renovate.json` holds a reference, `{{ secrets.NAME }}`, which Renovate replaces at run time and masks in its logs. Tell the user where each value lives:
 
 - **Mend-hosted Renovate App:** an org admin adds it in the *Credentials* section of the organization or repository settings at developer.mend.io.
 - **Self-hosted Renovate:** the bot's `secrets` admin option, filled from the CI secret store. With `renovatebot/github-action`, store a JSON object of name/value pairs as one CI secret and map it onto the step: `env: RENOVATE_SECRETS: ${{ secrets.RENOVATE_SECRETS }}`. The action passes every `RENOVATE_*` variable to Renovate.
 
 A reference to a secret that isn't defined fails the run with a config validation error, so add the secret before merging the config.
 
+[//]: # (/full-plugin-only)
+
 ---
 
 #### Q5 — Internal Terraform module sources
 
-Both source forms below are extracted natively by the `terraform` manager — no `customManagers` entry is needed for either.
+The `terraform` manager extracts these module sources natively — no `customManagers` entry is needed.
 
-**Option A — GitHub org (`github-org`, org = `<org>`):**
+**GitHub org (`github-org`, org = `<org>`):**
 
 `source = "github.com/<org>/<repo>//<path>?ref=<tag>"` is parsed under the `github-tags` datasource, with `packageName` set to `<org>/<repo>`.
 
@@ -427,11 +498,11 @@ Add to `packageRules`:
 }
 ```
 
-**Option B — Private Terraform registry (`private-registry`, host = `<hostname>`):**
+[//]: # (full-plugin-only)
+
+**Private Terraform registry (`private-registry`, host = `<hostname>`):**
 
 `source = "<hostname>/<namespace>/<module>/<provider>"` with a `version = "..."` attribute is parsed under the `terraform-module` datasource for any hostname. The only other need is Renovate host settings for `<hostname>` with a registry token that has read access only (see "Credentials for private registries" above).
-
-[//]: # (full-plugin-only)
 
 Add to `hostRules`:
 ```json
@@ -443,15 +514,11 @@ Add to `hostRules`:
 
 > Store `TF_REGISTRY_TOKEN` as a Renovate secret (see "Credentials for private registries" above): a registry token with read access only.
 
-[//]: # (/full-plugin-only)
-
 ---
 
 #### Q6 — Private Helm registry
 
 Charts from a private registry, OCI or HTTP, need Renovate host settings for `<host>` (see "Credentials for private registries" above), with an account that can pull charts and nothing more.
-
-[//]: # (full-plugin-only)
 
 **OCI registry (`oci`, host = `<host>`):**
 
@@ -500,27 +567,19 @@ Add to `packageRules`:
 
 > Store `HELM_REGISTRY_USERNAME` and `HELM_REGISTRY_PASSWORD` as Renovate secrets: an account that can pull charts and nothing more.
 
-[//]: # (/full-plugin-only)
-
 ---
 
 #### Q7 — Private container image registry
 
 Each registry type selected needs Renovate host settings for its host (see "Credentials for private registries" above), unless the notes below say the registry needs none.
 
-[//]: # (full-plugin-only)
-
 For each registry type selected, add the corresponding `hostRules` entry. Collect all entries into a single `"hostRules": [...]` array in the final `renovate.json`.
-
-[//]: # (/full-plugin-only)
 
 **AWS ECR (`ecr`, host = `<account>.dkr.ecr.<region>.amazonaws.com`):**
 
 > Recommended for self-hosted Renovate: run it under an IAM role (IRSA on EKS, or a role the CI job assumes through OIDC) and emit no host settings for ECR. With no username and password, Renovate requests the ECR token itself through the AWS SDK default credential chain, so there is no key to store or rotate. With `renovatebot/github-action`, add the `AWS_*` variables that `aws-actions/configure-aws-credentials` exports to the action's `env-regex` so the role's short-lived credentials reach the Renovate container.
 
 The Mend-hosted app runs outside your AWS account, so it has no role to use. For it, use an IAM user limited to ECR read (`AmazonEC2ContainerRegistryReadOnly`), store its access key as Renovate secrets, and rotate it.
-
-[//]: # (full-plugin-only)
 
 ```json
 {
@@ -531,15 +590,11 @@ The Mend-hosted app runs outside your AWS account, so it has no role to use. For
 }
 ```
 
-[//]: # (/full-plugin-only)
-
 **Google GCR / Artifact Registry (`gcr`, host = `gcr.io` or `<region>-docker.pkg.dev`):**
 
 > Recommended for self-hosted Renovate: Workload Identity or Application Default Credentials, with no credentials in the host settings. When a Google registry's rule has no username, password or token, Renovate gets a token through ADC. The service account needs `artifactregistry.repositories.downloadArtifacts`.
 
 Otherwise, use a service account key stored as a Renovate secret.
-
-[//]: # (full-plugin-only)
 
 ```json
 {
@@ -551,11 +606,7 @@ Otherwise, use a service account key stored as a Renovate secret.
 ```
 For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
 
-[//]: # (/full-plugin-only)
-
 **Azure ACR (`acr`, host = `<registry>.azurecr.io`):**
-
-[//]: # (full-plugin-only)
 
 ```json
 {
@@ -566,13 +617,9 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
 }
 ```
 
-[//]: # (/full-plugin-only)
-
 > Recommended: a service principal with only the `AcrPull` role. Store `ACR_CLIENT_ID` and `ACR_CLIENT_SECRET` as Renovate secrets.
 
 **Harbor / self-hosted (`harbor`, host = `<registry-host>`):**
-
-[//]: # (full-plugin-only)
 
 ```json
 {
@@ -582,8 +629,6 @@ For Artifact Registry replace `gcr.io` with `<region>-docker.pkg.dev`.
   "password": "{{ secrets.REGISTRY_PASSWORD }}"
 }
 ```
-
-[//]: # (/full-plugin-only)
 
 > Store the username and password as Renovate secrets. On Harbor, use a robot account that can only pull.
 
@@ -598,6 +643,8 @@ For each private image registry, also add a `packageRules` entry to group image 
 }
 ```
 
+[//]: # (/full-plugin-only)
+
 ---
 
 #### Assembly
@@ -610,7 +657,7 @@ Collect all objects from Steps 2 and 2.5 into the final `renovate.json` followin
   "extends": [...],
   ... base config keys ...,
   "customManagers": [ ... one entry per custom source pattern ... ],
-  "packageRules": [ ... all per-manager + private registry rules ... ]
+  "packageRules": [ ... all per-manager rules, then the Step 2.5 rules ... ]
 }
 ```
 
@@ -660,10 +707,7 @@ After writing, print:
 ```
 ✅ .pre-commit-config.yaml written (or updated).
 
-Run these in your own terminal if you want the hook; the agent does not run them.
-  # Run in your own terminal.
-  pre-commit install            # needs pre-commit: https://pre-commit.com/#install
-  pre-commit run renovate-config-validator --all-files
+To run the hook locally, set up pre-commit from https://pre-commit.com/ in your own terminal; the agent does not run it.
 
 The hook runs renovate-config-validator before every commit that touches renovate.json.
 ```
@@ -674,7 +718,7 @@ The hook runs renovate-config-validator before every commit that touches renovat
 
 Reference: `references/renovate.md`
 
-Emit a ready-to-use `.github/workflows/validate-renovate.yml` that validates `renovate.json` on every PR that modifies it. Uses only `GITHUB_TOKEN` — no secrets or tokens required.
+Emit a ready-to-use `.github/workflows/validate-renovate.yml` that validates `renovate.json` on every PR that modifies it. It uses only the workflow's built-in token and needs no secrets.
 
 ### Output file: `.github/workflows/validate-renovate.yml`
 
@@ -769,11 +813,7 @@ jobs:
 
           check_coverage "Terraform"  "*.tf"               "terraform"
           check_coverage "Helm"       "Chart.yaml"         "helmv3"
-          check_coverage "Go modules" "go.mod"             "gomod"
-          check_coverage "npm"        "package.json"       "npm"
-          check_coverage "Python"     "requirements*.txt"  "pip_requirements"
           check_coverage "Docker"     "Dockerfile"         "dockerfile"
-          check_coverage "Rust"       "Cargo.toml"         "cargo"
 
           if [ "$UNCOVERED" -gt 0 ]; then
             echo ""
@@ -832,6 +872,19 @@ jobs:
           echo "✅ All required checks passed"
 ```
 
+[//]: # (full-plugin-only)
+
+When Step 1 found application package managers, add their checks to the `Check manager coverage` step, after the `Docker` line:
+
+```yaml
+          check_coverage "Go modules" "go.mod"             "gomod"
+          check_coverage "npm"        "package.json"       "npm"
+          check_coverage "Python"     "requirements*.txt"  "pip_requirements"
+          check_coverage "Rust"       "Cargo.toml"         "cargo"
+```
+
+[//]: # (/full-plugin-only)
+
 Before writing: check if `.github/workflows/validate-renovate.yml` already exists — if so, show diff and ask to overwrite. After writing, print:
 
 ```
@@ -851,7 +904,7 @@ The workflow fires automatically on any PR that modifies renovate.json.
 
 Run the three modes in sequence using the answers from the wizard:
 
-1. **generate** — scan repo, ask Q2–Q4, emit `renovate.json`
+1. **generate** — scan repo, apply the answers from Q2 on, emit `renovate.json`
 2. **precommit** — emit or update `.pre-commit-config.yaml`
 3. **workflow** — emit `.github/workflows/validate-renovate.yml`
 
@@ -865,9 +918,7 @@ Files written:
   .pre-commit-config.yaml
   .github/workflows/validate-renovate.yml
 
-Run these in your own terminal if you want the hook; the agent does not run them.
-  # Run in your own terminal.
-  pre-commit install            # needs pre-commit: https://pre-commit.com/#install
+To run the hook locally, set up pre-commit from https://pre-commit.com/ in your own terminal; the agent does not run it.
 
 Commit everything:
   git add renovate.json .pre-commit-config.yaml .github/workflows/validate-renovate.yml
@@ -884,8 +935,15 @@ From the Renovate 45.30.3 documentation.
 | What you see | Why | How to check | What to do |
 |---|---|---|---|
 | Branches exist but no PR is opened | `prCreation: not-pending` waits for status checks; a branch with none stays pending. The `prNotPendingHours` fallback (25 hours) is disabled when `minimumReleaseAge` is set, as in this base config | `git ls-remote --heads origin 'renovate/*'` and the Dependency Dashboard | Add a CI check that runs on Renovate branches, or set `prCreation` to `immediate` |
-| An update from a private registry never appears | `minimumReleaseAge` needs a release timestamp from the registry; without one, `minimumReleaseAgeBehaviour` holds the update (`timestamp-required`) or raises it with a warning (`timestamp-optional`) | Dependency Dashboard warnings | Set `minimumReleaseAgeBehaviour` on purpose, knowing which registries send no timestamp |
 | A green automerge PR stays open | Renovate never merges in the run that created the PR, and the branch must be up to date with its base | The PR is merged on a later run, about two hours | Wait, or set `platformAutomerge` |
 | A cron `schedule` with a minute value does not work | Minutes must be `*`; Renovate has no minute granularity | The first field of the cron expression | Write `* 0-4 * * *` for before 5am, and keep a window of 3 to 4 hours |
 | No security PRs | `vulnerabilityAlerts` reads GitHub's alerts | Repository settings: Dependency graph and Dependabot alerts on; the app has `read` on Dependabot alerts | Enable both |
 | A chart under `charts/` gets no updates | The base config ignores `**/charts/**` | `jq .ignorePaths renovate.json` | Remove that entry when the repository keeps its own charts there |
+
+[//]: # (full-plugin-only)
+
+| What you see | Why | How to check | What to do |
+|---|---|---|---|
+| An update from a private registry never appears | `minimumReleaseAge` needs a release timestamp from the registry; without one, `minimumReleaseAgeBehaviour` holds the update (`timestamp-required`) or raises it with a warning (`timestamp-optional`) | Dependency Dashboard warnings | Set `minimumReleaseAgeBehaviour` on purpose, knowing which registries send no timestamp |
+
+[//]: # (/full-plugin-only)

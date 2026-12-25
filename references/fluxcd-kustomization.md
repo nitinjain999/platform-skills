@@ -73,7 +73,7 @@ spec:
 
 ## PostBuild variable substitution
 
-`${VAR}` placeholders are replaced after `kustomize build` but before apply. Variables are sourced from inline `substitute` map or ConfigMaps/Secrets via `substituteFrom`.
+`${VAR}` placeholders are replaced after `kustomize build` but before apply. Variables are sourced from the inline `substitute` map or from ConfigMaps via `substituteFrom`.
 
 ```yaml
 spec:
@@ -85,10 +85,13 @@ spec:
       - kind: ConfigMap
         name: flux-runtime-info    # label: reconcile.fluxcd.io/watch: Enabled
         optional: false
-      - kind: Secret
-        name: cluster-secrets
-        optional: true
 ```
+
+[//]: # (full-plugin-only)
+
+`substituteFrom` can also name a Secret (`kind: Secret`), for example `cluster-secrets` with `optional: true`, for values that must not sit in a ConfigMap.
+
+[//]: # (/full-plugin-only)
 
 Rules:
 - Inline `substitute` values take precedence over `substituteFrom`
@@ -99,6 +102,10 @@ Rules:
 
 ## SOPS decryption
 
+`spec.decryption` with `provider: sops` decrypts SOPS-encrypted manifests before they are applied. Where the decryption key comes from is described in the [Kustomization docs](https://fluxcd.io/flux/components/kustomize/kustomizations/).
+
+[//]: # (full-plugin-only)
+
 ```yaml
 spec:
   decryption:
@@ -108,6 +115,8 @@ spec:
 ```
 
 Without `secretRef`, Cloud KMS with workload identity is used (GCP, AWS, Azure).
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -130,7 +139,11 @@ Use expressions only for custom resources whose readiness kstatus cannot read. B
 
 ---
 
+[//]: # (full-plugin-only)
+
 ## Remote cluster deployment
+
+A Kustomization can apply manifests to another cluster, as the [Kustomization docs](https://fluxcd.io/flux/components/kustomize/kustomizations/) describe. Who may reach that cluster is the cluster owner's decision; set it up with them.
 
 **Secret-based (static kubeconfig):**
 ```yaml
@@ -151,6 +164,8 @@ spec:
 ```
 
 When both `kubeConfig` and `serviceAccountName` are set, the controller impersonates the service account on the remote cluster.
+
+[//]: # (/full-plugin-only)
 
 ---
 
@@ -186,11 +201,9 @@ This inventory powers `prune: true` — resources present in the inventory but a
 ```bash
 # Force immediate reconciliation (fetches source first)
 flux reconcile kustomization apps --with-source -n flux-system
-
-# Annotate directly
-kubectl annotate kustomization apps -n flux-system \
-  reconcile.fluxcd.io/requestedAt="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --overwrite
 ```
+
+`flux reconcile` sets the `reconcile.fluxcd.io/requestedAt` annotation for you; setting it by hand does the same.
 
 ---
 
@@ -207,7 +220,7 @@ kubectl describe kustomization apps -n flux-system
 flux logs --kind=Kustomization --name=apps --namespace=flux-system
 
 # List managed inventory
-kubectl get kustomization apps -n flux-system -o jsonpath='{.status.inventory.entries[*]}' | tr ' ' '\n'
+flux tree kustomization apps -n flux-system
 ```
 
 ---
@@ -234,4 +247,3 @@ Without `retryInterval`, a failed Kustomization waits the full `spec.interval` b
 | `wait: false` with `dependsOn` | Dependency checks are only meaningful when `wait: true` |
 | `prune: true` without testing | Verify `status.inventory` before enabling — garbage collection is immediate |
 | Manual edit of a Flux-managed resource | Flux reverts on next reconciliation — add `ssa: Merge` annotation if co-ownership is needed |
-| No `retryInterval` set | Flux waits the full `spec.interval` between failure retries — set `retryInterval: 5m` |

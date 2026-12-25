@@ -70,7 +70,7 @@ Enter 1–5 or mode name:
 
 | Severity | Finding | Corrected form |
 |---|---|---|
-| Critical | Secret in `ARG`, `ENV` or a copied file (build check `SecretsUsedInArgOrEnv`) | `RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN npm ci` |
+| Critical | Secret in `ARG`, `ENV` or a copied file (build check `SecretsUsedInArgOrEnv`) | `RUN --mount=type=secret,id=build_secret,env=BUILD_SECRET make release` |
 | High | No `USER`, or the last `USER` is root (hadolint `DL3002`) | `USER 10001:10001` after the last step that needs root |
 | High | Base image by mutable tag only, or `latest` (hadolint `DL3006`, `DL3007`) | `FROM alpine:3.25@sha256:<digest>` |
 | High | Compiler, package manager cache or source tree in the runtime image | Multi-stage: build in one stage, `COPY --from=build` only the artifact |
@@ -148,7 +148,7 @@ Ask the user to run `docker history payments-api:dev` (size per layer) and `dock
 | 5 | `.dockerignore` for `.git`, build output and local dependencies | Smaller context, fewer cache misses |
 | 6 | Smaller pinned runtime base | Fewer packages to ship and to patch |
 
-Cache mount targets confirmed in Docker's documentation: Go `/go/pkg/mod` and `/root/.cache/go-build`; npm `/root/.npm`; pip `/root/.cache/pip`; apt `/var/cache/apt` and `/var/lib/apt`, both with `sharing=locked`. A build must still work when the cache mount is empty.
+Cache mount targets confirmed in Docker's documentation: Go `/go/pkg/mod` and `/root/.cache/go-build`; Node.js packages `/root/.npm`; pip `/root/.cache/pip`; apt `/var/cache/apt` and `/var/lib/apt`, both with `sharing=locked`. A build must still work when the cache mount is empty.
 
 ---
 
@@ -166,7 +166,7 @@ Answer in the handbook's shape: **Problem, Evidence to collect, Common causes, F
 | `COPY` fails: file not found | `docker build --check .` (check `CopyIgnoredFile`) and the context path in the build command | File excluded by `.dockerignore`, or outside the build context |
 | A token shows up in the image | `docker history IMAGE` | Secret passed with `ARG` or `ENV`; treat it as leaked and rotate it |
 
-A leaked credential is an incident for its owner: rotate first, then rebuild. Finding and revoking it: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed). Anything outside these five: `/platform-kubernetes:debug`.
+A leaked credential is an incident for its owner: rotate first, then rebuild. Finding and revoking it: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step). Anything outside these five: `/platform-kubernetes:debug`.
 
 ---
 
@@ -174,41 +174,34 @@ A leaked credential is an incident for its owner: rotate first, then rebuild. Fi
 
 **Triggers:** GitHub Actions docker build, build-push-action, push to ghcr, layer cache in CI, SBOM, provenance, multi-arch in CI
 
-Write `.github/workflows/image.yml`. Show it, then ask before committing or pushing it: the first run on `main` publishes an image.
+Write `.github/workflows/image.yml`. Show it, then ask before committing or pushing it.
+
+This job builds the image with the GitHub Actions layer cache and publishes nothing: `push` on the build step defaults to `false`, so a run proves that the image builds.
 
 ```yaml
 permissions:
   contents: read
-  packages: write      # push to ghcr.io with the job's own token
 
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
-  - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
-    if: github.event_name != 'pull_request'
-    with:
-      registry: ghcr.io
-      username: ${{ github.actor }}
-      password: ${{ secrets.GITHUB_TOKEN }}
-  - id: meta
-    uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
-    with:
-      images: ghcr.io/${{ github.repository }}
   - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
     with:
       context: .
-      push: ${{ github.event_name != 'pull_request' }}
-      tags: ${{ steps.meta.outputs.tags }}
-      labels: ${{ steps.meta.outputs.labels }}
       cache-from: type=gha
       cache-to: type=gha,mode=max
-      provenance: mode=max
-      sbom: true
 ```
 
-**Blast radius:** with the reference's triggers, a push to `main` or a `v*` tag publishes to `ghcr.io/<owner>/<repo>`; pull requests build without pushing. Max-mode provenance records build arguments, so a secret passed as a build argument is published with the image. **Verify:** `docker buildx imagetools inspect ghcr.io/YOUR_ORG/payments-api:main` lists the manifest and its attestations. **Rollback:** revert the workflow commit; a published tag stays until its owner deletes it in the registry.
+To publish:
 
-The complete workflow with triggers and tag rules, build secrets, multi-platform builds and read-only cache access on untrusted triggers are in the reference. Workflow hardening: `/platform-cicd:github-actions`. Signing and provenance policy: `/platform-security:supply-chain`.
+- The user adds a login step for the registry before the build step, as the [docker/login-action README](https://github.com/docker/login-action) shows.
+- The build step's `push` input is set to true for the events that publish.
+- Provenance and an SBOM are published only with a push; the reference lists the inputs.
+- A secret never goes in a build argument: max-mode provenance publishes build arguments.
+
+**Blast radius:** a build-only run changes nothing outside the repository's GitHub Actions cache. **Verify:** the workflow run on a pull request passes the build step. **Rollback:** revert the workflow commit.
+
+Triggers, build secrets, multi-platform builds, read-only cache access on untrusted triggers and the build step's inputs are in the reference. Workflow hardening: `/platform-cicd:github-actions`. Signing and provenance policy: `/platform-security:supply-chain`.
 
 ---
 

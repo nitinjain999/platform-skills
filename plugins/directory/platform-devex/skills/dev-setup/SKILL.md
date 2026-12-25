@@ -49,7 +49,7 @@ Enter 1-5 or mode name:
 
 - Read `references/dev-setup.md` before responding.
 - **Never install.** This skill does not install, download or upgrade a tool, and does not run a package manager or a version manager's install or sync command (`mise install`, `mise use`, `asdf install`, `asdf plugin add`, `pre-commit install`, or any language package manager). It prints the command and the tool's install page; the developer runs it in their own terminal.
-- **Read tracked files only.** Inventory with `git ls-files`. Do not open `.env*`, `*.tfvars` or key files: they say nothing about tools. In a folder that is not a git repository, list files with your file tools, skip `.git/`, `node_modules/`, `vendor/` and `.terraform/`, and say that untracked files are included.
+- **Read tracked files only.** Inventory with `git ls-files`. Do not open files that hold secrets or local environment values: they say nothing about tools. In a folder that is not a git repository, list files with your file tools, skip `.git/`, `node_modules/`, `vendor/` and `.terraform/`, and say that untracked files are included.
 - **Check the PATH with version commands only**: `command -v <tool>`, then the tool's version command from the table in `check`.
 - **Show, then write.** Print the whole file and its path, and write it only after a yes. If the file exists, show the difference and never overwrite silently. This skill does not commit.
 - **Containers and clusters need a yes.** Creating or deleting a kind cluster is shown with its blast radius and run only after a yes. One yes covers one command. Opening a dev container or a codespace is done by the developer in their editor or on GitHub.
@@ -119,7 +119,7 @@ Write one pinned tool-version file from what `check` found: `mise.toml` by defau
    pre-commit = "4.7.0"
    ```
 
-   Keep it to `[tools]`. A `mise.toml` with `[env]`, hooks, templates or settings can run code, so mise loads it only once it is trusted; this skill does not write those sections. The asdf form, with asdf's plugin names (`nodejs`, not `node`), is in the reference.
+   Keep it to `[tools]`: this skill writes no other section of `mise.toml`. The asdf form, with asdf's plugin names (`nodejs`, not `node`), is in the reference.
 3. Verify, read-only: `mise ls --current` lists the versions the loaded config files request and `mise ls --missing` those not yet installed. Then print for the developer to run, and do not run it:
 
    ```
@@ -204,7 +204,7 @@ Answer in the handbook's shape: **Problem, Evidence to collect, Common causes, F
 | `command not found` right after `mise install` or `asdf install` | `mise doctor` (exits 1 on a problem); for asdf, is the shims directory on the PATH | Shell activation or the shims directory is missing from the shell startup file; an editor never reads that file |
 | `Cannot connect to the Docker daemon` | `docker info`, and whether `DOCKER_HOST` is set | The engine is not running, or the client points at another host |
 | A port is already in use | `ss -ltnp` on Linux; `docker ps` for a container that publishes it | An earlier run, another project's container, or a second kind cluster holds the port |
-| Dev container build fails behind a proxy | The failing build step and the proxy settings of the Docker client and daemon | The build or a Feature cannot reach its download host; the daemon, the client and the build each take proxy settings separately |
+| Dev container build fails behind a proxy | The failing build step: an image pull, a step inside the build, or a Feature's download | The part that failed cannot reach its download host; the daemon, the client and the build each take the proxy separately, on the developer's machine |
 | A pre-commit hook fails on the first run | `pre-commit --version`, `pre-commit validate-config`, and the hook output the developer pastes | A hook changed files (stage them and commit again), a hook environment could not be built, or `minimum_pre_commit_version` is higher than what is installed |
 | An image fails, or runs much slower, on Apple Silicon | `uname -m`, `docker buildx imagetools inspect <image>` | The image has no `linux/arm64` variant and runs under emulation. kind node images must match the host platform |
 
@@ -217,5 +217,5 @@ Full guidance: `references/dev-setup.md`
 - Keeping pinned versions current: `/platform-gitops:renovate`
 - CI that mirrors the local setup: `/platform-cicd:github-actions` or `/platform-cicd:gitlab-ci`
 - Secrets a developer needs locally: `/platform-security:secrets`
-- AI agent configuration: `/platform-skills:setup-agents` (a command of the full platform-skills plugin; skip this step if that plugin is not installed)
+
 - Not covered in this draft: Docker Compose dev containers, Podman and nerdctl, Windows without WSL 2, Nix, language package installs, minikube and k3d.

@@ -46,7 +46,7 @@ Verified on 2026-12-12 against:
 | `actions/checkout` | v7.0.1 |
 | hadolint rule list | v2.16.1 |
 
-- Every `YOUR_...` value is a placeholder. Everything else is an example value (`payments-api`, UID `10001`, `ghcr.io`).
+- Every `YOUR_...` value is a placeholder. Everything else is an example value (`payments-api`, UID `10001`).
 - Building and running locally changes nothing outside the developer's machine. A command that **pushes** an image or commits a workflow is marked mutating and is run only after the owner confirms it.
 - No command here reads, prints or stores a credential. Build secrets are mounted at build time and come from the CI platform's secret store.
 - Install Docker Engine and Buildx from [Docker's install page](https://docs.docker.com/engine/install/) and hadolint from [its README](https://github.com/hadolint/hadolint#install).
@@ -102,7 +102,7 @@ The digest above is the one Renovate last set for this guide. Read the current o
 docker buildx imagetools inspect alpine:3.25     # prints Name, MediaType and Digest
 ```
 
-A pinned digest also opts out of automatic fixes, so something must raise the update. Docker's documentation names Dependabot with `package-ecosystem: "docker"`; in this handbook that job belongs to `/platform-skills:renovate`.
+A pinned digest also opts out of automatic fixes, so something must raise the update. Docker's documentation names Dependabot for it; in this handbook that job belongs to `/platform-skills:renovate`.
 
 ## Non-root user
 
@@ -279,14 +279,14 @@ This is a single stage. Use it when the dependencies need no compiler; a two-sta
 
 Apply in this order: multi-stage build, dependency install before the source copy, cache mounts, bind mounts for inputs a step only reads, `.dockerignore`, then a smaller pinned base.
 
-Cache mount targets given in Docker's documentation:
+Cache mount targets given in Docker's documentation. Each directory is the `target` of a `type=cache` mount:
 
-| Tool | Mount |
+| Cache directory | Used by |
 |---|---|
-| Go | `--mount=type=cache,target=/go/pkg/mod` and `--mount=type=cache,target=/root/.cache/go-build` |
-| npm | `--mount=type=cache,target=/root/.npm` |
-| pip | `--mount=type=cache,target=/root/.cache/pip` |
-| apt | `--mount=type=cache,target=/var/cache/apt,sharing=locked` and `--mount=type=cache,target=/var/lib/apt,sharing=locked` |
+| `/go/pkg/mod` and `/root/.cache/go-build` | Go modules and the Go build cache |
+| `/root/.npm` | Node.js package downloads |
+| `/root/.cache/pip` | pip |
+| `/var/cache/apt` and `/var/lib/apt`, each with `sharing=locked` | apt |
 
 A cache mount persists between builds on the same builder and is never part of the image. `sharing` is `shared` (default), `private` or `locked`. The directory is created with UID and GID 0 and mode `0755` unless `uid`, `gid` and `mode` say otherwise. The build must still succeed with an empty cache: another build or garbage collection may clear it.
 

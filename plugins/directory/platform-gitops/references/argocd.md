@@ -6,7 +6,7 @@
 
 Covers all `/platform-gitops:argocd` mode logic: Application, AppProject and ApplicationSet design, sync behaviour, access boundaries, and troubleshooting for the states an Application most often gets stuck in.
 
-**Checked against:** the Argo CD 3.6 documentation (release v3.6.6, published 2026-12-10). All three kinds are `argoproj.io/v1alpha1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/argocd`. The pages behind each section are listed under [Sources](#sources).
+**Checked against:** the Argo CD 3.6 documentation (release v3.6.6, published 2026-12-10). All three kinds are `argoproj.io/v1alpha1`. Working example: `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/argocd`. The pages behind each section are listed under [Sources](#sources).
 
 ## Contents
 
@@ -153,21 +153,21 @@ spec:
   generators:
     - list:
         elements:
-          - env: staging
+          - stage: staging
             url: https://staging-eu1.k8s.example.com
             revision: main
-          - env: production
+          - stage: production
             url: https://production-eu1.k8s.example.com
             revision: v1.14.2
   template:
     metadata:
-      name: 'payments-api-{{.env}}'
+      name: 'payments-api-{{.stage}}'
     spec:
       project: payments             # hard-coded: a templated project lets generator input pick the project
       source:
         repoURL: https://github.com/example-org/payments-deploy.git
         targetRevision: '{{.revision}}'
-        path: 'overlays/{{.env}}'
+        path: 'overlays/{{.stage}}'
       destination:
         server: '{{.url}}'
         namespace: payments
@@ -224,7 +224,7 @@ spec:
 Rules the documentation states for these generators:
 
 - **Git:** the controller polls every `requeueAfterSeconds` (default 3 minutes). Anyone with push access to the generator's repo decides how many Applications exist, so protect that repo like the ApplicationSet itself.
-- **Clusters:** a registered cluster is a Secret labelled `argocd.argoproj.io/secret-type: cluster`; the selector matches that Secret's labels. The local cluster has no Secret by default, so a label selector does not match it until one exists. Use `.nameNormalized` in resource names when cluster names contain characters such as underscores.
+- **Clusters:** the selector matches the labels on each cluster's registration. The local cluster has no registration by default, so a label selector does not match it until one exists. Use `.nameNormalized` in resource names when cluster names contain characters such as underscores.
 - **Matrix:** exactly two child generators, one generator per array entry, nesting only one level deep. A child that consumes another child's parameters must come after it. `template` overrides on child generators are not processed.
 
 Preview what an ApplicationSet would generate before it reaches the cluster:
@@ -262,7 +262,7 @@ Two app-of-apps facts from the documentation:
 - Sync waves between child Applications need a health check for `argoproj.io/Application`. It was removed in Argo CD 1.8, so by default the parent does not wait for a child to become healthy before starting the next wave. Restore it with the `resource.customizations.health.argoproj.io_Application` key in the `argocd-cm` ConfigMap; the Lua script is on the [resource health page](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/#argocd-app).
 - A parent with `prune: true` deletes a child Application whose manifest leaves Git. If that child has `resources-finalizer.argocd.argoproj.io`, its workloads go with it.
 
-`https://github.com/nitinjain999/platform-skills/tree/v2.0.3/examples/argocd/app-of-apps` is a runnable root Application with two children ordered by sync wave.
+`https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/argocd/app-of-apps` is a runnable root Application with two children ordered by sync wave.
 
 ## Sync behaviour
 
@@ -434,7 +434,7 @@ spec:
 - A source or destination is permitted when at least one allow rule matches and no deny rule (prefixed with an exclamation mark) rejects it.
 - `clusterResourceWhitelist` entries can carry a `name` glob, for example `Namespace` with `name: payments-*`.
 - The `default` project cannot be deleted. The documentation gives a manifest that empties it (`sourceRepos: []`, `destinations: []`, every namespaced kind denied). Blast radius: every Application still in `default` is denied until it is moved, so list them first with `argocd app list -p default` and confirm with the user before applying it.
-- The project shipped in `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/argocd/projects/platform-project.yaml` is a platform team's project: one repository and the in-cluster API server, with every namespace and every cluster-scoped kind allowed because it installs add-ons. Do not copy it for a workload team; narrow it as above.
+- The project shipped in `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/argocd/projects/platform-project.yaml` is a platform team's project: one repository and the in-cluster API server, with every namespace and every cluster-scoped kind allowed because it installs add-ons. Do not copy it for a workload team; narrow it as above.
 
 ### RBAC
 
@@ -474,16 +474,14 @@ data:
 - `sync` applies what the Application declares. `override` lets a user sync local manifests in place of the configured source, and a different revision too when `application.sync.requireOverridePrivilegeForRevisionSync` is enabled in `argocd-cm`. Grant it separately and rarely.
 - `delete` on an Application is, with a cascading delete, the right to delete its workloads.
 
-Check a policy before it is live, and check your own session:
+Check a policy before it is live, and check your own rights:
 
 ```bash
-argocd admin settings rbac validate --policy-file argocd-rbac-cm.yaml
-argocd admin settings rbac can role:payments-deployer sync application 'payments/payments-api-production' --policy-file argocd-rbac-cm.yaml
 argocd account can-i sync applications 'payments/*'
 argocd proj get payments -o yaml
 ```
 
-**Credentials.** Work through the CLI session the user already has: `argocd account get-user-info` shows who is logged in. If there is no session, the user logs in themselves with single sign-on (`argocd login argocd.example.com --sso`). Do not read the initial admin Secret, print tokens, or put a credential in a command; write `YOUR_ARGOCD_SERVER` style placeholders where a value is the user's to supply.
+Never put a credential in an Argo CD command.
 
 **Compliance.** For SOC 2 and PCI change control, the audit trail is the Git history plus the Application's sync history (`argocd app history`). Manual syncs with `override`, and any `kubectl` edit under `selfHeal: false`, are changes outside that trail.
 
@@ -565,12 +563,6 @@ kubectl get events -n payments --sort-by=.lastTimestamp
 
 **Fix:** Repair the workload first; that is a Kubernetes problem, so hand off to `/platform-kubernetes:kubernetes` or `/platform-kubernetes:debug`. When the built-in assessment is wrong for the resource, add a custom Lua health check under `resource.customizations.health.<group>_<kind>` in `argocd-cm`, set `argocd.argoproj.io/ignore-restart-policy: "true"` on a long-running Pod, or exclude one resource from Application health with `argocd.argoproj.io/ignore-healthcheck: "true"`. `argocd.argoproj.io/compare-options: IgnoreExtraneous` affects sync status only, not health.
 
-Test a health check offline before it reaches the cluster:
-
-```bash
-argocd admin settings resource-overrides health ./payments-api-deployment.yaml --argocd-cm-path ./argocd-cm.yaml
-```
-
 **Prevention:** Readiness probes that reflect real readiness. A health check for every custom resource that workloads in later waves depend on.
 
 **Rollback:** Revert the commit in Git and let the sync apply it. With automated sync on, `argocd app rollback` is not available.
@@ -594,9 +586,9 @@ kustomize build overlays/production          # or: helm template, from a checkou
 **Common causes:**
 
 - Manifest generation fails: a Kustomize or Helm error, a wrong `path`, a `targetRevision` that does not exist. The message `Manifest generation error (cached)` means the failure was cached.
-- The repository is unreachable or its credentials no longer work.
+- The repository is unreachable, or Argo CD can no longer read it.
 - Related, and reported as a condition of its own: the AppProject does not permit the Application's repo or destination. The condition message says which.
-- A list has duplicate keys, most often `env` entries in a container, reported as `The order in patch list ... doesn't match $setElementOrder list`.
+- A list has duplicate keys, most often two environment variables with the same name in one container. The error says the order in the patch list does not match.
 
 **Fix:** Reproduce the render locally at the same revision and fix it in Git. After the fix, a hard refresh clears a cached error; a hard refresh does not help while the cause remains. For a project restriction, change the Application to an allowed source or destination, or have a platform admin widen the project by the one entry needed.
 

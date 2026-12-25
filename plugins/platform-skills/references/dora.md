@@ -41,7 +41,9 @@ The recommended open-source approach uses GitHub Actions to emit raw deployment 
 
 ### Deploy event emission
 
-Add this step to your production deploy workflow, after the deploy succeeds:
+Add a step to your production deploy workflow that runs after the deploy succeeds. It writes `dora_deployment_timestamp{repo="<owner/repo>",env="production"}`, the deploy time in Unix seconds, in the Prometheus text format to a file that ends with a newline, and pushes the file to the Pushgateway group `job/dora/instance/<owner_repo>`: the `/` in the repository name becomes `_`, because a `/` would break the group's URL path.
+
+[//]: # (full-plugin-only)
 
 ```yaml
 - name: Record deployment metric
@@ -57,9 +59,13 @@ Add this step to your production deploy workflow, after the deploy succeeds:
     curl --fail --data-binary @dora-deploy.prom "http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}"
 ```
 
+[//]: # (/full-plugin-only)
+
 ### Lead time emission
 
-Lead time requires knowing the first commit timestamp for the batch being deployed. Emit this from your CI pipeline at deploy time:
+Lead time requires knowing the first commit timestamp for the batch being deployed. At deploy time, the pipeline pushes `dora_lead_time_seconds{repo="<owner/repo>",env="production"}` to the same group: the deploy time minus the commit time of the oldest commit in the batch, read from a checkout with `fetch-depth: 0`.
+
+[//]: # (full-plugin-only)
 
 ```yaml
 - name: Record lead time metric
@@ -75,6 +81,8 @@ Lead time requires knowing the first commit timestamp for the batch being deploy
     EOF
     curl --fail --data-binary @dora-lead-time.prom "http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}"
 ```
+
+[//]: # (/full-plugin-only)
 
 Recording rules derive Deployment Frequency and Lead Time from these raw deployment events. MTTR derives from incident webhook events — see Section 5.
 
@@ -123,9 +131,17 @@ For alerting, create Prometheus alerting rules that fire when `dora:change_failu
 
 MTTR requires a live incident feed. Two supported sources: **PagerDuty** and **OpsGenie**. Both use the same webhook → GitHub Actions → Pushgateway pattern.
 
+The user sets up the webhook in the incident tool's own settings, as the vendor docs linked below describe. This guide does not create it or call the tool's API.
+
 ### PagerDuty
 
+PagerDuty sends `incident.triggered` and `incident.resolved` events through a v3 webhook subscription; PagerDuty's [Generic Webhooks](https://docs.pagerduty.com/integrations/webhooks) page shows how to add one.
+
+[//]: # (full-plugin-only)
+
 Configure a PagerDuty webhook (v3) to deliver `incident.triggered` and `incident.resolved` events to a GitHub Actions workflow dispatch endpoint or an intermediate relay.
+
+[//]: # (/full-plugin-only)
 
 Relevant fields from the PagerDuty webhook payload:
 
@@ -149,9 +165,19 @@ event:
 
 ### OpsGenie
 
-Configure an OpsGenie webhook integration to deliver `alert.created` and `alert.closed` events. The payload structure differs slightly but contains equivalent `createdAt` and `closedAt` timestamps.
+OpsGenie posts alert actions to a URL through its webhook integration, which [Integrate Opsgenie with Webhook](https://support.atlassian.com/opsgenie/docs/integrate-opsgenie-with-webhook/) describes. The payload structure differs slightly but contains equivalent `createdAt` and `closedAt` timestamps.
+
+[//]: # (full-plugin-only)
+
+Configure an OpsGenie webhook integration to deliver `alert.created` and `alert.closed` events.
+
+[//]: # (/full-plugin-only)
 
 ### GitHub Actions step — pushing incident metrics to Pushgateway
+
+The step runs in a workflow triggered by `repository_dispatch`. Its `client_payload` carries the incident ID, the trigger and resolve times as Unix timestamps, and whether a deploy caused the incident. When the incident is resolved, the step pushes `dora_incident_duration_seconds` (resolve time minus trigger time) and `dora_incident_caused_by_deploy` (1 or 0), each labelled with the incident `id`, to the group `job/dora/instance/incident-<id>`.
+
+[//]: # (full-plugin-only)
 
 ```yaml
 - name: Push MTTR incident metric
@@ -171,6 +197,8 @@ Configure an OpsGenie webhook integration to deliver `alert.created` and `alert.
     EOF
     curl --fail --data-binary @dora-incident.prom "http://pushgateway:9091/metrics/job/dora/instance/incident-${INCIDENT_ID}"
 ```
+
+[//]: # (/full-plugin-only)
 
 **Critical rule**: Without incident data from an alerting platform (PagerDuty, OpsGenie, or equivalent), MTTR cannot be calculated. Do not estimate MTTR from deployment timestamps alone — that measures deploy cadence, not recovery time.
 
@@ -237,7 +265,7 @@ Configure an OpsGenie webhook integration to deliver `alert.created` and `alert.
 
 **Why it distorts the metric:** Work done in the branch before the PR is opened is invisible. Long-lived feature branches with pre-PR commit work will show artificially short lead times.
 
-**What to do instead:** Use the timestamp of the first commit in the branch (relative to the base branch) as the lead time start. In GitHub Actions: `git log --reverse --format="%ct" origin/main..HEAD | head -1`.
+**What to do instead:** Use the timestamp of the first commit in the branch (relative to the base branch) as the lead time start. In GitHub Actions, that is the oldest commit in `origin/main..HEAD`, which needs `fetch-depth: 0` on checkout.
 
 ---
 
@@ -262,5 +290,5 @@ Rules for agents and engineers instrumenting or reporting DORA metrics in this p
 - **Always use production deploys only** — never include staging, dev, or canary-only deploys in any DORA metric calculation; label all Pushgateway pushes with `env="production"` and filter recording rules to that label.
 - **Always require an incident source for MTTR** — connect PagerDuty or OpsGenie before publishing an MTTR number; never estimate MTTR from deploy timestamps or synthetic signals.
 - **Flag 0% change failure rate as likely misconfiguration** — a zero CFR over any meaningful window almost always means incident attribution is broken, not that every deploy succeeded; verify the incident webhook pipeline end-to-end before trusting the number.
-- **Use first commit timestamp for lead time** — not PR open timestamp, not merge timestamp; emit `dora_lead_time_seconds` from the deploy workflow using `git log --reverse` against the base branch.
+- **Use first commit timestamp for lead time** — not PR open timestamp, not merge timestamp; emit `dora_lead_time_seconds` from the deploy workflow, measured from the oldest commit not yet on the base branch.
 - **Treat DORA bands as a diagnostic tool, not a target** — optimizing the number by narrowing measurement scope (e.g., counting only hotfixes as "deploys") defeats the purpose; the metrics are useful only when they reflect the full production delivery process.

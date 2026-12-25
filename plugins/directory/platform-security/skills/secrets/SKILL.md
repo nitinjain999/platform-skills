@@ -429,7 +429,7 @@ Test it functionally from inside the application's pod: its health endpoint, or 
 
 **Triggers:** audit, find plain secrets, SA token, kubernetes.io/service-account-token, secrets health, hygiene
 
-This mode covers Kubernetes-side audit only. For filesystem and Git history scanning for leaked secrets → `/platform-security:trivy` (fast, offline pattern check) or `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) (adds live validation against the provider, blast-radius mapping, and revocation — reach for this when the question is "is it still live" rather than "does it match a pattern").
+This mode covers Kubernetes-side audit only. For filesystem and Git history scanning for leaked secrets → `/platform-security:trivy` (fast, offline pattern check) or `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) (adds live validation against the provider, blast-radius mapping, and revocation — reach for this when the question is "is it still live" rather than "does it match a pattern").
 
 ### Find workloads using legacy SA token secrets
 
@@ -462,7 +462,7 @@ kubectl get externalsecrets -A \
 # kingfisher scan <repo-url-or-path>
 ```
 
-For a Git history and filesystem scan → `/platform-security:trivy`. For live validation of what's found, or revocation of a confirmed-live credential → `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed)
+For a Git history and filesystem scan → `/platform-security:trivy`. For live validation of what's found, or revocation of a confirmed-live credential → `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step)
 
 ### Check SecretStore health
 

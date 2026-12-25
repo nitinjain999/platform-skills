@@ -74,16 +74,12 @@ spec:
     - kind: ConfigMap
       name: cert-manager-values       # base values
       valuesKey: values.yaml
-    - kind: Secret
-      name: cert-manager-secrets      # sensitive overrides
-      valuesKey: values.yaml
-      optional: true
   values:
     # inline values — applied last, highest precedence
     replicaCount: 2
 ```
 
-ConfigMaps/Secrets used in `valuesFrom` should carry:
+ConfigMaps used in `valuesFrom` should carry:
 
 ```yaml
 labels:
@@ -218,16 +214,6 @@ Multiple post-renderers execute sequentially — each renderer's output feeds in
 
 ---
 
-## Remote cluster deployment
-
-```yaml
-spec:
-  kubeConfig:
-    secretRef:
-      name: remote-cluster-kubeconfig
-      key: value
-```
-
 ---
 
 ## Status tracking
@@ -261,10 +247,6 @@ flux logs --kind=HelmRelease --name=cert-manager --namespace=cert-manager
 # Force immediate reconciliation
 flux reconcile helmrelease cert-manager -n cert-manager --with-source
 
-# Check which values the release was rendered with: key paths only. Values
-# merged from a valuesFrom Secret can hold credentials, so don't print them;
-# read the values themselves in Git (spec.values and the valuesFrom ConfigMap)
-helm get values cert-manager -n cert-manager -o json | jq -r 'paths(type != "object" and type != "array") | map(tostring) | join(".")'
 ```
 
 ---
@@ -298,8 +280,7 @@ The namespace must exist before the HelmRelease runs — create it in the parent
 
 | Mistake | Correct approach |
 |---|---|
-| `spec.chart.spec` with `spec.chartRef` set | Mutually exclusive — use one only |
-| `install.remediation.retries` (legacy) | Use `install.strategy.name: RetryOnFailure` |
+| `install.remediation.retries` (legacy) | Set the install strategy to `RetryOnFailure` (`spec.install.strategy`) |
 | `valuesFrom` ConfigMap without watch label | Add `reconcile.fluxcd.io/watch: Enabled` or changes won't trigger reconciliation |
 | `driftDetection.mode: enabled` without ignore rules | HPA-managed `replicas` will fight with Flux — always ignore `/spec/replicas` |
 | `targetNamespace` + `createNamespace: true` on HelmRelease | Create the namespace in the parent Kustomization/ResourceSet instead |

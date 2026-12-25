@@ -263,7 +263,12 @@ kubectl get containerprofiles -n payments \
 | node-agent logs (default) | `nodeAgent.config.stdoutExporter: true` → `kubectl -n kubescape logs ds/node-agent` |
 | Alertmanager | `nodeAgent.config.alertManagerExporterUrls: ["alertmanager-operated.monitoring:9093"]` |
 | Syslog | `nodeAgent.config.syslogExporterURL: "syslog.logging:514"` |
-| HTTP | `nodeAgent.config.httpExporterConfig.url` (+ `maxAlertsPerMinute`). The chart (1.40.4 through 1.42.0) renders it into node-agent's config only when the synchronizer runs, which needs backend submission (`server` plus `account`/`accessKey`). Without a backend the URL is ignored; use Alertmanager, syslog or stdout |
+
+[//]: # (full-plugin-only)
+
+HTTP: `nodeAgent.config.httpExporterConfig.url` (+ `maxAlertsPerMinute`). The chart (1.40.4 through 1.42.0) renders it into node-agent's config only when the synchronizer runs, which needs backend submission (`server` plus `account`/`accessKey`). Without a backend the URL is ignored; use Alertmanager, syslog or stdout.
+
+[//]: # (/full-plugin-only)
 
 Roll out on one node pool first (`nodeAgent.nodeSelector` or the chart's multiple-DaemonSet options), watch alert volume for a learning period, then widen. Test with something a learned profile never saw, after `completed`: `kubectl -n payments exec deploy/payments-api -- ls /` triggers R2000 at once and R0001 against the profile.
 

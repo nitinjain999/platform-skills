@@ -70,7 +70,7 @@ spec:
 
 ## PostBuild variable substitution
 
-`${VAR}` placeholders are replaced after `kustomize build` but before apply. Variables are sourced from inline `substitute` map or ConfigMaps/Secrets via `substituteFrom`.
+`${VAR}` placeholders are replaced after `kustomize build` but before apply. Variables are sourced from the inline `substitute` map or from ConfigMaps via `substituteFrom`.
 
 ```yaml
 spec:
@@ -82,9 +82,6 @@ spec:
       - kind: ConfigMap
         name: flux-runtime-info    # label: reconcile.fluxcd.io/watch: Enabled
         optional: false
-      - kind: Secret
-        name: cluster-secrets
-        optional: true
 ```
 
 Rules:
@@ -96,15 +93,7 @@ Rules:
 
 ## SOPS decryption
 
-```yaml
-spec:
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age    # key: age.agekey
-```
-
-Without `secretRef`, Cloud KMS with workload identity is used (GCP, AWS, Azure).
+`spec.decryption` with `provider: sops` decrypts SOPS-encrypted manifests before they are applied. Where the decryption key comes from is described in the [Kustomization docs](https://fluxcd.io/flux/components/kustomize/kustomizations/).
 
 ---
 
@@ -126,28 +115,6 @@ spec:
 Use expressions only for custom resources whose readiness kstatus cannot read. Built-in kinds such as Deployment already get kstatus's rollout-aware check; do not redefine them. A hand-written Deployment rule is easy to get wrong: Flux evaluates `inProgress` before `current`, and a finished Deployment keeps `Progressing=True`, so an `inProgress` on that condition never lets it become healthy. Expressions evaluate against the resource itself: `status.…`, not `object.status.…`.
 
 ---
-
-## Remote cluster deployment
-
-**Secret-based (static kubeconfig):**
-```yaml
-spec:
-  kubeConfig:
-    secretRef:
-      name: remote-cluster-kubeconfig
-      key: value
-```
-
-**Secretless (workload identity):**
-```yaml
-spec:
-  kubeConfig:
-    secretRef:
-      name: remote-cluster-config
-  # Secret contains provider fields: aws | azure | gcp | generic
-```
-
-When both `kubeConfig` and `serviceAccountName` are set, the controller impersonates the service account on the remote cluster.
 
 ---
 
@@ -183,11 +150,9 @@ This inventory powers `prune: true` — resources present in the inventory but a
 ```bash
 # Force immediate reconciliation (fetches source first)
 flux reconcile kustomization apps --with-source -n flux-system
-
-# Annotate directly
-kubectl annotate kustomization apps -n flux-system \
-  reconcile.fluxcd.io/requestedAt="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --overwrite
 ```
+
+`flux reconcile` sets the `reconcile.fluxcd.io/requestedAt` annotation for you; setting it by hand does the same.
 
 ---
 
@@ -204,7 +169,7 @@ kubectl describe kustomization apps -n flux-system
 flux logs --kind=Kustomization --name=apps --namespace=flux-system
 
 # List managed inventory
-kubectl get kustomization apps -n flux-system -o jsonpath='{.status.inventory.entries[*]}' | tr ' ' '\n'
+flux tree kustomization apps -n flux-system
 ```
 
 ---
@@ -231,4 +196,3 @@ Without `retryInterval`, a failed Kustomization waits the full `spec.interval` b
 | `wait: false` with `dependsOn` | Dependency checks are only meaningful when `wait: true` |
 | `prune: true` without testing | Verify `status.inventory` before enabling — garbage collection is immediate |
 | Manual edit of a Flux-managed resource | Flux reverts on next reconciliation — add `ssa: Merge` annotation if co-ownership is needed |
-| No `retryInterval` set | Flux waits the full `spec.interval` between failure retries — set `retryInterval: 5m` |

@@ -21,7 +21,14 @@ Read `references/argocd.md` before responding. It holds the manifests, the sync 
 
 - Git is the fix. Propose manifest changes as files and fields; do not edit live Applications to make a symptom go away.
 - Run read-only commands freely. Before any command that changes the cluster (sync, sync with prune, rollback, delete, terminate, a `kubectl delete`), state its blast radius from the reference's table and wait for the user to confirm.
+- Never put a credential in an Argo CD command.
+
+[//]: # (full-plugin-only)
+
 - Use the CLI session the user already has. If `argocd account get-user-info` shows no session, ask the user to log in themselves with single sign-on (`argocd login YOUR_ARGOCD_SERVER --sso`). Never read the initial admin Secret, print a token, or put a credential in a command.
+
+[//]: # (/full-plugin-only)
+
 - Installing Argo CD or its CLI is the user's step. Point to [installation](https://argo-cd.readthedocs.io/en/stable/operator-manual/installation/) and [CLI installation](https://argo-cd.readthedocs.io/en/stable/cli_installation/).
 
 ---

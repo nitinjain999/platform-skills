@@ -99,7 +99,7 @@ jobs:
     outputs:
       image_uri: ${{ steps.build.outputs.image_uri }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - id: build
         uses: your-org/actions/docker-build-push@v1
         with:

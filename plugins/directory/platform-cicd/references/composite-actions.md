@@ -65,7 +65,7 @@ When a composite action lives in a private repo (not the same repo as the caller
 ```yaml
 # Caller workflow in the same repo as the action
 steps:
-  - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: ./.github/actions/my-action    # relative path — resolves to the checked-out repo
 ```
 
@@ -91,7 +91,7 @@ jobs:
           permission-contents: read   # without it the token gets every permission the installation has
 
       # 2. Check out the actions repo so the runner can find action.yml
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: org/actions
           ref: v1
@@ -113,7 +113,7 @@ jobs:
 ### Pattern 3 — personal access token (avoid in production)
 
 ```yaml
-- uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   with:
     repository: org/actions
     token: ${{ secrets.ORG_ACTIONS_PAT }}   # fine-grained PAT, Contents:Read
@@ -297,7 +297,7 @@ runs:
   steps:
     - name: Restore npm cache
       id: cache
-      uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684  # v4.2.3
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: ~/.npm
         key: ${{ runner.os }}-node-${{ inputs.node_version }}-${{ hashFiles('**/package-lock.json') }}
@@ -636,7 +636,7 @@ az role assignment create \
 
 ```yaml
 - name: Authenticate to GCP
-  uses: google-github-actions/auth@6fc4af4b145ae7821d527454aa9bd537d1f2dc5f  # v2.1.7
+  uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
   with:
     workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/github
     service_account: YOUR_DEPLOYER_SA_EMAIL
@@ -775,7 +775,7 @@ outputs:
 - uses: actions/checkout@v4
 
 # ✅ SHA — immutable, tied to the exact code reviewed; add version as comment
-- uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 ```
 
 Use [pinact](https://github.com/suzuki-shunsuke/pinact) to resolve and update SHAs automatically.
@@ -1059,7 +1059,7 @@ Add `id:` to every step whose result is referenced by a later step or exposed as
 # Always run — e.g., upload logs, write summary
 - name: Upload logs
   if: always()
-  uses: actions/upload-artifact@6f51ac03b9356f520e9adb1b1029d08800d6f4dc  # v4.5.0
+  uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
   with:
     name: build-logs-${{ github.run_id }}
     path: '*.log'
@@ -1328,7 +1328,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Run action with default inputs
         id: result
@@ -1347,7 +1347,7 @@ jobs:
       matrix:
         node_version: ['18.x', '20.x', '22.x']
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: ./actions/setup-env
         with:
           node_version: ${{ matrix.node_version }}
@@ -1583,7 +1583,7 @@ runs:
   using: 'composite'
   steps:
     - name: Configure AWS
-      uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+      uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
       with:
         role-to-assume: ${{ inputs.role_arn }}
         aws-region: ${{ inputs.aws_region }}
@@ -1732,7 +1732,7 @@ Error: Can't find 'action.yml', 'action.yaml', or 'Dockerfile'
 
 ```yaml
 steps:
-  - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: ./.github/actions/my-action   # matches the directory where action.yml lives
 ```
 
@@ -1817,13 +1817,13 @@ echo "body=$(cat NOTES.md)" >> "$GITHUB_OUTPUT"
 
 **Cause:** The release workflow `git push --force` failed, or the `release.yml` was not triggered (wrong tag pattern).
 
-**Check:**
+**Check:** ask the user whether the latest run on the release workflow's page, `https://github.com/<owner>/<repo>/actions/workflows/release.yml`, ran for the `v1.2.0` tag and passed. Then compare the commits the two tags point to:
 
 ```bash
-gh run list --workflow release.yml --limit 5
-gh api repos/{owner}/{repo}/git/refs/tags/v1 | jq .object.sha
-gh api repos/{owner}/{repo}/git/refs/tags/v1.2.0 | jq .object.sha
-# Both should return the same SHA after a successful release
+git ls-remote https://github.com/<owner>/<repo> \
+  'refs/tags/v1' 'refs/tags/v1^{}' 'refs/tags/v1.2.0' 'refs/tags/v1.2.0^{}'
+# A tag's commit is its ^{} line when it has one (annotated tag), else its plain line.
+# Both tags should point to the same commit after a successful release
 ```
 
 **Fix manually** (print for the maintainer's own terminal; do not run it: the force push moves `v1` for every consumer):

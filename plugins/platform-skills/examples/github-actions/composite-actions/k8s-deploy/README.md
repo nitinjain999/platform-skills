@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 steps:
-  - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: your-org/actions/k8s-deploy@v2
     with:
       cloud_provider: aws
@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 steps:
-  - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: your-org/actions/k8s-deploy@v2
     with:
       cloud_provider: azure
@@ -58,7 +58,7 @@ permissions:
   contents: read
 
 steps:
-  - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   - uses: your-org/actions/k8s-deploy@v2
     with:
       cloud_provider: gke

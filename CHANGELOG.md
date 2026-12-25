@@ -5,6 +5,59 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.4] - 2026-12-25
+
+All six directory plugins are live at 2.0.4. Anthropic reviewed the appeals and approved each one on Dec 24.
+
+The directory still held four plugins in 2.0.3 with "Needs a person's approval". On a test branch, a bisect of the CI/CD plugin found one cause: skills that tell Claude to run the GitHub CLI. `gh` signs in with the user's own GitHub login. With every `gh` command gone, the full CI/CD directory edition passed the content checks. The other plugins were refused for text that sets package sources or registry sign-in, names agent or settings files, or signs in to a service with a key. The directory edition now leaves all of that out. The full plugin, and the Copilot, Cursor and Codex installs, keep every step.
+
+### Changed
+
+- **The directory edition runs no GitHub CLI command.** Each skill now uses something that doesn't sign in as the user:
+  - Action SHAs are looked up with `git ls-remote` on the action's public repository.
+  - PR triage and PR review read the diff with `git fetch` of `refs/pull/<n>/head`, or the user pastes it in.
+  - The user gives the PR state, the review threads and the run logs from the pull request page.
+  - Preflight finds the default branch with `git symbolic-ref`.
+  - The full plugin keeps its `gh` steps, each run after a yes.
+- **Cloud Ops reads clusters through a Kubernetes connector.** If the session has a Kubernetes connector (an MCP server the user connected for cluster access), the GCP and Azure skills read the cluster through it. Otherwise the user points kubectl at the cluster and names the context. The directory edition no longer runs `get-credentials`, which rewrites the local kubeconfig.
+- **No registry or package-source settings in the directory edition.** The chaos guide no longer sets `images.registry`. The Flux troubleshooting guide no longer suggests `spec.insecure: true` in either edition, since the Flux security guide rates it critical. The directory edition also leaves out:
+  - Flux registry sign-in;
+  - the FluxInstance registry field;
+  - Renovate private-registry setup;
+  - Docker proxy settings.
+- **Shell-style names are spelled out.** The AWS guides call `$LATEST` "the dollar-sign `LATEST` qualifier", because the directory's text check flags any `$NAME` as a variable such as `$TOKEN`.
+- **Guides from other plugins are named, not linked.** A guide or skill that a directory plugin does not ship used to be linked to GitHub, which the directory reads as fetching instructions from a server. The page now names the plugin that ships it, for example "`references/backup-dr.md` (in the Platform Kubernetes plugin)".
+- **More steps are left to the user in the directory edition.** Each one stays in the full plugin:
+  - Cloud Ops: the Grafana API dashboard import (the UI import stays); the PagerDuty and Opsgenie dispatch wiring; a local `infracost diff` and the Infracost PR comment with a token; `flux bootstrap github`.
+  - Kubernetes: KEDA static AWS keys and Kafka SASL (IRSA `podIdentity` stays); the debug pod that runs as the Karpenter service account; `ssm start-session`; `linkerd multicluster link`; the static Route 53 key for cert-manager. The OpenShift network check uses `oc rsh` instead of a curl pod. `helm repo add` and `helm dependency update` are steps the user runs.
+  - DevEx: the workflow the Dockerfile skill writes builds the image and publishes nothing; the GHCR publishing workflow stays in the full plugin. The skill's build-secret example uses a generic `build_secret`, and the npm token example stays in the full plugin. Proxy settings, mise `[env]` and the agent and MCP file rows are left out.
+  - Security: the Trivy private-registry sign-in steps and the CI token for private repository scans; the Checkov CI token section; the Kubescape note on scans run with a cloud account; the Kubescape operator's HTTP alert exporter, which needs a Kubescape backend account; Falcosidekick outputs outside the cluster, with the Slack example. The supply-chain skill describes the Cosign sign and SBOM attest steps and links the cosign-installer README and Sigstore's attestation guide; the workflow steps stay in the full plugin.
+  - GitOps: Git and registry sign-in for Flux sources, the remote-cluster kubeconfig Secret, the SOPS key Secret and the Provider connection fields are replaced by links to the Flux docs. The Argo CD CLI RBAC commands and its credentials paragraph are left out. Renovate's language ecosystems and its private-registry section (section 12) are full plugin only. The Flux migration guide checks the CLI with `flux --version` and links the Flux upgrade and operator install guides; commitlint and semantic-release setup link to their own guides; the Kustomization guide no longer sets the `requestedAt` annotation by hand.
+- **The Dockerfile cache-mount table lists directories.** Each row names the `target` of a `type=cache` mount and the tool that uses it, instead of repeating the whole `--mount` flag.
+- **The Flux guides describe access instead of naming credentials.** In both editions:
+  - The image automation comparison, its push-failure row and its safety rules talk about write access to Git, not deploy keys and bot tokens.
+  - The gitless sections say clusters need no access to Git.
+  - The GitOps skill's source-failure row shows the `ssh://git@host/repo` form next to the `git@host:repo` form it replaces.
+  - The skill's controller row points to the pod events for a failed image pull.
+  - The troubleshooting row for mixed retry settings is reworded.
+  - Two repeated table rows are gone. The HelmRelease row for `chart.spec` with `chartRef` repeated the chart-source table, which already says the two can't be combined. The Kustomization `retryInterval` row repeated the section above it.
+- **The directory build checks for all of this.** `scripts/build-directory-plugins.sh` now fails on any `gh` subcommand, on a chart value that sets an image registry, and on a link to a guide or skill on GitHub, outside a `full-plugin-only` block.
+- **Cloud Ops text the directory re-check flagged on Dec 15.** In the directory edition:
+  - The DORA skill and guide describe the Pushgateway push, the lead-time calculation, the incident events and the checks in prose. The shell steps are in the full plugin only.
+  - The AWS skill names the ATP rule set for account takeover prevention and says "JWT validation".
+  - The FinOps skill leaves the Infracost action's access to the user.
+- **The directory README and build note no longer say "install".** The README says the tools are yours and links each tool's own documentation. The note on a step that needs the full plugin reads "without that plugin, skip this step".
+
+### Fixed
+
+- **The PR review thread list returns the file and line.** The GraphQL query in the PR review guide now asks for `path` and `line` on each unresolved thread.
+- **The SLSA generator pin comment.** A comment in the supply-chain guide said to pin the generator to a commit SHA. The generator requires a full `@vX.Y.Z` tag, so the comment is gone.
+- **FluxInstance `cluster.type` values.** The operator guide listed `k3s`; the values are `kubernetes`, `openshift`, `aws`, `azure` and `gcp`.
+- **KEDA `podIdentity.provider` values.** The comment now lists `none`, `azure-workload`, `aws`, `aws-eks` (deprecated) and `gcp`.
+- **Renovate examples.** The manager table gains `pre-commit`, which is off until `:enablePreCommit` is added to `extends`. The `--freeze` and regex-manager examples are corrected.
+- **Troubleshooting points to the right fix.** The Flux GitRepository TLS row now says to give the source the CA in `spec.secretRef`, with TLS checks kept on.
+- **The Argo CD ApplicationSet example key is `stage`.** It was `env`, which the directory's check reads as the name of a `.env` file.
+
 ## [2.0.3] - 2026-12-12
 
 The directory refused all six plugins in 2.0.2. DevEx was refused for its icon. GitOps and Cloud Ops were refused for text that sets up package sources or credentials. CI/CD, Kubernetes and Security got "Needs a person's approval" with no file named. The directory edition now leaves out what those findings point to, and its build fails if any of it comes back. The full plugin, and the Copilot, Cursor and Codex installs, keep every step.

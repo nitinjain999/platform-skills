@@ -74,6 +74,12 @@ When the hint and the signals disagree (an `aws://` cluster without `-eks-`), or
 
 **Pin the controls.** Without `--controls-version`, every scan downloads the latest regolibrary, so results can change with no code change. In CI, pin it (`--controls-version v2.0.39`) and bump it deliberately.
 
+[//]: # (full-plugin-only)
+
+The pin has no effect when `--account` is set: controls then come from the cloud backend. If results still change overnight with the pin in place, check the command and the cached Kubescape configuration for an account, and run gating scans without one so the pinned regolibrary release is used.
+
+[//]: # (/full-plugin-only)
+
 ---
 
 ## Scan targets

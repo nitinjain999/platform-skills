@@ -242,30 +242,7 @@ Falcosidekick fans out Falco alerts to 50+ outputs. Enable it alongside Falco: u
 
 Chart 8.0.5 installs Falco 0.43.1. Falco 0.44 dropped gRPC output, so newer charts (9.1.0 and 9.2.2 checked) reject the `falco.grpc` and `falco.grpc_output` keys that `falco-values.yaml` sets; read the chart's `BREAKING-CHANGES.md` before raising the version.
 
-### Slack configuration
-
-```yaml
-falcosidekick:
-  config:
-    slack:
-      webhookurl: "https://hooks.slack.com/services/<token>"
-      minimumpriority: warning   # suppress DEBUG and INFO
-      messageformat: >
-        :rotating_light: *{{ .Rule }}* ({{ .Priority }})
-        Container: `{{ index .OutputFields "container.name" }}`
-        Image: `{{ index .OutputFields "container.image.repository" }}`
-        Cmdline: `{{ index .OutputFields "proc.cmdline" }}`
-        Pod: `{{ index .OutputFields "k8s.pod.name" }}` in `{{ index .OutputFields "k8s.ns.name" }}`
-```
-
-### Output types (selection)
-
-| Output | Config key | Use case |
-|---|---|---|
-| Slack | `slack.webhookurl` | Team alert channel |
-| Webhook | `webhook.address` | Custom handler or SIEM |
-| AWS SNS | `aws.sns.topicarn` | AWS-native alert pipeline |
-| PagerDuty | `pagerduty.routingkey` | On-call escalation |
+Outputs outside the cluster, such as a chat channel, a paging service, Amazon SNS or a webhook, send every alert to that service and are reached with a URL or key from the user's own secret store. The user configures them as the [Falcosidekick README](https://github.com/falcosecurity/falcosidekick) describes.
 
 ---
 
@@ -303,7 +280,7 @@ spec:
       the security.platform/falco-alert label before redeploying.
 ```
 
-See `https://github.com/nitinjain999/platform-skills/blob/v2.0.3/examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy with annotations.
+See `https://github.com/nitinjain999/platform-skills/blob/v2.0.4/examples/runtime-security/falco-kyverno-bridge.yaml` for the full policy with annotations.
 
 ---
 

@@ -121,7 +121,7 @@ When the input is a directory or glob:
 ### `--changed-only` diff base resolution
 
 1. If `--changed-only=<ref>` is given, use `<ref>` directly as the base.
-2. If `--changed-only` is given with no value, detect the repo's default branch — `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, falling back to `git symbolic-ref refs/remotes/origin/HEAD` if `gh` is unavailable or unauthenticated — and use `origin/<default-branch>`.
+2. If `--changed-only` is given with no value, detect the repo's default branch from the local checkout — `git symbolic-ref refs/remotes/origin/HEAD` prints `refs/remotes/origin/<default-branch>` — and use `origin/<default-branch>`. If that ref is not set (a checkout made without `git clone` can lack it), ask the user for the default branch name.
 3. Run `git diff --name-only <base-ref>...HEAD` to get the changed-file list. Intersect it with the files Step 3 item 1 would otherwise discover, and proceed with only that intersection.
 4. If not inside a git repository, or the base ref doesn't resolve, fall back to full folder-mode discovery and print a one-line note that `--changed-only` was ignored and why.
 
@@ -196,7 +196,7 @@ Every finding below carries a `Confidence` value — exactly one of three:
 | GitHub Actions workflow | `actionlint` | `actionlint <file>` | Yes, if installed |
 | GitHub Actions workflow (security) | `zizmor` | `zizmor --strict-collection --offline <file>` — `--offline` so preflight never needs a token; note the four online audits skipped | Yes, if installed |
 | Shell script | `shellcheck` | `shellcheck <file>` | Yes, if installed |
-| Committed secret / credential | `kingfisher` | Not run automatically — needs Git history or org-wide context beyond one file, stays a Step 7 handoff to `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) | No |
+| Committed secret / credential | `kingfisher` | Not run automatically — needs Git history or org-wide context beyond one file, stays a Step 7 handoff to `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) | No |
 
 If a tool isn't installed, skip execution, label affected findings `Static review`, and note once per file type: `<tool> not found — findings for this file are Static review only`.
 
@@ -414,7 +414,7 @@ If a tool isn't installed, skip execution, label affected findings `Static revie
 | Kubernetes posture against NSA/MITRE/CIS/SOC2, or a PR gate on new findings | `/platform-security:kubescape` |
 | Continuous in-cluster posture, runtime alerts, NetworkPolicies from traffic | `/platform-security:kubescape-operator` |
 | GitHub Actions workflow security audit, `zizmor.yml` policy, or CI gate | `/platform-cicd:zizmor` |
-| Leaked secret: live validation, blast radius, or revocation | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) |
+| Leaked secret: live validation, blast radius, or revocation | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) |
 | Flux reconciliation issue | `/platform-gitops:gitops` |
 | Deeper KEDA ScaledObject design or debug | `/platform-kubernetes:keda` |
 | PR diff across many changed files | `/platform-security:pr-review` |
