@@ -240,7 +240,6 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `bash tests/validate-helmcheck.sh` — all checks pass
 - [ ] `bash tests/handbook-consistency.sh` — all checks pass
 - [ ] `bash tests/release-consistency.sh` — all checks pass
-- [ ] `bash tests/validate-ci.sh` — all checks pass
 - [ ] `bash tests/scan-secrets.sh` — all checks pass (stage new files first; it scans tracked files)
 - [ ] `bash tests/validate-terraform.sh` — only if you touched `*.tf`; takes a few minutes
 - [ ] `git ls-files -z -- '*.sh' ':(exclude)plugins/platform-skills/' | xargs -0 shellcheck --severity=warning` prints nothing (shellcheck v0.12.0, the version `lint.yml` pins)

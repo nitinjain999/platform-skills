@@ -13,10 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **`tests/validate-ci.sh`.** Nothing called it, and other workflows and tests cover its checks.
 - **The Renovate Gate agentic workflow.** It failed every Renovate pull request with a Copilot "429 quota exceeded" error, so the red check said nothing about the update. It only posted a comment; a person merged then and merges now. Gone with it: `.github/workflows/renovate-gate.md`, its compiled `renovate-gate.lock.yml`, `.github/aw/actions-lock.json`, the two Renovate rules for gh-aw workflow sources, and the `*.lock.yml` exclusions in `renovate.json`, `lint.yml`, `.gitattributes` and `tests/renovate-coverage.sh`. `tests/scan-secrets.sh` keeps its scan of workflow `.md` sources; with none in the repository it reports that and passes.
 
 ### Changed
 
+- **The release workflow runs `tests/release-consistency.sh`.** No workflow called it, so its checks only ran when someone remembered to.
 - **Validate runs on every pull request.** Its `pull_request` trigger had a path filter, so a pull request that changed only other file types (a `.js` file, for example) got no "Validation Summary" check. With that check now required, such a pull request could never be merged. The filter is gone from the pull request trigger; `detect-changes` still skips the jobs a change does not need. A step in the security job fails if the filter comes back.
 - **A run of Validate on `main` is never cancelled.** Every push to `main` shared one concurrency group with `cancel-in-progress: true`, so a second merge could cancel the first merge's run. A push to `main` now gets a group of its own.
 - **The Gateway API validator survives a refused schema download.** `examples/gateway-api/gateway-api-validate.sh` runs kubeconform eight times, and each run downloads its schemas again. When raw.githubusercontent.com refused the runner for a few seconds, several checks failed at once and the reason was thrown away (seen on #335 and again on the pull request for this change). The validator now keeps downloaded schemas for the run, tries each check three times, and prints kubeconform's output when all three fail.
