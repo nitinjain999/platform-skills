@@ -144,18 +144,47 @@ load_policy() {
   done < <(yq eval '.denied_commands[]' "$POLICY_FILE" 2>/dev/null || true)
 }
 
+# normalize_path <path> — collapse `//`, `/./` and leading `./`, which name
+# the same file. Lexical only: `..` is left for match_protected_path to refuse.
+normalize_path() {
+  local p="$1" slash=/ double=// dot=/./
+  while [[ "$p" == *//* || "$p" == */./* ]]; do
+    p=${p//"$double"/$slash}
+    p=${p//"$dot"/$slash}
+  done
+  while [[ "$p" == ./* ]]; do p=${p#./}; done
+  printf '%s' "$p"
+}
+
 # project_relative <path> — the path as the patterns see it. Claude Code sends
 # absolute paths; strip the project root, both as given and with symlinks
-# resolved. A path outside the root is printed unchanged.
+# resolved. If neither matches, resolve the path's deepest existing folder and
+# try again (the payload may come through a symlink to the project). A path
+# outside the root is printed normalized but still absolute.
 project_relative() {
-  local target="$1" root="${CLAUDE_PROJECT_DIR:-$PWD}" r
-  for r in "${root%/}" "$(cd "$root" 2>/dev/null && pwd -P)"; do
-    if [[ -n "$r" && "$target" == "$r"/* ]]; then
-      target="${target#"$r"/}"
-      break
+  local target root physical dir rest real
+  target="$(normalize_path "$1")"
+  root="$(normalize_path "${CLAUDE_PROJECT_DIR:-$PWD}")"
+  root=${root%/}
+  physical="$(cd "${root:-/}" 2>/dev/null && pwd -P)"
+  if [[ -n "$root" && "$target" == "$root"/* ]]; then
+    target=${target#"$root"/}
+  elif [[ -n "$physical" && "$target" == "$physical"/* ]]; then
+    target=${target#"$physical"/}
+  # `cd` would resolve a `..`, so such a path is left as it is, to be refused.
+  elif [[ -n "$physical" && "$target" == /* && "/$target/" != */../* ]]; then
+    dir=${target%/*}
+    rest=${target##*/}
+    while [[ -n "$dir" && ! -d "$dir" ]]; do
+      rest="${dir##*/}/$rest"
+      dir=${dir%/*}
+    done
+    if real="$(cd "${dir:-/}" 2>/dev/null && pwd -P)" && [[ "${real%/}/$rest" == "$physical"/* ]]; then
+      real="${real%/}/$rest"
+      target=${real#"$physical"/}
     fi
-  done
-  printf '%s' "${target#./}"
+  fi
+  printf '%s' "$target"
 }
 
 match_protected_path() {
@@ -226,36 +255,60 @@ match_governance_asset() {
 }
 
 # match_denied_command: word-tokenized prefix matching against DENIED_COMMANDS,
-# applied to every part of a chained command, subshell or command substitution.
+# applied to every part of a chained command, subshell, command substitution or
+# redirection.
 # Non-guarantee: does not catch variations like "rm -r -f" matching "rm -rf" (different token sequences)
 # or "terraform -chdir=x apply" matching "terraform apply" (different token order).
 match_denied_command() {
   local cmd="$1"
   [[ ${#DENIED_COMMANDS[@]} -eq 0 ]] && return 1
+  # Join backslash-newline continuations. The text as written is checked too:
+  # in a comment or after `\\` the newline still ends the command.
+  local nl=$'\n' continuation=$'\\\n' joined
+  if [[ "$cmd" == *"$continuation"* ]]; then
+    joined=${cmd//"$continuation"/}
+    cmd=$joined$nl$cmd
+  fi
   # shortcut: a separator inside quotes also splits (echo "a; rm -rf x" is denied), use a real shell parser if false denials are reported
-  local nl=$'\n' separators='[;|&()`]'
+  # A redirection target can come before the command (`>log rm -rf x`), so a
+  # part after `<` or `>` is marked, and also matched without its first word.
+  # `>&` is folded into `>` so that `2>&1 rm` is read the same way.
+  local separators='[;|&()`]' redirects='[<>]' dup='>&' gt='>' marker=$'\002'
+  cmd=${cmd//"$dup"/$gt}
+  cmd=${cmd//$redirects/$nl$marker}
   cmd=${cmd//$separators/$nl}
-  local part entry
+  # A large command must stay well inside the hook timeout, which fails open:
+  # split by word expansion (set -f: no globbing), never a here-string per line.
+  set -f
+  local -a words entries=()
+  local entry part whole rest
+  for entry in "${DENIED_COMMANDS[@]}"; do
+    # shellcheck disable=SC2206  # word splitting is the point
+    words=($entry)
+    [[ ${#words[@]} -gt 0 ]] && entries+=("${words[*]}")
+  done
   while IFS= read -r part; do
-    local -a cmd_tokens
-    read -ra cmd_tokens <<< "$part"
-    for entry in "${DENIED_COMMANDS[@]}"; do
-      local -a entry_tokens
-      read -ra entry_tokens <<< "$entry"
-      (( ${#entry_tokens[@]} == 0 )) && continue
-      local i matched=1
-      for ((i = 0; i < ${#entry_tokens[@]}; i++)); do
-        if [[ "${cmd_tokens[i]:-}" != "${entry_tokens[i]}" ]]; then
-          matched=0
-          break
-        fi
-      done
-      if [[ $matched -eq 1 ]]; then
+    rest=""
+    if [[ "$part" == "$marker"* ]]; then
+      part=${part#"$marker"}
+      rest=1
+    fi
+    [[ "$part" == *[![:space:]]* ]] || continue
+    # shellcheck disable=SC2206  # word splitting is the point
+    words=($part)
+    whole="${words[*]} "
+    if [[ -n "$rest" ]]; then
+      rest="${words[*]:1} "
+    fi
+    for entry in ${entries[@]+"${entries[@]}"}; do
+      if [[ "$whole" == "$entry "* || "$rest" == "$entry "* ]]; then
+        set +f
         echo "$entry"
         return 0
       fi
     done
   done <<< "$cmd"
+  set +f
   return 1
 }
 
@@ -271,9 +324,10 @@ log_audit() {
   # A dry run (`check`, i.e. --platform=none) must not pollute the real trail.
   [[ "$PLATFORM" == "none" ]] && return 0
   mkdir -p "$(dirname "$AUDIT_LOG")"
-  # A newline or tab from the call would otherwise forge lines and fields.
-  detail="$(printf '%s' "$detail" | tr '\n\r\t' '   ')"
-  target="$(printf '%s' "$target" | tr '\n\r\t' '   ')"
+  # A newline or tab from the call would forge lines and fields, and an escape
+  # sequence would run in the terminal of whoever reads the log.
+  detail="$(printf '%s' "$detail" | LC_ALL=C tr '[:cntrl:]' ' ')"
+  target="$(printf '%s' "$target" | LC_ALL=C tr '[:cntrl:]' ' ')"
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MODE" "$outcome" "$rule_code" "$detail" "$target" >> "$AUDIT_LOG"
   chmod 600 "$AUDIT_LOG" 2>/dev/null || true
@@ -365,8 +419,16 @@ run_hook_mode() {
     emit_decision "deny" "policy_load_failed: jq not installed" "policy_load_failed"
   fi
   stdin_json="$(cat)"
-  # -s: jq 1.6 and older exit 0 from -e on empty input.
-  if ! jq -se 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1 <<< "$stdin_json"; then
+  # -s: jq 1.6 and older exit 0 from -e on empty input. Copilot may send the
+  # arguments as a JSON string, so decode that; anything but an object would
+  # read as empty fields below and pass.
+  if ! stdin_json="$(jq -sce '
+      if length != 1 or (.[0] | type) != "object" then error("not an object") else .[0] end
+      | reduce ("tool_input", "toolArgs") as $key (.;
+          if .[$key] == null then .
+          else (.[$key] | if type == "string" then fromjson else . end) as $args
+            | if ($args | type) != "object" then error("not an object") else .[$key] = $args end
+          end)' 2>/dev/null <<< "$stdin_json")"; then
     emit_decision "deny" "policy_load_failed: hook input is not a JSON object" "policy_load_failed"
   fi
 

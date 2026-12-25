@@ -76,7 +76,7 @@ Copilot's registration is flat by comparison — `.github/hooks/preToolUse.json`
 
 ## `protected_paths` gates writes, not reads
 
-Patterns are relative to the project root (`$CLAUDE_PROJECT_DIR`, or the working directory when it is unset). An absolute path under the root is made relative first. A path with a `..` segment is refused, not resolved. A symlink inside the project that points at a protected file is not resolved either; the merge-time check is the backstop for that.
+Patterns are relative to the project root (`$CLAUDE_PROJECT_DIR`, or the working directory when it is unset). `//`, `/./` and a leading `./` are collapsed, and an absolute path under the root is made relative first, including one that reaches the root through a symlink. A path with a `..` segment is refused, not resolved. A symlink inside the project that points at a protected file is not resolved either; the merge-time check is the backstop for that.
 
 The evaluator reads `tool_name`/`toolName` and only applies `protected_paths` when the call has write intent. `Read`, `Glob`, `Grep`, and the other read-only names are allowed through against a protected path even under `block`.
 
@@ -111,7 +111,19 @@ This also means the check cannot pass on the very first PR that adopts it: `git 
 
 ## `denied_commands` — explicitly scoped
 
-A command is first split at `&&`, `||`, `;`, `|`, `&`, newlines, parentheses and backticks, so chained commands, subshells and command substitutions are checked part by part. Matching is word-tokenized prefix matching: `terraform apply` matches `terraform apply -auto-approve` but not `terraform -chdir=x apply` (different token at that position) or `terraform_apply_wrapper` (different token entirely). It does not catch a `sudo` or `env VAR=x` prefix, a shell keyword or brace before the command (`then`, `do`, `{`), aliases, variable expansion, or split flags (`rm -r -f` vs `rm -rf`). A separator inside quotes also splits, so `echo "a; rm -rf x"` is denied although it only prints text. This is a documented, intentional limitation — a deterrent against unintentional dangerous commands, not a boundary against a determined actor with push access.
+`denied_commands` matches the text of a command. It is a guardrail against mistakes, not a sandbox.
+
+Backslash-newline continuations are joined, then the command is split at `&&`, `||`, `;`, `|`, `&`, `<`, `>`, newlines, parentheses and backticks, so chained commands, subshells, command substitutions and redirections are checked part by part. A separator inside quotes also splits, so `echo "a; rm -rf x"` or `echo "x > rm -rf"` is denied although it only prints text. Matching is word-tokenized prefix matching: `terraform apply` matches `terraform apply -auto-approve` but not `terraform -chdir=x apply` (different token at that position) or `terraform_apply_wrapper` (different token entirely).
+
+It does not see:
+
+- a path before the name (`/bin/rm`)
+- a quoted or backslashed name (`"rm"`, `\rm`)
+- a wrapper (`sudo`, `command`, `env`, `xargs`, `!`)
+- a shell given a string (`bash -c '…'`)
+- a variable assignment before the name, an alias, or a variable that expands to the command
+- a command after `then`, `do` or `{`
+- split or reordered flags (`rm -r -f` for `rm -rf`)
 
 ## Audit logging
 
@@ -125,7 +137,7 @@ timestamp   mode   outcome   rule_code   detail   target
 
 `rule_code` is a short, stable identifier — one of `protected_paths`, `denied_commands`, `max_diff_files`, `require_disclosure`, `self_disable`, `policy_load_failed`, `post_tool_use` — so log aggregation never parses prose. The human-readable specifics live in `detail`. `outcome` is one of `deny`, `would_deny`, `would_deny_warn`, or `completed`.
 
-Newlines and tabs in a command are written as spaces, so one event is one line. The log holds commands as typed, tokens included, so it stays out of Git (the `generate` step ignores it) and out of any shared log store.
+Newlines, tabs and other control characters in a command are written as spaces, so one event is one line. The log holds commands as typed, tokens included, so it stays out of Git (the `generate` step ignores it) and out of any shared log store.
 
 CI mode writes **one line per violation**, not one per invocation. Every rule is evaluated in a single pass over the diff — all `protected_paths` matches, then `self_disable`, then `max_diff_files`, then `require_disclosure` — and the decision is rendered once at the end, with the reasons joined by `; ` and the distinct rule codes joined by `,`. Stopping at the first match would mean a diff that trips a protected path never gets its file count checked at all.
 

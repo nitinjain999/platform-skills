@@ -1148,13 +1148,99 @@ test_log_audit_one_line_per_event() {
   MODE="hook"; PLATFORM="claude"
   local tmp
   tmp="$(mktemp -d)"
-  (cd "$tmp" && log_audit "completed" "post_tool_use" "Bash" $'ls\n2026-01-01T00:00:00Z\thook\tdeny\tforged\tx\ty')
+  (cd "$tmp" && log_audit "completed" "post_tool_use" "Bash" $'ls\n2026-01-01T00:00:00Z\thook\tdeny\tforged\tx\ty\e[2J\v')
   assert_eq "one event writes one line" "1" "$(wc -l < "$tmp/.ai-governance/audit.log" | tr -d ' ')"
+  assert_eq "no control characters besides the tab separators" "0" \
+    "$(tr -d '\t\n' < "$tmp/.ai-governance/audit.log" | LC_ALL=C tr -dc '[:cntrl:]' | wc -c | tr -d ' ')"
   assert_eq "the line has six fields" "6" "$(awk -F'\t' '{print NF}' "$tmp/.ai-governance/audit.log")"
   rm -rf "$tmp"
 }
 
 test_log_audit_one_line_per_event
+
+test_hook_mode_path_spellings() {
+  ENFORCEMENT="block"; PLATFORM="claude"
+  PROTECTED_PATHS=(".github/workflows/**")
+  local tmp root input rc
+  tmp="$(cd "$(mktemp -d)" && pwd -P)"
+  root="$tmp/proj"; mkdir -p "$root/.github/workflows" "$tmp/other/.github/workflows"
+  edit_rc() {  # <CLAUDE_PROJECT_DIR> <file_path>
+    (cd "$root" && CLAUDE_PROJECT_DIR="$1" run_hook_mode >/dev/null 2>&1 \
+      <<< "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$2\",\"new_string\":\"x\"}}"); echo $?
+  }
+  for input in "$root//.github/workflows/c.yml" "$root/././.github/workflows/c.yml" \
+    "$root/.github/./workflows/c.yml" "$root/.github//workflows/c.yml" \
+    ".//.github/workflows/c.yml" "././.github/workflows/c.yml" "/$root/.github/workflows/c.yml"; do
+    assert_eq "denied: $input" "2" "$(edit_rc "$root" "$input")"
+  done
+  assert_eq "root with a trailing and doubled slash" "2" "$(edit_rc "$tmp//./proj/" "$root/.github/workflows/c.yml")"
+  if ln -s "$root" "$tmp/link" 2>/dev/null && [[ -L "$tmp/link" ]]; then
+    assert_eq "payload through a symlink to the project" "2" "$(edit_rc "$root" "$tmp/link/.github/workflows/c.yml")"
+    assert_eq "symlink payload, folders not created yet" "2" "$(edit_rc "$root" "$tmp/link/.github/workflows/new/deep/c.yml")"
+    assert_eq "symlink payload with .. is still refused" "2" "$(edit_rc "$root" "$tmp/link/src/../x")"
+  fi
+  assert_eq "a path outside the project stays outside" "0" "$(edit_rc "$root" "$tmp/other/.github/workflows/c.yml")"
+  rm -rf "$tmp"
+}
+
+test_hook_mode_path_spellings
+
+test_match_denied_command_continuation_and_redirect() {
+  DENIED_COMMANDS=("terraform apply" "rm -rf")
+  assert_eq "continuation before the second word" "terraform apply" "$(match_denied_command $'terraform \\\n  apply')"
+  assert_eq "continuation before the flag" "rm -rf" "$(match_denied_command $'rm \\\n -rf x')"
+  assert_eq "a comment ending in a backslash hides nothing" "rm -rf" "$(match_denied_command $'# note \\\nrm -rf x')"
+  assert_eq "redirect after the command" "terraform apply" "$(match_denied_command 'terraform apply>log')"
+  assert_eq "redirect before the command" "rm -rf" "$(match_denied_command '>log rm -rf x')"
+  assert_eq "spaced redirect before the command" "rm -rf" "$(match_denied_command '> log rm -rf x')"
+  assert_eq "fd duplication before the command" "rm -rf" "$(match_denied_command '2>&1 rm -rf x')"
+  assert_eq "a clean redirect passes" "" "$(match_denied_command 'terraform plan > plan.txt 2>&1')"
+  assert_eq "glob characters are not expanded" "" "$(match_denied_command 'ls * ? [a]')"
+}
+
+test_match_denied_command_continuation_and_redirect
+
+test_hook_mode_large_command_is_fast() {
+  ENFORCEMENT="block"; PLATFORM="claude"; PROTECTED_PATHS=()
+  DENIED_COMMANDS=("terraform apply" "kubectl delete" "git push" "rm -rf")
+  local tmp payload rc start
+  tmp="$(mktemp -d)"
+  payload="$(awk 'BEGIN { printf "true "; for (i = 0; i < 40000; i++) printf "\n"; printf "rm -rf x" }' \
+    | jq -Rs '{tool_name:"Bash",tool_input:{command:.}}')"
+  start=$SECONDS
+  (cd "$tmp" && run_hook_mode >/dev/null 2>&1 <<< "$payload"); rc=$?
+  assert_eq "40,000 newlines: denied" "2" "$rc"
+  assert_eq "40,000 newlines: under 5 seconds" "true" "$([[ $((SECONDS - start)) -lt 5 ]] && echo true || echo false)"
+  rm -rf "$tmp"
+}
+
+test_hook_mode_large_command_is_fast
+
+test_hook_mode_tool_input_shapes() {
+  ENFORCEMENT="block"; PLATFORM="copilot"
+  PROTECTED_PATHS=("iam/**"); DENIED_COMMANDS=("rm -rf")
+  local tmp input out rc
+  tmp="$(mktemp -d)"
+  for input in '{"tool_name":"Edit","tool_input":"iam/x"}' '{"tool_name":"Edit","tool_input":["x"]}' \
+    '{"toolName":"bash","toolArgs":"[1]"}' '{"toolName":"bash","toolArgs":5}' '{"toolName":"bash","toolArgs":false}'; do
+    out="$(cd "$tmp" && run_hook_mode 2>/dev/null <<< "$input")"; rc=$?
+    assert_eq "malformed arguments deny: $input" "2 true" \
+      "$rc $(grep -q 'hook input is not a JSON object' <<< "$out" && echo true || echo false)"
+  done
+  out="$(cd "$tmp" && run_hook_mode 2>/dev/null <<< '{"toolName":"bash","toolArgs":"{\"command\":\"rm -rf x\"}"}')"
+  assert_eq "string toolArgs: the command is checked" \
+    '{"permissionDecision":"deny","permissionDecisionReason":"denied_commands: rm -rf"}' "$out"
+  for input in path file_path; do
+    out="$(cd "$tmp" && run_hook_mode 2>/dev/null <<< "{\"toolName\":\"edit\",\"toolArgs\":\"{\\\"$input\\\":\\\"iam/x\\\"}\"}")"
+    assert_eq "string toolArgs: protected $input is checked" \
+      '{"permissionDecision":"deny","permissionDecisionReason":"protected_paths: iam/** (iam/x)"}' "$out"
+  done
+  out="$(cd "$tmp" && run_hook_mode 2>/dev/null <<< '{"toolName":"report_intent","toolArgs":null}')"; rc=$?
+  assert_eq "null arguments pass" "0 " "$rc $out"
+  rm -rf "$tmp"
+}
+
+test_hook_mode_tool_input_shapes
 
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]

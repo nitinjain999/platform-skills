@@ -24,10 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Protected paths match absolute paths.** Claude Code sends absolute paths, and the governance evaluator compared them with patterns relative to the project root, so a protected file could be written. An absolute path under the project root is now made relative first, and a path with a `..` segment is refused. A project that copied the evaluator to `.ai-governance/evaluate.sh` must copy the new one.
-- **The gate denies when `jq` is missing or the hook input is not JSON.** Without `jq`, or with unreadable input, every field read as empty and the call was allowed. Both now deny with `policy_load_failed` under every enforcement tier, as a missing `yq` does.
-- **Chained commands are checked.** `denied_commands` matched only the start of the command, so `cd infra && terraform apply` passed. Each part of a chain, subshell or command substitution is now checked. A separator inside quotes also splits, so `echo "a; rm -rf x"` is denied.
-- **One audit line per event.** A newline in a command could add a forged row to `.ai-governance/audit.log`. Newlines and tabs are now written as spaces.
+- **Protected paths match absolute paths.** Claude Code sends absolute paths, and the governance evaluator compared them with patterns relative to the project root, so a protected file could be written. The path is now normalized (`//`, `/./`, leading `./`), an absolute path under the project root (also one through a symlink) is made relative first, and a path with a `..` segment is refused. A project that copied the evaluator to `.ai-governance/evaluate.sh` must copy the new one. A policy pattern written to work around the old behaviour (an absolute pattern, or one starting `*/`) no longer matches, because the path is now made relative to the project first.
+- **The gate denies when `jq` is missing or the hook input is not JSON.** Without `jq`, or with unreadable input, every field read as empty and the call was allowed. Both now deny with `policy_load_failed` under every enforcement tier, as a missing `yq` does. Tool arguments sent as a JSON string are decoded and checked, and arguments that are not an object are denied.
+- **Chained commands are checked.** `denied_commands` matched only the start of the command, so `cd infra && terraform apply` passed. Each part of a chain, subshell, command substitution or redirection is now checked, backslash-newline continuations are joined, and a large command no longer takes long enough to hit the hook timeout, which fails open. A separator inside quotes also splits, so `echo "a; rm -rf x"` is denied.
+- **One audit line per event.** A newline in a command could add a forged row to `.ai-governance/audit.log`. Newlines, tabs and other control characters are now written as spaces.
 
 ## [2.0.4] - 2026-12-25
 
