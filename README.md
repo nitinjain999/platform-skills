@@ -7,7 +7,6 @@
 [![Examples](https://img.shields.io/badge/Examples-39-6f42c1)](examples/)
 [![Editors](https://img.shields.io/badge/Editors-VSCode%20%7C%20Cursor%20%7C%20Copilot-2ea44f)](INSTALLATION.md)
 [![GitHub Stars](https://img.shields.io/github/stars/nitinjain999/platform-skills?style=flat&label=Stars&color=0e1117)](https://github.com/nitinjain999/platform-skills/stargazers)
-[![Tessl Registry](https://img.shields.io/badge/Tessl-nitinjain999%2Fplatform--skills-6366f1)](https://tessl.io/registry/nitinjain999/platform-skills)
 [![Skill Check](https://img.shields.io/badge/SkillCheck-Validated-brightgreen)](tests/validate-skill.sh)
 
 Platform Skills is a handbook for platform engineering, packaged as skills for AI coding agents. It covers Kubernetes, GitOps with Flux CD and Argo CD, Terraform, GitHub Actions, AWS, Azure, policy and supply chain security, and observability. Each skill is a workflow: it asks a few questions, then diagnoses, generates or reviews, and the answer includes the blast radius, validation steps and a rollback plan.
