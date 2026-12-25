@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Protected paths match absolute paths.** Claude Code sends absolute paths, and the governance evaluator compared them with patterns relative to the project root, so a protected file could be written. An absolute path under the project root is now made relative first, and a path with a `..` segment is refused. A project that copied the evaluator to `.ai-governance/evaluate.sh` must copy the new one.
+- **The gate denies when `jq` is missing or the hook input is not JSON.** Without `jq`, or with unreadable input, every field read as empty and the call was allowed. Both now deny with `policy_load_failed` under every enforcement tier, as a missing `yq` does.
 
 ## [2.0.4] - 2026-12-25
 

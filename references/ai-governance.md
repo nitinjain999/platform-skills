@@ -48,7 +48,7 @@ An explicit allow decision would be the wrong signal. In Claude Code, an allow f
 
 This is pinned by `examples/ai-governance/tests/evaluate_test.sh`, which runs the evaluator end to end for both platforms and fails if it ever contains an explicit allow decision.
 
-Net effect: the two failure surfaces point in opposite directions, deliberately. The **hook transport** (Copilot/Claude Code itself) is fail-open on a timeout or crash — a stalled or dead hook lets the call proceed. The **evaluator**, once it actually runs, is fail-closed on its own dependency/policy failures — a missing `yq` or invalid YAML hits `policy_load_failed` and exits 2, not allow. The merge-time check exists to catch what leaks through the transport's fail-open gap; it is not redundant with the hook.
+Net effect: the two failure surfaces point in opposite directions, deliberately. The **hook transport** (Copilot/Claude Code itself) is fail-open on a timeout or crash — a stalled or dead hook lets the call proceed. The **evaluator**, once it actually runs, is fail-closed on its own dependency/policy failures — a missing `yq` or `jq`, invalid YAML, or hook input that is not a JSON object hits `policy_load_failed` and exits 2 under every enforcement tier, not allow. The merge-time check exists to catch what leaks through the transport's fail-open gap; it is not redundant with the hook.
 
 ### Registration schema (settings.json) is not the same as the I/O protocol
 

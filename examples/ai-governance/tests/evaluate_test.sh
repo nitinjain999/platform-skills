@@ -1112,5 +1112,20 @@ test_hook_mode_absolute_path() {
 
 test_hook_mode_absolute_path
 
+test_hook_mode_fails_closed() {
+  ENFORCEMENT="audit"; PLATFORM="claude"; PROTECTED_PATHS=("secrets/**")
+  local out rc
+  out="$(PATH="" run_hook_mode 2>/dev/null <<< '{"tool_name":"Edit","tool_input":{"file_path":"src/app.py","new_string":"x"}}')"; rc=$?
+  assert_eq "no jq: exit 2" "2" "$rc"
+  assert_eq "no jq: reason names jq" "true" "$(grep -q 'jq not installed' <<< "$out" && echo true || echo false)"
+  out="$(run_hook_mode 2>/dev/null <<< 'not json')"; rc=$?
+  assert_eq "input is not JSON: exit 2" "2" "$rc"
+  assert_eq "input is not JSON: reason" "true" "$(grep -q 'hook input is not a JSON object' <<< "$out" && echo true || echo false)"
+  out="$(run_hook_mode 2>/dev/null <<< '')"; rc=$?
+  assert_eq "empty input: exit 2" "2" "$rc"
+}
+
+test_hook_mode_fails_closed
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]

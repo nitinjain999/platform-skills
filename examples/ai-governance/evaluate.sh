@@ -351,7 +351,15 @@ is_post_event() {
 
 run_hook_mode() {
   local stdin_json
+  # Before `cat`: without jq every field reads as empty and the call passes.
+  if ! command -v jq >/dev/null 2>&1; then
+    emit_decision "deny" "policy_load_failed: jq not installed" "policy_load_failed"
+  fi
   stdin_json="$(cat)"
+  # -s: jq 1.6 and older exit 0 from -e on empty input.
+  if ! jq -se 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1 <<< "$stdin_json"; then
+    emit_decision "deny" "policy_load_failed: hook input is not a JSON object" "policy_load_failed"
+  fi
 
   local tool_name path command has_write_field
   tool_name="$(echo "$stdin_json" | jq -r '.toolName // .tool_name // empty')"
