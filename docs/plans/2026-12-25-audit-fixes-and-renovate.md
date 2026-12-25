@@ -891,7 +891,7 @@ git commit -am "chore: remove the Tessl tile; use the noreply address in the mar
 - Modify: `README.md` (one link), `tests/handbook-consistency.sh` (one call)
 
 **Interfaces:**
-- Consumes: the generator, page and draw.io file built on 2026-12-25. They sit untracked in the main checkout at the paths above; a worktree does not have them, so copy them from `/home/nitinjain/Desktop/github/platform-skills/`.
+- Consumes: the generator, page and draw.io file built on 2026-12-25. They sit untracked in the main checkout at the paths above; a worktree does not have them, so copy them from the main checkout.
 - Produces: `python3 website/skill-map/build.py <repo>` reads `skills.json`, `icons.json`, `template.html` and each `skills/<name>/SKILL.md` frontmatter, and writes both outputs. It uses the standard library only and exits non-zero when a skill is missing from the data.
 
 - [ ] **Step 1: Write the failing test**

@@ -126,6 +126,9 @@ bash tests/aws-profile-generation.sh
 echo "Running ai-governance evaluator tests..."
 bash examples/ai-governance/tests/evaluate_test.sh
 
+echo "Running installer tests..."
+bash tests/installer.sh
+
 echo "Running token-optimizer script tests..."
 bash tests/token-optimizer-script.sh
 
@@ -140,6 +143,9 @@ bash examples/agent-self-improve/tests/self_improve_hook_test.sh
 
 echo "Running self-improve learnings tests..."
 bash examples/agent-self-improve/tests/learnings_test.sh
+
+echo "Running skill map checks..."
+bash tests/skill-map.sh
 
 echo "Running website coverage checks..."
 bash tests/website-coverage.sh
