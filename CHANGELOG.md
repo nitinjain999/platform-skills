@@ -5,6 +5,22 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`.github/CODEOWNERS`.** The ruleset on `main` required a code owner's review, but no file named an owner, so the rule did nothing.
+
+### Removed
+
+- **The Renovate Gate agentic workflow.** It failed every Renovate pull request with a Copilot "429 quota exceeded" error, so the red check said nothing about the update. It only posted a comment; a person merged then and merges now. Gone with it: `.github/workflows/renovate-gate.md`, its compiled `renovate-gate.lock.yml`, `.github/aw/actions-lock.json`, the two Renovate rules for gh-aw workflow sources, and the `*.lock.yml` exclusions in `renovate.json`, `lint.yml`, `.gitattributes` and `tests/renovate-coverage.sh`. `tests/scan-secrets.sh` keeps its scan of workflow `.md` sources; with none in the repository it reports that and passes.
+
+### Changed
+
+- **Validate runs on every pull request.** Its `pull_request` trigger had a path filter, so a pull request that changed only other file types (a `.js` file, for example) got no "Validation Summary" check. With that check now required, such a pull request could never be merged. The filter is gone from the pull request trigger; `detect-changes` still skips the jobs a change does not need. A step in the security job fails if the filter comes back.
+- **A run of Validate on `main` is never cancelled.** Every push to `main` shared one concurrency group with `cancel-in-progress: true`, so a second merge could cancel the first merge's run. A push to `main` now gets a group of its own.
+- **A failed domain validator prints its output.** `tests/validate-skill.sh` ran each `examples/<domain>/<domain>-validate.sh` with its output thrown away, so a failure that only happens in CI could not be read from the log. It now prints the last 40 lines under the `FAIL` line.
+
 ## [2.0.4] - 2026-12-25
 
 All six directory plugins are live at 2.0.4. Anthropic reviewed the appeals and approved each one on Dec 24.

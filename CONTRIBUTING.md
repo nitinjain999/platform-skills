@@ -244,7 +244,7 @@ Follow this checklist when adding a net-new domain (e.g. a new command + referen
 - [ ] `bash tests/scan-secrets.sh` — all checks pass (stage new files first; it scans tracked files)
 - [ ] `bash tests/validate-terraform.sh` — only if you touched `*.tf`; takes a few minutes
 - [ ] `git ls-files -z -- '*.sh' ':(exclude)plugins/platform-skills/' | xargs -0 shellcheck --severity=warning` prints nothing (shellcheck v0.12.0, the version `lint.yml` pins)
-- [ ] `git ls-files -z -- ':(glob).github/workflows/*.yml' ':(glob)examples/github-actions/*.yml' ':(glob)examples/github-actions/reusable-workflows/*.yml' ':(exclude,glob).github/workflows/*.lock.yml' | SHELLCHECK_OPTS=--severity=warning xargs -0 actionlint -pyflakes=` prints nothing (actionlint v1.7.12; the gh-aw `*.lock.yml` is generated and excluded)
+- [ ] `git ls-files -z -- ':(glob).github/workflows/*.yml' ':(glob)examples/github-actions/*.yml' ':(glob)examples/github-actions/reusable-workflows/*.yml' | SHELLCHECK_OPTS=--severity=warning xargs -0 actionlint -pyflakes=` prints nothing (actionlint v1.7.12)
 - [ ] `bash tests/freshness-report.sh` — only if you touched `scripts/freshness-report.sh`
 
 The last two are the exact scripts `validate.yml` and `release.yml` run, so a local
@@ -512,7 +512,6 @@ When Renovate creates a pull request:
 ### Pins Renovate must not move on its own
 
 - **Gateway API CRDs** stay on the minor line the pinned Envoy Gateway release is built against. The [Envoy Gateway compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) lists one Gateway API version per Envoy Gateway minor. `examples/gateway-api/gateway-api-validate.sh` enforces the pair, and a rule in `renovate.json` holds the CRDs on that line. To move to a new line, change the Envoy Gateway tag, the CRD tag, the two patterns at the top of that script and the Renovate rule in one PR.
-- **gh-aw workflow sources** (`.github/workflows/*.md`) are excluded from Renovate. Each compiles to a `.lock.yml` that records a hash of the source, and Renovate cannot recompile it. To bump a pin there, edit the `.md`, run `gh aw compile <workflow>` and commit both files.
 
 ### Renovate Configuration
 

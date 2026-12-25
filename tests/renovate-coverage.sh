@@ -27,10 +27,9 @@
 #      cannot go stale unseen. docs/plans, docs/specs, docs/superpowers and
 #      CHANGELOG.md record history and are in ignorePaths, so they are skipped.
 #
-# Scope: .github/workflows/*.{yml,yaml,md} (gh-aw sources included, generated
-# *.lock.yml excluded), examples/**/*.{yml,yaml}, assets/*.yml. The fixture paths
-# renovate.json lists in ignorePaths are excluded here too: they are outdated or
-# broken on purpose.
+# Scope: .github/workflows/*.{yml,yaml}, examples/**/*.{yml,yaml}, assets/*.yml.
+# The fixture paths renovate.json lists in ignorePaths are excluded here too:
+# they are outdated or broken on purpose.
 #
 # Usage: bash tests/renovate-coverage.sh [--root <dir>]
 set -euo pipefail
@@ -44,8 +43,8 @@ while [ $# -gt 0 ]; do
 done
 cd "$ROOT"
 
-EXCLUDE='\.lock\.yml$|^examples/(pr-review|triage)/|^examples/demo/[^/]+/bad\.|(^|/)(\.terraform|node_modules)/'
-SCOPE='^\.github/workflows/[^/]+\.(ya?ml|md)$|^(examples|assets)/.+\.ya?ml$'
+EXCLUDE='^examples/(pr-review|triage)/|^examples/demo/[^/]+/bad\.|(^|/)(\.terraform|node_modules)/'
+SCOPE='^\.github/workflows/[^/]+\.ya?ml$|^(examples|assets)/.+\.ya?ml$'
 
 # Tracked files only in a checkout, so a local `terraform init` download or an
 # untracked scratch file cannot fail the gate; a plain directory (fixtures) is walked.

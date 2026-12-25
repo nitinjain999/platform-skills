@@ -124,12 +124,6 @@ jobs:
           SHELLCHECK_OPTS: --severity=warning
         run: |
           set -euo pipefail
-          # Excluded: *.lock.yml. gh-aw compiles each one from the .md beside it
-          # and it is never edited by hand. actionlint v1.7.12 rejects two
-          # things gh-aw emits in renovate-gate.lock.yml: the `copilot-requests`
-          # permission scope and a `queue:` key under `concurrency:`. Neither can
-          # be fixed in this repository. Nothing else is excluded.
-          #
           # :(glob) keeps `*` inside one directory, so the composite actions'
           # action.yml files under examples/github-actions/ are not passed in:
           # they are not workflows.
@@ -142,8 +136,7 @@ jobs:
             ':(glob)examples/github-actions/*.yml' \
             ':(glob)examples/github-actions/*.yaml' \
             ':(glob)examples/github-actions/reusable-workflows/*.yml' \
-            ':(glob)examples/github-actions/reusable-workflows/*.yaml' \
-            ':(exclude,glob).github/workflows/*.lock.yml')
+            ':(glob)examples/github-actions/reusable-workflows/*.yaml')
           if [ "${#workflows[@]}" -eq 0 ]; then
             echo "::error::no workflow files found; refusing to pass an empty scan"
             exit 1

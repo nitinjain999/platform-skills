@@ -99,8 +99,9 @@ scan_repository() {
 #
 # Two details this check depended on and once lacked, so it scanned nothing:
 #   - the pathspec needs :(glob). Without it git reads `**/` as "at least one
-#     directory", so .github/workflows/renovate-gate.md never matched and the
-#     check reported "No agentic workflow sources found" from 2026-08 to 2026-10.
+#     directory", so a source directly under .github/workflows/ never matched
+#     and the check reported "No agentic workflow sources found" from 2026-08 to
+#     2026-10.
 #   - the match is case-insensitive (-i): frontmatter env keys are uppercase
 #     (API_TOKEN, GH_TOKEN), which a lowercase keyword list never matched.
 scan_agentic_sources() {
