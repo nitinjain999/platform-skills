@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The installer keeps every backup.** A second run over a file that had changed since the first run (a local edit, or an upgrade to a newer release) overwrote `<file>.bak`, so the user's original file was lost. The installer now saves each backup under a unique `<file>.bak.<random>` name, and earlier backups are kept.
+- **The Lambda@Edge viewer-request example checks paths exactly.** In this example function, a URI that only started with `/health` or `/favicon.ico` skipped the `/api/` method and auth checks, and dot segments such as `/health/../api/admin` were passed on. A bypass path now has to match exactly, and a URI that contains `..`, plain or `%2e`-encoded, gets a 400. Whether such a path reaches a protected route depends on the origin.
+- **The same example honors the A/B cookie.** A viewer with `ab=b` was served the original path: only a viewer with no `ab` cookie was ever routed to `/v2`. The `ab` cookie (`a` or `b`) now decides, and a bucket is drawn only when there is none.
+- **Every rule of the CloudFront Function example can run.** In `url-rewrite.js`, the SPA rewrite came before the product rewrite and the traversal block, so `/product/123` became `/index.html` and `/public/../private/` was passed on rewritten. The traversal block now runs first and also catches `.%2E`-style encodings, then the product rewrite, the trailing slash and the SPA rewrite.
+- **The AWS examples have tests.** `examples/aws/aws-validate.sh` runs them with Node's built-in runner, and `tests/validate-skill.sh` calls it.
 
 ## [2.0.4] - 2026-12-25
 

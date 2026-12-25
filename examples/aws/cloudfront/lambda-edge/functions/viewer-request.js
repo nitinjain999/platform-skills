@@ -22,8 +22,19 @@ exports.handler = async (event) => {
   const uri = request.uri;
   const method = request.method;
 
-  // Pass through health checks and static assets without auth
-  if (BYPASS_PATHS.some((p) => uri.startsWith(p))) {
+  // Refuse dot segments, plain or percent-encoded, before any path rule reads the URI
+  if (uri.toLowerCase().replace(/%2e/g, '.').includes('..')) {
+    return {
+      status: '400',
+      statusDescription: 'Bad Request',
+      headers: {
+        'cache-control': [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+    };
+  }
+
+  // Pass through health checks and static assets without auth (exact match only)
+  if (BYPASS_PATHS.includes(uri)) {
     return request;
   }
 
@@ -57,19 +68,19 @@ exports.handler = async (event) => {
   }
 
   // Example: A/B routing by cookie — send 20% of traffic to /v2/ origin path
-  const abCookie = headers['cookie']
-    ? headers['cookie'][0].value.split(';').find((c) => c.trim().startsWith('ab='))
-    : null;
+  const cookies = (headers['cookie'] || []).map((h) => h.value).join(';');
+  let bucket = cookies.match(/(?:^|;)\s*ab=([ab])\s*(?:;|$)/)?.[1];
 
-  if (!abCookie) {
-    const bucket = Math.random() < 0.2 ? 'b' : 'a';
+  if (!bucket) {
+    bucket = Math.random() < 0.2 ? 'b' : 'a';
     // Attach a request header so the origin or a viewer-response function can set Set-Cookie.
     // Do NOT set Set-Cookie on the *request* — it is sent to the origin, not the viewer,
     // so the browser never receives it and the user gets re-bucketed on every uncached request.
     request.headers['x-ab-bucket'] = [{ key: 'X-Ab-Bucket', value: bucket }];
-    if (bucket === 'b') {
-      request.uri = '/v2' + uri;
-    }
+  }
+
+  if (bucket === 'b') {
+    request.uri = '/v2' + uri;
   }
 
   return request;
