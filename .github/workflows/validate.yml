@@ -486,7 +486,20 @@ jobs:
           sudo mv kubeconform /usr/local/bin/
           kubeconform -v
 
+      # raw.githubusercontent.com refuses shared runner addresses now and then, and
+      # "Validation Summary" is a required check. With the schemas kept between runs,
+      # only a run that needs a schema it has never seen touches the network.
+      # shortcut: saved only when the job passes, so a refused first run saves nothing; split into cache/restore and cache/save with `if: always()` if cold runs keep failing.
+      - name: Keep kubeconform schemas between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: kubeconform-schemas-${{ hashFiles('examples/gateway-api/**') }}
+          restore-keys: kubeconform-schemas-
+
       - name: Run skill structure validation
+        env:
+          KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
         run: bash tests/validate-skill.sh
 
       - name: Run helmcheck validation

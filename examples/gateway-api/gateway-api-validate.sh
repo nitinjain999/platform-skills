@@ -49,10 +49,15 @@ CRD_CATALOG='https://raw.githubusercontent.com/datreeio/CRDs-catalog/63669a570e2
 # when all three fail, so a real schema error can be read from the log.
 KUBECONFORM_TMP="$(mktemp -d)"
 trap 'rm -rf "$KUBECONFORM_TMP"' EXIT
+# CI sets KUBECONFORM_CACHE to a folder it keeps between runs (validate.yml), so
+# a run after the first downloads no schema at all. Retrying on the same runner
+# did not get past a refusal: the address stays refused for longer than a job.
+KUBECONFORM_CACHE="${KUBECONFORM_CACHE:-$KUBECONFORM_TMP}"
+mkdir -p "$KUBECONFORM_CACHE"
 kubeconform_strict() {
   local try out
   for try in 1 2 3; do
-    if out="$(kubeconform -strict -summary -output text -cache "$KUBECONFORM_TMP" \
+    if out="$(kubeconform -strict -summary -output text -cache "$KUBECONFORM_CACHE" \
         -schema-location default -schema-location "$CRD_CATALOG" "$@" 2>&1)"; then
       return 0
     fi
