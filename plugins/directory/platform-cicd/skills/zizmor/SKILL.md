@@ -412,4 +412,4 @@ A bare mention of Dependabot is not a handoff signal. Split on intent, not on th
 - `/platform-cicd:preflight` — production-readiness sweep across mixed file types, including workflows
 - `/platform-security:pr-review` — PR-level review: ownership, blast radius, rollback feasibility
 - `/platform-gitops:commit` — conventional commit message for the resulting fix
-- `/platform-skills:self-improve` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) — after completing a task here, offer to log errors and learnings with `/platform-skills:self-improve log`
+- `/platform-skills:self-improve` (a command of the full platform-skills plugin; without that plugin, skip this step) — after completing a task here, offer to log errors and learnings with `/platform-skills:self-improve log`

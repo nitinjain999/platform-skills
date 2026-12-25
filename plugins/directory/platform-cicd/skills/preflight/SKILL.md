@@ -196,7 +196,7 @@ Every finding below carries a `Confidence` value — exactly one of three:
 | GitHub Actions workflow | `actionlint` | `actionlint <file>` | Yes, if installed |
 | GitHub Actions workflow (security) | `zizmor` | `zizmor --strict-collection --offline <file>` — `--offline` so preflight never needs a token; note the four online audits skipped | Yes, if installed |
 | Shell script | `shellcheck` | `shellcheck <file>` | Yes, if installed |
-| Committed secret / credential | `kingfisher` | Not run automatically — needs Git history or org-wide context beyond one file, stays a Step 7 handoff to `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) | No |
+| Committed secret / credential | `kingfisher` | Not run automatically — needs Git history or org-wide context beyond one file, stays a Step 7 handoff to `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) | No |
 
 If a tool isn't installed, skip execution, label affected findings `Static review`, and note once per file type: `<tool> not found — findings for this file are Static review only`.
 
@@ -414,7 +414,7 @@ If a tool isn't installed, skip execution, label affected findings `Static revie
 | Kubernetes posture against NSA/MITRE/CIS/SOC2, or a PR gate on new findings | `/platform-security:kubescape` |
 | Continuous in-cluster posture, runtime alerts, NetworkPolicies from traffic | `/platform-security:kubescape-operator` |
 | GitHub Actions workflow security audit, `zizmor.yml` policy, or CI gate | `/platform-cicd:zizmor` |
-| Leaked secret: live validation, blast radius, or revocation | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) |
+| Leaked secret: live validation, blast radius, or revocation | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) |
 | Flux reconciliation issue | `/platform-gitops:gitops` |
 | Deeper KEDA ScaledObject design or debug | `/platform-kubernetes:keda` |
 | PR diff across many changed files | `/platform-security:pr-review` |

@@ -244,8 +244,8 @@ Reference: `references/supply-chain.md` → SLSA levels, slsa-github-generator
 
 ---
 
-Signing and SBOMs cover what the pipeline *produces*. They say nothing about the pipeline itself — an unpinned `uses:` or a `pull_request_target` checkout of untrusted code compromises the build before any artifact exists. To audit the workflows that run this supply chain, including `unpinned-uses` hash-pin policy enforcement, use `/platform-cicd:zizmor`. They also say nothing about whether a credential leaked into the repo that produces this artifact in the first place — for that, live-validate and revoke with `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed).
+Signing and SBOMs cover what the pipeline *produces*. They say nothing about the pipeline itself — an unpinned `uses:` or a `pull_request_target` checkout of untrusted code compromises the build before any artifact exists. To audit the workflows that run this supply chain, including `unpinned-uses` hash-pin policy enforcement, use `/platform-cicd:zizmor`. They also say nothing about whether a credential leaked into the repo that produces this artifact in the first place — for that, live-validate and revoke with `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step).
 
 ---
 
-After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed), and run it only after the user says yes.
+After completing this task, offer to log errors and learnings with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; without that plugin, skip this step), and run it only after the user says yes.

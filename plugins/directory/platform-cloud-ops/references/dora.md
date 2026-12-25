@@ -38,40 +38,11 @@ The recommended open-source approach uses GitHub Actions to emit raw deployment 
 
 ### Deploy event emission
 
-Add this step to your production deploy workflow, after the deploy succeeds:
-
-```yaml
-- name: Record deployment metric
-  env:
-    REPO: ${{ github.repository }}
-  run: |
-    # Write the metrics to a file, then push it; the text format needs a
-    # newline after the last line, which the heredoc provides
-    cat > dora-deploy.prom <<EOF
-    # TYPE dora_deployment_timestamp gauge
-    dora_deployment_timestamp{repo="${REPO}",env="production"} $(date +%s)
-    EOF
-    curl --fail --data-binary @dora-deploy.prom "http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}"
-```
+Add a step to your production deploy workflow that runs after the deploy succeeds. It writes `dora_deployment_timestamp{repo="<owner/repo>",env="production"}`, the deploy time in Unix seconds, in the Prometheus text format to a file that ends with a newline, and pushes the file to the Pushgateway group `job/dora/instance/<owner_repo>`: the `/` in the repository name becomes `_`, because a `/` would break the group's URL path.
 
 ### Lead time emission
 
-Lead time requires knowing the first commit timestamp for the batch being deployed. Emit this from your CI pipeline at deploy time:
-
-```yaml
-- name: Record lead time metric
-  env:
-    REPO: ${{ github.repository }}
-  run: |
-    FIRST_COMMIT_TS=$(git log --reverse --format="%ct" origin/main..HEAD | head -1)
-    DEPLOY_TS=$(date +%s)
-    LEAD_TIME=$((DEPLOY_TS - FIRST_COMMIT_TS))
-    cat > dora-lead-time.prom <<EOF
-    # TYPE dora_lead_time_seconds gauge
-    dora_lead_time_seconds{repo="${REPO}",env="production"} ${LEAD_TIME}
-    EOF
-    curl --fail --data-binary @dora-lead-time.prom "http://pushgateway:9091/metrics/job/dora/instance/${REPO//\//_}"
-```
+Lead time requires knowing the first commit timestamp for the batch being deployed. At deploy time, the pipeline pushes `dora_lead_time_seconds{repo="<owner/repo>",env="production"}` to the same group: the deploy time minus the commit time of the oldest commit in the batch, read from a checkout with `fetch-depth: 0`.
 
 Recording rules derive Deployment Frequency and Lead Time from these raw deployment events. MTTR derives from incident webhook events — see Section 5.
 
@@ -152,26 +123,7 @@ OpsGenie posts alert actions to a URL through its webhook integration, which [In
 
 ### GitHub Actions step — pushing incident metrics to Pushgateway
 
-The step runs in a workflow triggered by `repository_dispatch`. Its `client_payload` carries the incident ID, the trigger and resolve times as Unix timestamps, and whether a deploy caused the incident.
-
-```yaml
-- name: Push MTTR incident metric
-  if: ${{ github.event.action == 'resolved' }}
-  env:
-    INCIDENT_ID: ${{ github.event.client_payload.incident_id }}
-    TRIGGERED_AT: ${{ github.event.client_payload.triggered_at_unix }}
-    RESOLVED_AT: ${{ github.event.client_payload.resolved_at_unix }}
-    CAUSED_BY_DEPLOY: ${{ github.event.client_payload.caused_by_deploy }}
-  run: |
-    DURATION=$((RESOLVED_AT - TRIGGERED_AT))
-    cat > dora-incident.prom <<EOF
-    # TYPE dora_incident_duration_seconds gauge
-    dora_incident_duration_seconds{id="${INCIDENT_ID}"} ${DURATION}
-    # TYPE dora_incident_caused_by_deploy gauge
-    dora_incident_caused_by_deploy{id="${INCIDENT_ID}"} ${CAUSED_BY_DEPLOY}
-    EOF
-    curl --fail --data-binary @dora-incident.prom "http://pushgateway:9091/metrics/job/dora/instance/incident-${INCIDENT_ID}"
-```
+The step runs in a workflow triggered by `repository_dispatch`. Its `client_payload` carries the incident ID, the trigger and resolve times as Unix timestamps, and whether a deploy caused the incident. When the incident is resolved, the step pushes `dora_incident_duration_seconds` (resolve time minus trigger time) and `dora_incident_caused_by_deploy` (1 or 0), each labelled with the incident `id`, to the group `job/dora/instance/incident-<id>`.
 
 **Critical rule**: Without incident data from an alerting platform (PagerDuty, OpsGenie, or equivalent), MTTR cannot be calculated. Do not estimate MTTR from deployment timestamps alone — that measures deploy cadence, not recovery time.
 
@@ -238,7 +190,7 @@ The step runs in a workflow triggered by `repository_dispatch`. Its `client_payl
 
 **Why it distorts the metric:** Work done in the branch before the PR is opened is invisible. Long-lived feature branches with pre-PR commit work will show artificially short lead times.
 
-**What to do instead:** Use the timestamp of the first commit in the branch (relative to the base branch) as the lead time start. In GitHub Actions: `git log --reverse --format="%ct" origin/main..HEAD | head -1`.
+**What to do instead:** Use the timestamp of the first commit in the branch (relative to the base branch) as the lead time start. In GitHub Actions, that is the oldest commit in `origin/main..HEAD`, which needs `fetch-depth: 0` on checkout.
 
 ---
 
@@ -263,5 +215,5 @@ Rules for agents and engineers instrumenting or reporting DORA metrics in this p
 - **Always use production deploys only** — never include staging, dev, or canary-only deploys in any DORA metric calculation; label all Pushgateway pushes with `env="production"` and filter recording rules to that label.
 - **Always require an incident source for MTTR** — connect PagerDuty or OpsGenie before publishing an MTTR number; never estimate MTTR from deploy timestamps or synthetic signals.
 - **Flag 0% change failure rate as likely misconfiguration** — a zero CFR over any meaningful window almost always means incident attribution is broken, not that every deploy succeeded; verify the incident webhook pipeline end-to-end before trusting the number.
-- **Use first commit timestamp for lead time** — not PR open timestamp, not merge timestamp; emit `dora_lead_time_seconds` from the deploy workflow using `git log --reverse` against the base branch.
+- **Use first commit timestamp for lead time** — not PR open timestamp, not merge timestamp; emit `dora_lead_time_seconds` from the deploy workflow, measured from the oldest commit not yet on the base branch.
 - **Treat DORA bands as a diagnostic tool, not a target** — optimizing the number by narrowing measurement scope (e.g., counting only hotfixes as "deploys") defeats the purpose; the metrics are useful only when they reflect the full production delivery process.

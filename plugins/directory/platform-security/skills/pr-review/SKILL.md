@@ -9,7 +9,7 @@ Input: `$ARGUMENTS` — one of the modes below, optionally followed by a PR numb
 
 When this skill loads from a plain-language request instead of the typed command, treat that request as the input: pick the mode it implies and ask only for what it leaves out. However the skill was started, ask before each step that commits, pushes, posts to a pull request or issue, deletes something, or changes a cluster, a host, a cloud account or agent settings.
 
-> **AI-authorship policy is a separate, narrower dimension:** for a merge-time check specifically gating protected-path edits regardless of who/what authored them, use `/platform-skills:ai-governance` (a command of the full platform-skills plugin; skip this step if that plugin is not installed). This command's six dimensions don't cover it.
+> **AI-authorship policy is a separate, narrower dimension:** for a merge-time check specifically gating protected-path edits regardless of who/what authored them, use `/platform-skills:ai-governance` (a command of the full platform-skills plugin; without that plugin, skip this step). This command's six dimensions don't cover it.
 
 Without a diff, ask the user to paste one before proceeding. The pull request's "Files changed" tab shows it. In the user's checkout of the branch, `git diff <base>...HEAD` prints it, where `<base>` is the up-to-date branch the pull request merges into (for example `origin/main` after `git fetch`).
 

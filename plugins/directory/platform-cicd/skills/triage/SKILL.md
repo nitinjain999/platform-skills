@@ -256,7 +256,7 @@ Never claim every comment was processed if a page, a scope, or a partial GraphQL
 
 ## Closing: optional learning capture
 
-Offer to log a non-obvious correction with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed), and run that command only after the user says yes; never run it automatically. Make the offer only when every one of these holds: the run is not `--dry-run`; `/platform-skills:self-improve` is actually available in this installation; and the finding required a non-obvious correction, not routine boilerplate. Otherwise skip the offer silently and note the skip in the final summary. This is an optional closing step, never a prerequisite for finishing triage, and it is never offered during `--dry-run`.
+Offer to log a non-obvious correction with `/platform-skills:self-improve log` (a command of the full platform-skills plugin; without that plugin, skip this step), and run that command only after the user says yes; never run it automatically. Make the offer only when every one of these holds: the run is not `--dry-run`; `/platform-skills:self-improve` is actually available in this installation; and the finding required a non-obvious correction, not routine boilerplate. Otherwise skip the offer silently and note the skip in the final summary. This is an optional closing step, never a prerequisite for finishing triage, and it is never offered during `--dry-run`.
 
 ## Never do these
 
@@ -272,7 +272,7 @@ Offer to log a non-obvious correction with `/platform-skills:self-improve log` (
 - Never pass a flag or setting that skips a git hook in a git command you run yourself, and never retry around a hook that failed. Stop and report what it printed.
 - Never remove the worktree on a failure path before its work is saved. `git diff HEAD` alone never shows untracked files, so a new implementation or test file would be lost silently.
 - Never write anything during `--dry-run`, local or remote.
-- Never run `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) without the user's yes, and never offer it during `--dry-run` or for a routine, obvious correction.
+- Never run `/platform-skills:self-improve log` (a command of the full platform-skills plugin; without that plugin, skip this step) without the user's yes, and never offer it during `--dry-run` or for a routine, obvious correction.
 
 ## Always do these
 

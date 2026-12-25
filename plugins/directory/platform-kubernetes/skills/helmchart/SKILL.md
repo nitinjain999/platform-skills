@@ -655,6 +655,6 @@ After completing any mode, offer to log non-obvious fixes or patterns:
 - Unexpected breaking change found during upgrade → log as `ERR` in `.learnings/ERRORS.md`
 - Reusable pattern that saved time → log as `LRN` in `.learnings/LEARNINGS.md`
 
-Use `/platform-skills:self-improve log` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) for each entry the user wants kept.
+Use `/platform-skills:self-improve log` (a command of the full platform-skills plugin; without that plugin, skip this step) for each entry the user wants kept.
 
 Reference: `references/helm.md` → Helm Chart Reference

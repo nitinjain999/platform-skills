@@ -166,7 +166,7 @@ Answer in the handbook's shape: **Problem, Evidence to collect, Common causes, F
 | `COPY` fails: file not found | `docker build --check .` (check `CopyIgnoredFile`) and the context path in the build command | File excluded by `.dockerignore`, or outside the build context |
 | A token shows up in the image | `docker history IMAGE` | Secret passed with `ARG` or `ENV`; treat it as leaked and rotate it |
 
-A leaked credential is an incident for its owner: rotate first, then rebuild. Finding and revoking it: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed). Anything outside these five: `/platform-kubernetes:debug`.
+A leaked credential is an incident for its owner: rotate first, then rebuild. Finding and revoking it: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step). Anything outside these five: `/platform-kubernetes:debug`.
 
 ---
 

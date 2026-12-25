@@ -18,7 +18,7 @@ Read `references/trivy.md` before responding. It contains all mode logic, bootst
 | "How do I sign my image / generate an SBOM?" | `/platform-security:supply-chain` |
 | "Is this image safe to ship?" | **this command** |
 | "Are there secrets in this repo?" (fast, offline pattern match) | **this command** |
-| "Is that secret still live? What can it reach? Revoke it." | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) |
+| "Is that secret still live? What can it reach? Revoke it." | `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) |
 | "What CVEs are running in my cluster?" | **this command** (`k8s` / Operator) |
 | "Which of those CVEs are in packages that actually load?" (cluster runs Kubescape) | `/platform-security:kubescape-operator vulns` — run one CVE operator per cluster, not both |
 | "Does this manifest / cluster meet NSA, MITRE, CIS or SOC2?" | `/platform-security:kubescape` |
@@ -258,4 +258,4 @@ Situations where the normal path gives a wrong or confusing result. Commands for
 - `/platform-security:kyverno` — Kubernetes admission policy; `kyverno apply` for manifest posture scanning
 - `/platform-security:supply-chain` — image signing (Cosign), SBOM generation and attestation (Syft), SLSA provenance
 - `/platform-security:runtime-security` — Falco syscall-level threat detection (complements CVE scanning)
-- `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) — live validation, blast-radius mapping, and revocation for anything this command's `secrets` mode flags as a pattern match; also covers platform-wide scanning (GitHub org, S3, Slack, Jira) this command does not
+- `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step) — live validation, blast-radius mapping, and revocation for anything this command's `secrets` mode flags as a pattern match; also covers platform-wide scanning (GitHub org, S3, Slack, Jira) this command does not

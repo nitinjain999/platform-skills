@@ -169,7 +169,7 @@ The job passes that token to the cloud provider's token exchange (for AWS, the S
 
 **Merge requests from forks.** A merge request from a fork runs its pipeline in the fork, with the fork's CI/CD configuration, resources and variables; by default it cannot read the parent project's CI/CD variables. A parent project member can choose to run the pipeline in the parent project: it then uses the fork branch's CI/CD configuration with the parent's settings, runners and project variables, so review the diff first. Merge request pipelines from forks never get protected variables or protected runners.
 
-Secret storage design: `/platform-security:secrets`. A credential already committed or printed in a job log: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed). Image signing and provenance: `/platform-security:supply-chain`.
+Secret storage design: `/platform-security:secrets`. A credential already committed or printed in a job log: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step). Image signing and provenance: `/platform-security:supply-chain`.
 
 ---
 
@@ -215,5 +215,5 @@ Convert one workflow at a time, validate each result with CI Lint, and move secr
 Full guidance: `references/gitlab-ci.md`
 
 - GitHub workflows: `/platform-cicd:github-actions`. Secret storage: `/platform-security:secrets`
-- Image signing and provenance: `/platform-security:supply-chain`. Leaked credentials: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; skip this step if that plugin is not installed)
+- Image signing and provenance: `/platform-security:supply-chain`. Leaked credentials: `/platform-skills:kingfisher` (a command of the full platform-skills plugin; without that plugin, skip this step)
 - Not covered in this draft: runner installation and autoscaling, parent-child and multi-project pipelines, merge trains, GitLab Secrets Manager, security scanning templates, writing your own CI/CD components.

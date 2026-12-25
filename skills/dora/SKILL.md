@@ -23,11 +23,11 @@ Steps:
    - **Incident open event**: triggered by PagerDuty/OpsGenie webhook when an incident is created
    - **Incident close event**: triggered when the incident is resolved
 
-2. Detect: does a Prometheus Pushgateway exist in the stack? If not, it must be deployed before instrumentation can work:
+2. Detect: does a Prometheus Pushgateway exist in the stack? If not, it must be deployed before instrumentation can work. List the Services in every namespace and look for it:
    ```bash
-   kubectl get svc -A | grep pushgateway
+   kubectl get svc --all-namespaces
    ```
-   If absent, stop: Pushgateway is a prerequisite, and installing it into the user's cluster is their call, not this skill's. Point them to the chart's [official install instructions](https://github.com/prometheus-community/helm-charts/tree/main/charts/prometheus-pushgateway), with an exact chart version pinned (ideally as a HelmRelease in their GitOps repo), then continue once the check above finds it.
+   If absent, stop: Pushgateway is a prerequisite, and adding it to the user's cluster is their call, not this skill's. Point them to the chart's [documentation](https://github.com/prometheus-community/helm-charts/tree/main/charts/prometheus-pushgateway), with an exact chart version pinned (ideally as a HelmRelease in their GitOps repo), then continue once the check above finds it.
 
 3. Generate GitHub Actions steps for each event type:
    - **Deploy event**: push `dora_deployment_timestamp` and `dora_lead_time_seconds` to Pushgateway
@@ -37,6 +37,10 @@ Steps:
    The incident steps run when the team's incident tool reports an incident. The user connects that tool to the workflow in the tool's own settings, as its docs describe: [PagerDuty webhooks](https://docs.pagerduty.com/integrations/webhooks), [OpsGenie webhook integration](https://support.atlassian.com/opsgenie/docs/integrate-opsgenie-with-webhook/). This skill does not create the webhook or call either tool's API.
 
 4. Output: exact YAML to append to the existing workflow, using the Pushgateway job name convention `job/dora/instance/<repo-owner_repo-name>`. Sanitize `owner/repo` → `owner_repo` to avoid breaking Pushgateway path segments.
+
+   The deploy step runs after a successful deploy. It writes two gauges, each with the labels `repo` and `env`, in the Prometheus text format to a file, ending with a newline, and pushes that file to the group above. `dora_deployment_timestamp` is the deploy time in Unix seconds. `dora_lead_time_seconds` is the deploy time minus the commit time of the oldest commit the deploy ships, which needs `fetch-depth: 0` on checkout; when there is no such commit, it is 0. Ask the user for the Pushgateway address the runner can reach, and where the workflow should read it from.
+
+[//]: # (full-plugin-only)
 
    Example deploy event step:
    ```yaml
@@ -63,9 +67,14 @@ Steps:
        curl --fail --data-binary @dora-deploy.prom "${PUSHGATEWAY_URL}/metrics/job/dora/instance/${INSTANCE}"
    ```
 
+[//]: # (/full-plugin-only)
+
 5. Warn: Change Failure Rate requires incident source integration — a rate of 0% without incident data is a configuration gap, not a real metric. Never report 0% CFR without confirmed incident source connectivity.
 
-**Validation:**
+**Validation:** the Pushgateway's metrics page lists `dora_deployment_timestamp` in the `dora` job's group, and the PromQL query `dora_deployment_timestamp`, run in the user's Prometheus, returns a series for the repository and environment. Allow one scrape interval (15s by default): no series yet means Prometheus has not scraped it, so wait and retry.
+
+[//]: # (full-plugin-only)
+
 ```bash
 # Confirm Pushgateway received the metric
 curl -s http://pushgateway:9091/metrics | grep dora_deployment_timestamp
@@ -74,6 +83,8 @@ curl -s http://pushgateway:9091/metrics | grep dora_deployment_timestamp
 curl -s 'http://prometheus:9090/api/v1/query?query=dora_deployment_timestamp'
 ```
 In the query response, read `.data.result[0].value[1]`. An empty `.data.result` array means Prometheus has not scraped it yet: wait 15s and retry.
+
+[//]: # (/full-plugin-only)
 
 Reference: `references/dora.md` → Open-source instrumentation pattern
 
@@ -88,11 +99,16 @@ Steps:
    - `dora:change_failure_rate:ratio30d`
    - `dora:mttr_seconds:p50`
 
-   Verify with:
+   Verify each by running it as a PromQL query in the user's Prometheus. If a rule returns no series, check the recording rule deployment — see `references/dora.md` for the full rule set.
+
+[//]: # (full-plugin-only)
+
    ```bash
    curl -s 'http://prometheus:9090/api/v1/query?query=dora:deployment_frequency:rate30d'
    ```
-   Read `.data.result[0].value[1]` in the response. If `.data.result` is empty for any rule, check the recording rule deployment — see `references/dora.md` for the full rule set.
+   Read `.data.result[0].value[1]` in the response. An empty `.data.result` is a rule with no series.
+
+[//]: # (/full-plugin-only)
 
 2. Dashboard structure: four panels arranged in a 2×2 grid, one per DORA metric:
    - **Panel 1 — Deployment Frequency**: stat + time-series, unit: deploys/day
@@ -141,7 +157,10 @@ Steps that copy or run a script from the platform-skills repository use `$PLATFO
 Classify current metric values against DORA performance bands.
 
 Steps:
-1. Accept current metric values — either provided directly or queried from Prometheus:
+1. Accept current metric values — either provided directly or queried from Prometheus with the four recording rules listed under Mode: dashboard. A rule that returns no series means no data for that metric.
+
+[//]: # (full-plugin-only)
+
    ```bash
    # Query current values
    curl -s 'http://prometheus:9090/api/v1/query?query=dora:deployment_frequency:rate30d'
@@ -150,6 +169,8 @@ Steps:
    curl -s 'http://prometheus:9090/api/v1/query?query=dora:mttr_seconds:p50'
    ```
    From each response, read `.data.result[0].value[1]` (the value, as a string). An empty `.data.result` means no data for that metric.
+
+[//]: # (/full-plugin-only)
 
 2. Map each metric to Elite / High / Medium / Low using the 2023 DORA performance bands:
 
@@ -178,27 +199,25 @@ Diagnose gaps in DORA metric data.
 
 Steps:
 1. **Missing deployment events**
-   - Check: does the workflow step run on the correct trigger (`on: push` to main/release branch)?
+   - Check: does the workflow step run on the correct trigger (`on: push` to main/release branch)? Read the `on:` block of the deploy workflow in `.github/workflows/`.
+   - Check: can the runner reach the Pushgateway? Its health endpoint, `/-/healthy`, answers with HTTP 200 from the runner.
+   - Check: is the Pushgateway scrape target present in Prometheus? The PromQL query `up{job="pushgateway"}` returns 1 when Prometheus scrapes it, 0 when the scrape fails, and no series when there is no such target.
+
+[//]: # (full-plugin-only)
+
      ```bash
      grep -A5 '^on:' .github/workflows/*.yaml
-     ```
-   - Check: can the runner reach the Pushgateway?
-     ```bash
      curl http://pushgateway:9091/-/healthy
-     ```
-   - Check: is the Pushgateway scrape target present in Prometheus?
-     ```bash
      # value "1": scraped; "0": the scrape fails; an empty result: no such target
      curl -sG http://prometheus:9090/api/v1/query --data-urlencode 'query=up{job="pushgateway"}'
      ```
 
+[//]: # (/full-plugin-only)
+
 2. **Missing MTTR** (or stuck at 0)
    - Check: is the PagerDuty/OpsGenie webhook configured to send to the incident listener?
    - Check: does the webhook payload include both incident start and end timestamps?
-   - Check: is the GitHub Actions workflow triggered by `repository_dispatch` events for incident lifecycle?
-     ```bash
-     grep -r 'repository_dispatch' .github/workflows/
-     ```
+   - Check: is the GitHub Actions workflow triggered by `repository_dispatch` events for incident lifecycle? Look for a `repository_dispatch` trigger in `.github/workflows/`.
 
 3. **Change failure rate is exactly 0%**
    - Flag as anti-pattern: a CFR of 0% without confirmed incident source integration is a configuration gap, not a real measurement.
@@ -207,10 +226,15 @@ Steps:
    - No incident tool at all? The timeline header kept by `/platform-skills:incident-response` records the two facts these metrics need: the incident's duration and whether a deployment caused it.
 
 4. **Metrics stop at a specific date**
-   - Check: when each group was last pushed. Pushgateway has no timeout or TTL for pushed metrics, so a series that stops changing means the pushes stopped. `push_time_seconds` is the Unix time of the last successful push per group, `push_failure_time_seconds` of the last failed one:
+   - Check: when each group was last pushed. Pushgateway has no timeout or TTL for pushed metrics, so a series that stops changing means the pushes stopped. `push_time_seconds` is the Unix time of the last successful push per group, `push_failure_time_seconds` of the last failed one. Both are on the Pushgateway's metrics page.
+
+[//]: # (full-plugin-only)
+
      ```bash
      curl -s http://pushgateway:9091/metrics | grep -E 'push(_failure)?_time_seconds'
      ```
+
+[//]: # (/full-plugin-only)
    - Check: Prometheus scrape config still includes the Pushgateway target after any config reload.
    - Check: was the Pushgateway restarted without persistence? Metrics in memory are lost on restart — enable persistence with `--persistence.file`.
 
@@ -220,7 +244,7 @@ Steps:
    |---|---|---|---|
    | Every series carries the Pushgateway's own `instance`, with `exported_job` and `exported_instance` beside it | The scrape job lacks `honor_labels: true`, so Prometheus renames the pushed `job` and `instance` labels | Run the `dora_deployment_timestamp` Prometheus query from **Validation** under Mode: instrument, and look for `exported_instance` | Set `honor_labels: true` in the scrape config for the Pushgateway |
    | Deployment Frequency is lower than the pipeline's run count | Pushgateway holds one value per metric and group, and `changes()` sees only scraped samples: two deploys of one repository inside one scrape interval count once | Compare `changes(dora_deployment_timestamp{env="production"}[30d])` with the successful runs of the deploy workflow in the same window, which that workflow's page under the repository's **Actions** tab lists when filtered by status | Say so beside the number, or count deploys from the pipeline's own records for a service that deploys many times an hour |
-   | Lead time is 0 for every deploy | The workflow runs on a push to main, where `origin/main..HEAD` is empty, and `actions/checkout` fetches a single commit by default. The example step then falls back to the deploy time | Add `git log --oneline origin/main..HEAD` to the job: it prints nothing | Set `fetch-depth: 0` on checkout and measure from the commit of the previous production deploy: `git log --reverse --format=%ct <previous-deploy-sha>..HEAD` |
+   | Lead time is 0 for every deploy | The workflow runs on a push to main, where `origin/main..HEAD` is empty, and `actions/checkout` fetches a single commit by default. The example step then falls back to the deploy time | List the commits in `origin/main..HEAD` in the job: there are none | Set `fetch-depth: 0` on checkout and measure from the oldest commit after the previous production deploy's commit |
    | A push with a raw `owner/repo` in the URL path does not work | A `/` inside a label value breaks the grouping key in the URL path | Read the URL the step pushes to | Keep the `owner_repo` form the example uses, or suffix the label name with `@base64` and send the URL-safe base64 of the value |
 
    Sources: Pushgateway [README](https://github.com/prometheus/pushgateway/blob/master/README.md) (v1.11.4), `actions/checkout` [README](https://github.com/actions/checkout#readme).

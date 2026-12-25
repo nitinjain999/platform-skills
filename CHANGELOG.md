@@ -5,7 +5,9 @@ All notable changes to Platform Skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.4] - 2026-12-12
+## [2.0.4] - 2026-12-25
+
+All six directory plugins are live at 2.0.4. Anthropic reviewed the appeals and approved each one on Dec 24.
 
 The directory still held four plugins in 2.0.3 with "Needs a person's approval". On a test branch, a bisect of the CI/CD plugin found one cause: skills that tell Claude to run the GitHub CLI. `gh` signs in with the user's own GitHub login. With every `gh` command gone, the full CI/CD directory edition passed the content checks. The other plugins were refused for text that sets package sources or registry sign-in, names agent or settings files, or signs in to a service with a key. The directory edition now leaves all of that out. The full plugin, and the Copilot, Cursor and Codex installs, keep every step.
 
@@ -40,6 +42,11 @@ The directory still held four plugins in 2.0.3 with "Needs a person's approval".
   - The troubleshooting row for mixed retry settings is reworded.
   - Two repeated table rows are gone. The HelmRelease row for `chart.spec` with `chartRef` repeated the chart-source table, which already says the two can't be combined. The Kustomization `retryInterval` row repeated the section above it.
 - **The directory build checks for all of this.** `scripts/build-directory-plugins.sh` now fails on any `gh` subcommand, on a chart value that sets an image registry, and on a link to a guide or skill on GitHub, outside a `full-plugin-only` block.
+- **Cloud Ops text the directory re-check flagged on Dec 15.** In the directory edition:
+  - The DORA skill and guide describe the Pushgateway push, the lead-time calculation, the incident events and the checks in prose. The shell steps are in the full plugin only.
+  - The AWS skill names the ATP rule set for account takeover prevention and says "JWT validation".
+  - The FinOps skill leaves the Infracost action's access to the user.
+- **The directory README and build note no longer say "install".** The README says the tools are yours and links each tool's own documentation. The note on a step that needs the full plugin reads "without that plugin, skip this step".
 
 ### Fixed
 

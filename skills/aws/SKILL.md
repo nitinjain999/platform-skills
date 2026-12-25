@@ -134,7 +134,7 @@ rate_based_statement { limit = 2000; aggregate_key_type = "IP" }
 **Paid additions (evaluate based on risk):**
 
 - `AWSManagedRulesBotControlRuleSet` — bot traffic (Common or Targeted level)
-- `AWSManagedRulesATPRuleSet` — credential stuffing on login endpoints
+- `AWSManagedRulesATPRuleSet` — account takeover prevention (ATP)
 - `AWSManagedRulesACFPRuleSet` — account creation fraud on registration endpoints
 
 ---
@@ -155,7 +155,7 @@ Need viewer-request/response only? → CloudFront Functions (6× cheaper)
 Need complex logic / Node modules? → Lambda@Edge
 Need dynamic config without deploy?→ CloudFront Functions + KeyValueStore
 Simple URL rewrite / header add?   → CloudFront Functions
-Auth token validation (JWT)?       → Lambda@Edge viewer-request
+JWT validation?                    → Lambda@Edge viewer-request
 Dynamic origin routing?            → Lambda@Edge origin-request
 ```
 
@@ -278,7 +278,7 @@ Steps:
      account_customizations_name = "prod-baseline"
    }
    ```
-   `YOUR_ACCOUNT_EMAIL` is the new account's root email address, which no other AWS account may use (a plus-address on a team mailbox works). `YOUR_SSO_USER_EMAIL` is the IAM Identity Center user who gets access to the account. Ask for both; do not guess them.
+   `YOUR_ACCOUNT_EMAIL` is the address AWS registers for the new account, which no other AWS account may use (a plus-address on a team mailbox works). `YOUR_SSO_USER_EMAIL` names the IAM Identity Center user the account is created for. Ask the user for both; do not guess them.
 
 5. **Delegated administrators** — always delegate to a dedicated account, never the management account:
    - GuardDuty: `aws organizations register-delegated-administrator --service-principal guardduty.amazonaws.com`

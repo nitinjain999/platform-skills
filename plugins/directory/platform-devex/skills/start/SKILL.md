@@ -120,7 +120,7 @@ Later: /platform-cicd:zizmor scan, /platform-skills:kingfisher scan .
 
 ## Step 4 — Nothing recognisable
 
-If no row has evidence (an application-only repository, an empty one, a folder of documents), say so plainly in one sentence, with the file count and what the files are. Do not stretch a weak match into a proposal. Then name the commands that need no platform stack, each only when its own evidence holds: `/platform-skills:kingfisher scan .` (a command of the full platform-skills plugin; skip this step if that plugin is not installed) for a repository with history, `/platform-devex:dev-setup check` when a version file such as `.tool-versions`, `.nvmrc` or `mise.toml` is tracked, and `/platform-gitops:commit analyze` when `git ls-files -m` lists files. Then ask exactly one question:
+If no row has evidence (an application-only repository, an empty one, a folder of documents), say so plainly in one sentence, with the file count and what the files are. Do not stretch a weak match into a proposal. Then name the commands that need no platform stack, each only when its own evidence holds: `/platform-skills:kingfisher scan .` (a command of the full platform-skills plugin; without that plugin, skip this step) for a repository with history, `/platform-devex:dev-setup check` when a version file such as `.tool-versions`, `.nvmrc` or `mise.toml` is tracked, and `/platform-gitops:commit analyze` when `git ls-files -m` lists files. Then ask exactly one question:
 
 ```
 Nothing here matches a stack this handbook covers (41 tracked files: Python sources and Markdown).

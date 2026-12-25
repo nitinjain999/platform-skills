@@ -260,7 +260,7 @@ $text =~ s{/platform-skills:(?![a-z0-9])}{/$plugin:}g;
 #
 # A command of a skill the directory editions leave out keeps the full plugin's
 # name. The first mention on a line says so, after its code span if it is in one.
-my $note = ' (a command of the full platform-skills plugin; skip this step if that plugin is not installed)';
+my $note = ' (a command of the full platform-skills plugin; without that plugin, skip this step)';
 my $fence = 0;
 $text = join '', map {
   my $line = $_;

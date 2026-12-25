@@ -9,7 +9,7 @@ When this skill loads from a plain-language request instead of the typed command
 
 Read `references/finops.md` before responding. It holds the four-layer tag pattern and what each layer misses, the Infracost pull-request workflow, OpenCost configuration, and rollback. The working files are in `https://github.com/nitinjain999/platform-skills/tree/v2.0.4/examples/finops`.
 
-Infracost runs in the user's CI, through the Infracost action in that workflow, which reads its API key from a repository secret. Never ask for, read or print the Infracost API key.
+Infracost runs in the user's CI, through the Infracost action in that workflow. The user sets up the action's access to Infracost in their repository; never ask for that access or handle it yourself.
 
 If the required tag keys are not known, ask; if nobody knows, use `owner, cost-center, environment` and say so.
 
