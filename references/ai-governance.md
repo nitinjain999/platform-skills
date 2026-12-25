@@ -111,7 +111,7 @@ This also means the check cannot pass on the very first PR that adopts it: `git 
 
 ## `denied_commands` — explicitly scoped
 
-Matching is word-tokenized prefix matching: `terraform apply` matches `terraform apply -auto-approve` but not `terraform -chdir=x apply` (different token at that position) or `terraform_apply_wrapper` (different token entirely). It does not catch aliases, variable expansion, or split flags (`rm -r -f` vs `rm -rf`). This is a documented, intentional limitation — a deterrent against unintentional dangerous commands, not a boundary against a determined actor with push access.
+A command is first split at `&&`, `||`, `;`, `|`, `&`, newlines, parentheses and backticks, so chained commands, subshells and command substitutions are checked part by part. Matching is word-tokenized prefix matching: `terraform apply` matches `terraform apply -auto-approve` but not `terraform -chdir=x apply` (different token at that position) or `terraform_apply_wrapper` (different token entirely). It does not catch a `sudo` or `env VAR=x` prefix, a shell keyword or brace before the command (`then`, `do`, `{`), aliases, variable expansion, or split flags (`rm -r -f` vs `rm -rf`). A separator inside quotes also splits, so `echo "a; rm -rf x"` is denied although it only prints text. This is a documented, intentional limitation — a deterrent against unintentional dangerous commands, not a boundary against a determined actor with push access.
 
 ## Audit logging
 

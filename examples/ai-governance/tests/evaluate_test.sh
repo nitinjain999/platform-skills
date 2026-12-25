@@ -1127,5 +1127,22 @@ test_hook_mode_fails_closed() {
 
 test_hook_mode_fails_closed
 
+test_match_denied_command_chained() {
+  DENIED_COMMANDS=("terraform apply" "rm -rf")
+  assert_eq "after &&" "terraform apply" "$(match_denied_command 'cd infra && terraform apply -auto-approve')"
+  assert_eq "after ;" "rm -rf" "$(match_denied_command 'true; rm -rf /tmp/x')"
+  assert_eq "after ||" "rm -rf" "$(match_denied_command 'test -d x || rm -rf x')"
+  assert_eq "after |" "rm -rf" "$(match_denied_command 'echo y | rm -rf x')"
+  assert_eq "in a subshell" "rm -rf" "$(match_denied_command '(cd x && rm -rf y)')"
+  assert_eq "in a command substitution" "rm -rf" "$(match_denied_command 'echo $(rm -rf y)')"
+  assert_eq "on a second line" "rm -rf" "$(match_denied_command $'ls\nrm -rf y')"
+  assert_eq "a clean chain passes" "" "$(match_denied_command 'terraform plan && terraform fmt')"
+  assert_eq "token order is still not matched" "" "$(match_denied_command 'terraform -chdir=x apply')"
+  # The known limit of the shortcut, pinned on purpose.
+  assert_eq "a separator inside quotes also splits" "rm -rf" "$(match_denied_command 'echo "a; rm -rf x"')"
+}
+
+test_match_denied_command_chained
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]
