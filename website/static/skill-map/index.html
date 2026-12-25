@@ -4,10 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Platform Skills: which skill when</title>
-<meta name="claude:search" content="An interactive map of the platform-skills plugin for Claude Code that answers which slash command to use in a given situation. Pick a moment such as something is broken or reviewing before merge, filter by domain lane or search by word, then select a skill to see the command to type, when to use it, an example and which sibling skill to use instead. It looks like a grid of domain rows and moment columns with a detail panel. Also called a skill picker, command chooser or decision map.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<meta name="description" content="An interactive map of the platform-skills plugin for Claude Code that answers which slash command to use in a given situation.">
 <style>
 :root {
   /* layout: one-screen tool. Header, then a scrolling lane-by-moment grid beside a detail panel. */
@@ -497,17 +494,13 @@ addEventListener('hashchange', () => { if (location.hash.slice(1) !== toHash()) 
 compactMQ.addEventListener('change', update);
 new ResizeObserver(() => requestAnimationFrame(drawLinks)).observe($('#map'));
 
-/* a republish reloads the page: hand the filters back afterwards */
-window.claude?.hot?.snapshot?.(() => ({ ...state }));
-function boot(saved) {
+function boot() {
   build();
-  for (const k of ['moment', 'lane', 'skill', 'q']) if (typeof saved?.[k] === 'string') state[k] = saved[k];
-  if (!MOMENT[state.moment]) state.moment = ''; if (!LANE[state.lane]) state.lane = ''; if (!SK[state.skill]) state.skill = '';
   if (location.hash.length > 1) Object.assign(state, fromHash());
   q.value = state.q;
   update();
 }
-window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+boot();
 </script>
 </body>
 </html>
