@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Gateway API validator survives a refused schema download.** `examples/gateway-api/gateway-api-validate.sh` runs kubeconform eight times, and each run downloads its schemas again. When raw.githubusercontent.com refused the runner for a few seconds, several checks failed at once and the reason was thrown away (seen on #335 and again on the pull request for this change). The validator now keeps downloaded schemas for the run, tries each check three times, and prints kubeconform's output when all three fail.
 - **A failed domain validator prints its output.** `tests/validate-skill.sh` ran each `examples/<domain>/<domain>-validate.sh` with its output thrown away, so a failure that only happens in CI could not be read from the log. It now prints the last 40 lines under the `FAIL` line.
 
+### Fixed
+
+- **The installer keeps every backup.** A second run over a file that had changed since the first run (a local edit, or an upgrade to a newer release) overwrote `<file>.bak`, so the user's original file was lost. The installer now saves each backup under a unique `<file>.bak.<random>` name, and earlier backups are kept.
+
 ## [2.0.4] - 2026-12-25
 
 All six directory plugins are live at 2.0.4. Anthropic reviewed the appeals and approved each one on Dec 24.
